@@ -63,7 +63,7 @@ struct AdminView: View {
                     }
                 }
 
-                Section() {
+                Section {
                     Button("Seed test data (normal)") {
                         showConfirmPrompt(
                             text: "Confirm Seed Data",
@@ -104,7 +104,7 @@ struct AdminView: View {
                     }
                 }
 
-                Section() {
+                Section {
                     Button("Export current data") {
                         self.exportCurrentData()
                         showToast("Current data exported to clipboard")
@@ -127,7 +127,7 @@ struct AdminView: View {
                     }
                 }
 
-                Section() {
+                Section {
                     Button("Clear Most Recent Time Window State") {
                         showConfirmPrompt(
                             text: "Clear Most Recent Time Window State",
@@ -195,12 +195,10 @@ struct AdminView: View {
 
 // MARK: - UI Update Methods
 extension AdminView {
-    private var buildDate:Date
-    {
+    private var buildDate: Date {
         if let infoPath = Bundle.main.path(forResource: "Info.plist", ofType: nil),
             let infoAttr = try? FileManager.default.attributesOfItem(atPath: infoPath),
-            let infoDate = infoAttr[FileAttributeKey.creationDate] as? Date
-            {
+            let infoDate = infoAttr[FileAttributeKey.creationDate] as? Date {
                 return infoDate
             }
         return Date()
@@ -241,8 +239,10 @@ extension AdminView {
                 }
                 let remindersForDayAndTime = remindersForDay.getForTime(time)
                 for reminder in remindersForDayAndTime {
-                    notificationCount += 1
-                    habitUUIDs.insert(reminder.habit!.uuid!)
+                    if let habitUUID = reminder.habit?.uuid {
+                        notificationCount += 1
+                        habitUUIDs.insert(habitUUID)
+                    }
                 }
             }
         }
@@ -289,7 +289,7 @@ extension AdminView {
         let TW_AFTERNOON = timeWindows.first(where: { $0.name == "Afternoon" })
         let TW_EVENING = timeWindows.first(where: { $0.name == "Evening" })
 
-        var seedHabits: [[String:Any]] = [
+        var seedHabits: [[String: Any]] = [
             [
                 "name": "Call mom",
                 "frequencyPerWeek": 1,
@@ -372,7 +372,7 @@ extension AdminView {
             byAdding: .day,
             value: -20,
             to: Date()
-        )!
+        ) ?? Date()
 
         seedHabits.enumerated().forEach { i, seedHabit in
             let applicableDayIndexes = Array(seedHabit["applicableDaysOfWeek"] as? String ?? "XXXXXXX")
@@ -386,7 +386,7 @@ extension AdminView {
                     byAdding: .second,
                     value: i,
                     to: createdAtDate
-                )!,
+                ) ?? Date(),
                 order: i,
                 applicableDayIndexes: applicableDayIndexes,
                 checkInCooldownDays: seedHabit["checkInCooldownDays"] as? Int ?? 0
@@ -413,14 +413,14 @@ extension AdminView {
                             byAdding: .day,
                             value: -1 * dayOffset,
                             to: Date()
-                        )!
+                        ) ?? Date()
                         (0..<checkInCount).forEach { _ in
                             let _ = createCheckIn(habit: newHabit, createdAt: checkInDate)
                         }
                     }
                 }
 
-            if let seedReminders = seedHabit["reminders"] as? [[String:Any]] {
+            if let seedReminders = seedHabit["reminders"] as? [[String: Any]] {
                 seedReminders.forEach { seedReminder in
                     let frequencyDays = Array(seedReminder["frequencyDays"] as? String ?? "")
                         .enumerated()
@@ -450,7 +450,8 @@ extension AdminView {
         createdAt: Date,
         order: Int,
         applicableDayIndexes: [Int] = [],
-        checkInCooldownDays: Int = 0
+        checkInCooldownDays: Int = 0,
+        checkInTypeRaw: String? = nil
     ) -> Habit {
         let habitToSave = Habit(context: viewContext)
         habitToSave.createdAt = createdAt
@@ -460,6 +461,7 @@ extension AdminView {
         habitToSave.order = Int32(order)
         habitToSave.applicableDayIndexes = applicableDayIndexes
         habitToSave.checkInCooldownDays = Int32(checkInCooldownDays)
+        habitToSave.checkInTypeRaw = checkInTypeRaw
 
         return habitToSave
     }
@@ -520,7 +522,6 @@ extension AdminView {
 // MARK: - Data Export Methods
 extension AdminView {
     private struct ExportHabit: Codable {
-        // TODO: add support for both inactiveDaysOfWeek and applicableDayIndexes/applicableDaysOfWeekBitmask. May need to split export and import structs?
         let uuid: String
         let createdAt: Int
         let name: String
@@ -530,21 +531,40 @@ extension AdminView {
         let reminders: [ExportReminder]
         let applicableDayIndexes: [Int]
         let checkInCooldownDays: Int
+        // optional so exports made before these were added still import
+        let checkInTypeRaw: String?
+        let timeWindows: [ExportTimeWindowRef]?
 
         init(habit: Habit) {
-            self.uuid = habit.uuid!.uuidString
-            self.createdAt = Int(habit.createdAt!.timeIntervalSince1970)
-            self.name = habit.name!
+            self.uuid = habit.uuid?.uuidString ?? UUID().uuidString
+            self.createdAt = Int((habit.createdAt ?? Date()).timeIntervalSince1970)
+            self.name = habit.name ?? ""
             self.order = Int(habit.order)
             self.frequencyPerWeek = Int(habit.frequencyPerWeek)
             self.checkIns = (habit.checkIns as? Set<CheckIn> ?? [])
-                .sorted { $0.createdAt! < $1.createdAt! }
+                .sorted { ($0.createdAt ?? Date()) < ($1.createdAt ?? Date()) }
                 .map { ExportCheckIn(checkIn: $0) }
             self.reminders = (habit.reminders as? Set<Reminder> ?? [])
-                .sorted { $0.createdAt! < $1.createdAt! }
+                .sorted { ($0.createdAt ?? Date()) < ($1.createdAt ?? Date()) }
                 .map { ExportReminder(reminder: $0) }
             self.applicableDayIndexes = habit.applicableDayIndexes
             self.checkInCooldownDays = Int(habit.checkInCooldownDays)
+            self.checkInTypeRaw = habit.checkInTypeRaw
+            self.timeWindows = (habit.timeWindows as? Set<TimeWindow> ?? [])
+                .sorted { $0.order < $1.order }
+                .map { ExportTimeWindowRef(timeWindow: $0) }
+        }
+    }
+
+    // Time windows aren't exported themselves, only referenced: each install seeds its own (with its own UUIDs),
+    // so import matches by UUID first, then by name
+    private struct ExportTimeWindowRef: Codable {
+        let uuid: String?
+        let name: String?
+
+        init(timeWindow: TimeWindow) {
+            self.uuid = timeWindow.uuid?.uuidString
+            self.name = timeWindow.name
         }
     }
 
@@ -556,9 +576,9 @@ extension AdminView {
         let valueRaw: String?
 
         init(checkIn: CheckIn) {
-            self.uuid = checkIn.uuid!.uuidString
-            self.createdAt = Int(checkIn.createdAt!.timeIntervalSince1970)
-            self.checkInDate = Int(checkIn.checkInDate!.timeIntervalSince1970)
+            self.uuid = checkIn.uuid?.uuidString ?? UUID().uuidString
+            self.createdAt = Int((checkIn.createdAt ?? Date()).timeIntervalSince1970)
+            self.checkInDate = Int((checkIn.checkInDate ?? Date()).timeIntervalSince1970)
             self.typeRaw = checkIn.typeRaw
             self.valueRaw = checkIn.valueRaw
         }
@@ -573,8 +593,8 @@ extension AdminView {
         let frequencyDays: [Int]
 
         init(reminder: Reminder) {
-            self.uuid = reminder.uuid!.uuidString
-            self.createdAt = Int(reminder.createdAt!.timeIntervalSince1970)
+            self.uuid = reminder.uuid?.uuidString ?? UUID().uuidString
+            self.createdAt = Int((reminder.createdAt ?? Date()).timeIntervalSince1970)
             self.isEnabled = reminder.isEnabled
             self.hour = Int(reminder.hour)
             self.minute = Int(reminder.minute)
@@ -615,7 +635,9 @@ extension AdminView {
 
         deleteAllHabits()
 
-        importedHabits.forEach{ importedHabit in
+        let existingTimeWindows = TimeWindow.getAll(context: viewContext)
+
+        importedHabits.forEach { importedHabit in
             let newHabit = createHabit(
                 uuid: UUID(uuidString: importedHabit.uuid),
                 name: importedHabit.name,
@@ -623,8 +645,16 @@ extension AdminView {
                 createdAt: Date(timeIntervalSince1970: Double(importedHabit.createdAt)),
                 order: importedHabit.order,
                 applicableDayIndexes: importedHabit.applicableDayIndexes,
-                checkInCooldownDays: importedHabit.checkInCooldownDays
+                checkInCooldownDays: importedHabit.checkInCooldownDays,
+                checkInTypeRaw: importedHabit.checkInTypeRaw
             )
+            let matchedTimeWindows = (importedHabit.timeWindows ?? []).compactMap { ref in
+                existingTimeWindows.first(where: { ref.uuid != nil && $0.uuid?.uuidString == ref.uuid })
+                    ?? existingTimeWindows.first(where: { ref.name != nil && $0.name == ref.name })
+            }
+            if !matchedTimeWindows.isEmpty {
+                newHabit.timeWindows = NSSet(array: matchedTimeWindows)
+            }
             importedHabit.checkIns.forEach { importedCheckIn in
                 let _ = createCheckIn(
                     uuid: UUID(uuidString: importedCheckIn.uuid),

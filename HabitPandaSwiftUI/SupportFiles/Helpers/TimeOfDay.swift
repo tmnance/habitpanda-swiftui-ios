@@ -35,11 +35,11 @@ struct TimeOfDay {
         return timeFormatter.string(from: date)
     }
 
-    static func generateFromCurrentTime(witMinuteRounding minuteRounding: Int? = nil) -> TimeOfDay {
+    static func generateFromCurrentTime(withMinuteRounding minuteRounding: Int? = nil) -> TimeOfDay {
         var now = Date()
-        if minuteRounding != nil {
+        if let minuteRounding {
             now = now.rounded(
-                minutes: TimeInterval(minuteRounding!),
+                minutes: TimeInterval(minuteRounding),
                 rounding: .floor
             )
         }
@@ -47,6 +47,14 @@ struct TimeOfDay {
             [.hour, .minute],
             from: now
         )
-        return TimeOfDay(hour: components.hour!, minute: components.minute!)
+        return TimeOfDay(
+            hour: components.hour ?? 0,
+            minute: components.minute ?? 0
+        )
+    }
+
+    @available(*, deprecated, renamed: "generateFromCurrentTime(withMinuteRounding:)")
+    static func generateFromCurrentTime(witMinuteRounding minuteRounding: Int?) -> TimeOfDay {
+        generateFromCurrentTime(withMinuteRounding: minuteRounding)
     }
 }

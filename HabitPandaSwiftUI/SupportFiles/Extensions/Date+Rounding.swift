@@ -12,13 +12,21 @@ enum DateRoundingType {
 }
 
 extension Date {
+    static var today: Date {
+        Date().stripTime()
+    }
+
+    static var yesterday: Date {
+        Calendar.current.date(byAdding: .day, value: -1, to: Date.today) ?? Date.today
+    }
+
     func rounded(minutes: TimeInterval, rounding: DateRoundingType = .round) -> Date {
         return rounded(seconds: minutes * 60, rounding: rounding)
     }
 
     func rounded(seconds: TimeInterval, rounding: DateRoundingType = .round) -> Date {
         var roundedInterval: TimeInterval = 0
-        switch rounding  {
+        switch rounding {
         case .round:
             roundedInterval = (timeIntervalSinceReferenceDate / seconds).rounded() * seconds
         case .ceil:
@@ -30,11 +38,11 @@ extension Date {
     }
 
     func today() -> Date {
-        return Date().stripTime()
+        return Date.today
     }
 
     func yesterday() -> Date {
-        return Calendar.current.date(byAdding: .day, value: -1, to: today())!
+        return Date.yesterday
     }
 
     func stripTime() -> Date {

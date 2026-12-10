@@ -12,8 +12,8 @@ struct CurrentFocusView: View {
     @Environment(\.managedObjectContext) private var viewContext
 
     @State private var toast: FancyToast? = nil
-    @State private var today: Date = Date().today()
-    @State private var yesterday: Date = Date().yesterday()
+    @State private var today: Date = Date.today
+    @State private var yesterday: Date = Date.yesterday
     @State private var mostRecent: MostRecentTimeWindowStore.Entry? = nil
     @State private var refreshID: UUID = UUID()
 
@@ -56,8 +56,8 @@ struct CurrentFocusView: View {
             .navigationBarTitleDisplayMode(.inline)
             .onAppear { reloadState() }
             .onNewDay {
-                today = Date().today()
-                yesterday = Date().yesterday()
+                today = Date.today
+                yesterday = Date.yesterday
                 reloadState()
             }
         }
@@ -226,22 +226,52 @@ extension CurrentFocusView {
     }
 
     private func eligibleHabits(for timeWindows: [TimeWindow], on date: Date) -> [Habit] {
-        let dayIndex = TimeWindow.dayIndex(for: date)
+        let day = date.stripTime()
+        let dayIndex = TimeWindow.dayIndex(for: day)
         let habitsActiveToday = habits.filter { habit in
-            habit.isActiveOnDay(dayIndex)
+            // skip habits that didn't exist yet on this day
+            if let createdDay = habit.createdAt?.stripTime(), createdDay > day {
+                return false
+            }
+            return habit.isActiveOnDay(dayIndex)
         }
 
-        let notSnoozedToday = habitsActiveToday.filter { habit in
-            // Snoozed is represented by a .dayOff check-in for today
-            habit.getCheckInsForDate(date, ofType: [.dayOff], context: viewContext).isEmpty
+        // Batch fetch check-ins for all habits in 1 query: the target date, plus enough prior days to cover the longest cooldown
+        let maxCooldownDays = habitsActiveToday.map { Int($0.checkInCooldownDays) }.max() ?? 0
+        let fetchStartDate = Calendar.current.date(byAdding: .day, value: -maxCooldownDays, to: day) ?? day
+        let checkIns = CheckIn.getAll(fromStartDate: fetchStartDate, toEndDate: day, context: viewContext)
+        var habitUUIDsCheckedInOnDay: Set<UUID> = []
+        var lastPriorCheckInDateByHabitUUID: [UUID: Date] = [:]
+        for checkIn in checkIns {
+            guard let habitUUID = checkIn.habit?.uuid, let checkInDate = checkIn.checkInDate?.stripTime() else { continue }
+            if checkInDate == day {
+                // any check-in on the day (including a day off) takes the habit off the list
+                habitUUIDsCheckedInOnDay.insert(habitUUID)
+            } else if checkIn.type != .dayOff {
+                // cooldowns run from the most recent non-day-off check-in, matching the grid and Habit Details
+                lastPriorCheckInDateByHabitUUID[habitUUID] = max(checkInDate, lastPriorCheckInDateByHabitUUID[habitUUID] ?? checkInDate)
+            }
         }
 
-        let noCheckInsToday = notSnoozedToday.filter { habit in
-            habit.getCheckInsForDate(date, context: viewContext).isEmpty
+        let noCheckInsToday = habitsActiveToday.filter { habit in
+            guard let habitUUID = habit.uuid else { return true }
+            return !habitUUIDsCheckedInOnDay.contains(habitUUID)
+        }
+
+        let notInCooldown = noCheckInsToday.filter { habit in
+            guard
+                habit.checkInCooldownDays > 0,
+                let habitUUID = habit.uuid,
+                let lastCheckInDate = lastPriorCheckInDateByHabitUUID[habitUUID],
+                let dayDelta = Calendar.current.dateComponents([.day], from: lastCheckInDate, to: day).day
+            else {
+                return true
+            }
+            return dayDelta > habit.checkInCooldownDays
         }
 
         let timeWindowObjectIDs = Set(timeWindows.map(\.objectID))
-        let applicableToWindow = noCheckInsToday.filter { habit in
+        let applicableToWindow = notInCooldown.filter { habit in
             guard let set = habit.timeWindows as? Set<TimeWindow>, !set.isEmpty else {
                 // No time windows => all day
                 return true
@@ -306,7 +336,8 @@ extension CurrentFocusView {
         // Move the most recent completion back to the previous time window (allow wrapping)
         var prev = recentWindow.getPreviousTimeWindow(on: date, allowDayWrap: false, context: viewContext)
         if prev == nil {
-            date = Calendar.current.date(byAdding: .day, value: -1, to: date)!
+            guard let prevDate = Calendar.current.date(byAdding: .day, value: -1, to: date) else { return }
+            date = prevDate
             prev = TimeWindow.lastActiveWindow(on: date, context: viewContext)
         }
 
@@ -340,4 +371,3 @@ extension CurrentFocusView {
     }
     .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
 }
-

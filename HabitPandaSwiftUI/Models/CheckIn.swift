@@ -61,6 +61,54 @@ extension CheckIn {
         return valueRaw == "" ? nil : valueRaw
     }
 
+    /// Matches check-ins that count toward a habit's target: excludes day-off overrides and "Missed ❌" success/failure check-ins.
+    /// The nil checks are spelled out so the SQLite store doesn't drop check-ins with no type or no value (SQL NULL comparisons).
+    static var countsTowardTargetPredicate: NSPredicate {
+        NSPredicate(
+            format: "(typeRaw == nil OR typeRaw != %@) AND (typeRaw == nil OR typeRaw != %@ OR valueRaw == nil OR valueRaw != %@)",
+            CheckInType.dayOff.rawValue,
+            CheckInType.successOrFailure.rawValue,
+            "❌"
+        )
+    }
+
+    static func getCount(
+        forHabitUUIDs habitUUIDs: [UUID]? = nil,
+        fromStartDate startDate: Date? = nil,
+        toEndDate endDate: Date? = nil,
+        ofType types: [CheckInType]? = nil,
+        context: NSManagedObjectContext
+    ) -> Int {
+        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
+        var predicates: [NSPredicate] = []
+
+        if let habitUUIDs, !habitUUIDs.isEmpty {
+            let uuidArgs = habitUUIDs.map { $0.uuidString as CVarArg }
+            predicates.append(NSPredicate(format: "habit.uuid IN %@", argumentArray: [uuidArgs]))
+        }
+
+        if let types, !types.isEmpty {
+            let typeArgs = types.map { $0.rawValue as CVarArg }
+            predicates.append(NSPredicate(format: "typeRaw IN %@", argumentArray: [typeArgs]))
+        }
+
+        if let startDate {
+            predicates.append(NSPredicate(format: "checkInDate >= %@", startDate as NSDate))
+        }
+        if let endDate {
+            predicates.append(NSPredicate(format: "checkInDate <= %@", endDate as NSDate))
+        }
+
+        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
+
+        do {
+            return try context.count(for: request)
+        } catch {
+            print("Error counting check-ins: \(error)")
+            return 0
+        }
+    }
+
     static func getAll(
         sortedBy sortKeys: [(String, Constants.SortDir)] = [("checkInDate", .asc)],
         forHabitUUIDs habitUUIDs: [UUID]? = nil,
@@ -75,18 +123,14 @@ extension CheckIn {
         let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
         var predicates: [NSPredicate] = []
 
-        if let habitUUIDs {
+        if let habitUUIDs, !habitUUIDs.isEmpty {
             let uuidArgs = habitUUIDs.map { $0.uuidString as CVarArg }
-            if uuidArgs.count > 0 {
-                predicates.append(NSPredicate(format: "habit.uuid IN %@", argumentArray: [uuidArgs]))
-            }
+            predicates.append(NSPredicate(format: "habit.uuid IN %@", argumentArray: [uuidArgs]))
         }
 
-        if let types {
+        if let types, !types.isEmpty {
             let typeArgs = types.map { $0.rawValue as CVarArg }
-            if typeArgs.count > 0 {
-                predicates.append(NSPredicate(format: "typeRaw IN %@", argumentArray: [typeArgs]))
-            }
+            predicates.append(NSPredicate(format: "typeRaw IN %@", argumentArray: [typeArgs]))
         }
 
         if let startDate {
@@ -151,14 +195,12 @@ extension CheckIn {
         firstOrLast: Constants.FirstOrLast = .first,
         context: NSManagedObjectContext
     ) -> [UUID: Date] {
-        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
+        let request = NSFetchRequest<NSDictionary>(entityName: "CheckIn")
         var predicates: [NSPredicate] = []
 
-        if let habitUUIDs {
+        if let habitUUIDs, !habitUUIDs.isEmpty {
             let uuidArgs = habitUUIDs.map { $0.uuidString as CVarArg }
-            if uuidArgs.count > 0 {
-                predicates.append(NSPredicate(format: "habit.uuid IN %@", argumentArray: [uuidArgs]))
-            }
+            predicates.append(NSPredicate(format: "habit.uuid IN %@", argumentArray: [uuidArgs]))
         }
 
         if let startDate {
@@ -177,17 +219,25 @@ extension CheckIn {
         minOrMaxED.expression = minOrMaxExpression
         minOrMaxED.name = "minOrMaxCheckInDate"
         minOrMaxED.expressionResultType = .dateAttributeType
-        request.propertiesToFetch = ["habit.uuid", minOrMaxED]
-        request.propertiesToGroupBy = ["habit.uuid"]
+        request.propertiesToFetch = ["habit", minOrMaxED]
+        request.propertiesToGroupBy = ["habit"]
         request.resultType = .dictionaryResultType
         request.returnsObjectsAsFaults = false
 
         do {
-            return Dictionary(
-                uniqueKeysWithValues: (try context.fetch(request) as! [NSDictionary])
-                    .filter { $0["habit.uuid"] as? UUID != nil && $0["minOrMaxCheckInDate"] as? Date != nil }
-                    .map { ($0["habit.uuid"] as! UUID, $0["minOrMaxCheckInDate"] as! Date) }
-            )
+            let fetched = try context.fetch(request)
+            var resultMap: [UUID: Date] = [:]
+            for dict in fetched {
+                guard let date = dict["minOrMaxCheckInDate"] as? Date else { continue }
+                if let habit = dict["habit"] as? Habit, let uuid = habit.uuid {
+                    resultMap[uuid] = date
+                } else if let objectID = dict["habit"] as? NSManagedObjectID,
+                          let habit = (try? context.existingObject(with: objectID)) as? Habit,
+                          let uuid = habit.uuid {
+                    resultMap[uuid] = date
+                }
+            }
+            return resultMap
         } catch {
             print("Error fetching data from context, \(error)")
         }
@@ -202,14 +252,14 @@ extension CheckIn {
         guard let checkInDate = checkInDate, let createdAt = createdAt else { return 0 }
         return Calendar.current.dateComponents(
             [.day],
-            from: checkInDate,
-            to: createdAt
+            from: checkInDate.stripTime(),
+            to: createdAt.stripTime()
         ).day ?? 0
     }
 }
 
 
-// MARK: - Xcode preview content
+// MARK: - Xcode Preview Content
 extension CheckIn {
     static var example: CheckIn {
         let context = PersistenceController.preview.container.viewContext
@@ -218,7 +268,14 @@ extension CheckIn {
         fetchRequest.fetchLimit = 1
 
         let results = try? context.fetch(fetchRequest)
-
-        return (results?.first!)!
+        if let first = results?.first {
+            return first
+        }
+        let fallback = CheckIn(context: context)
+        fallback.uuid = UUID()
+        fallback.checkInDate = Date().stripTime()
+        fallback.createdAt = Date()
+        fallback.typeRaw = CheckInType.success.rawValue
+        return fallback
     }
 }

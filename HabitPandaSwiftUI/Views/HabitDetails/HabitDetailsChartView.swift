@@ -26,6 +26,7 @@ struct HabitDetailsChartView: View {
         let rangeStartDate: Date
         let rangeEndDate: Date
         let rollingWindowDayCount: Int
+        let target: Int
         let checkInCount: Int
         let lastCheckInID: NSManagedObjectID?
     }
@@ -55,13 +56,15 @@ struct HabitDetailsChartView: View {
         self.earliestCheckInDate = earliestCheckInDate
         _checkInsForRangeIncludingWindow = FetchRequest(
             sortDescriptors: [NSSortDescriptor(keyPath: \CheckIn.checkInDate, ascending: true)],
-            predicate: NSPredicate(
-                format: "habit == %@ AND checkInDate >= %@ AND checkInDate <= %@ AND (typeRaw != %@ OR typeRaw == nil)",
-                habit,
-                lookbackStart as NSDate,
-                lookaheadEnd as NSDate,
-                CheckInType.dayOff.rawValue
-            ),
+            predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [
+                NSPredicate(
+                    format: "habit == %@ AND checkInDate >= %@ AND checkInDate <= %@",
+                    habit,
+                    lookbackStart as NSDate,
+                    lookaheadEnd as NSDate
+                ),
+                CheckIn.countsTowardTargetPredicate
+            ]),
             animation: .none
         )
     }
@@ -142,6 +145,7 @@ struct HabitDetailsChartView: View {
                 rangeStartDate: rangeStartDate,
                 rangeEndDate: rangeEndDate,
                 rollingWindowDayCount: rollingWindowDayCount,
+                target: Int(habit.frequencyPerWeek),
                 checkInCount: checkInsForRangeIncludingWindow.count,
                 lastCheckInID: checkInsForRangeIncludingWindow.last?.objectID
             )) {

@@ -12,7 +12,6 @@ class NotificationHelper {
     static var isGranted = false
 
     static func requestAuthorization() {
-//        UIApplication.shared.registerForRemoteNotifications() // used for push notifications
         UNUserNotificationCenter.current().requestAuthorization(
             options: [.alert, .badge, .sound]
         ) { success, error in
@@ -28,12 +27,14 @@ class NotificationHelper {
         let clearRepeatAction = UNNotificationAction(
             identifier: "clear.repeat.action",
             title: "Stop Repeat",
-            options: [])
+            options: []
+        )
         let habitCategory = UNNotificationCategory(
             identifier: "habit.reminder.category",
             actions: [clearRepeatAction],
             intentIdentifiers: [],
-            options: [])
+            options: []
+        )
         UNUserNotificationCenter.current().setNotificationCategories([habitCategory])
     }
 
@@ -42,8 +43,8 @@ class NotificationHelper {
         let center = UNUserNotificationCenter.current()
         center.getPendingNotificationRequests { requests in
             for request in requests {
-                if let endDate = request.content.userInfo["endDate"] {
-                    if Date() >= (endDate as! Date) {
+                if let endDate = request.content.userInfo["endDate"] as? Date {
+                    if Date() >= endDate {
                         center.removePendingNotificationRequests(
                             withIdentifiers: [request.identifier]
                         )

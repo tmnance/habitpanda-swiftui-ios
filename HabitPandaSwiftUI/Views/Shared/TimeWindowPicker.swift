@@ -32,7 +32,7 @@ struct TimeWindowPicker: View {
                         Text("All")
                             .padding(6)
                             .minimumScaleFactor(0.75)
-                            .lineLimit(0)
+                            .lineLimit(1)
                             .frame(maxWidth: .infinity)
                     }
                     .toggleStyle(.button)
@@ -43,7 +43,7 @@ struct TimeWindowPicker: View {
                         Text(timeWindowOption.timeWindow.displayName)
                             .padding(6)
                             .minimumScaleFactor(0.75)
-                            .lineLimit(0)
+                            .lineLimit(1)
                             .frame(maxWidth: .infinity)
                     }
                     .toggleStyle(.button)

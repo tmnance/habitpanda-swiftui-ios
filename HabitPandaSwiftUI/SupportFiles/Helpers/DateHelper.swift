@@ -22,6 +22,6 @@ struct DateHelper {
     }
 
     static func getDaysBetween(startDate: Date, endDate: Date) -> Int {
-        return Calendar.current.dateComponents([.day], from: startDate, to: endDate).day!
+        return Calendar.current.dateComponents([.day], from: startDate, to: endDate).day ?? 0
     }
 }

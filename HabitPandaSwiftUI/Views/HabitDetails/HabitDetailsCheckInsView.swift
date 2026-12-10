@@ -69,7 +69,7 @@ struct HabitDetailsCheckInsView: View {
                                 .stroke(Constants.Colors.deleteButtonBorder, lineWidth: 1)
                         )
                 }
-                .padding()//.horizontal, 16)
+                .padding()
                 .actionSheet(isPresented: $showActionSheet) {
                     ActionSheet(
                         title: Text("Select Bulk Delete Action"),
@@ -78,7 +78,7 @@ struct HabitDetailsCheckInsView: View {
                                 deleteAllCheckIns()
                             },
                             .default(Text("Delete Through Date")) {
-                                selectedDate = Date().stripTime()
+                                selectedDate = Date.today
                                 includeSelectedDate = false
                                 showDatePicker = true
                             },
@@ -150,7 +150,8 @@ struct HabitDetailsCheckInsView: View {
     }
 
     private func getTitleText(checkIn: CheckIn) -> String {
-        return DateHelper.getDateString(checkIn.checkInDate!) + " — " +
+        guard let checkInDate = checkIn.checkInDate else { return "" }
+        return DateHelper.getDateString(checkInDate) + " — " +
         checkIn.type.descriptionWithCheckInValue(checkIn.value)
     }
 
@@ -181,7 +182,7 @@ struct HabitDetailsCheckInsView: View {
 
     private func getCheckInsDeletedThroughDateText() -> String {
         let throughDate: Date = !includeSelectedDate ?
-            Calendar.current.date(byAdding: .day, value: -1, to: selectedDate)! :
+            (Calendar.current.date(byAdding: .day, value: -1, to: selectedDate) ?? selectedDate) :
             selectedDate
         let checkInCount = habit.getCheckInCount(
             throughDate: throughDate,
@@ -204,12 +205,12 @@ struct HabitDetailsCheckInsView: View {
     }
 
     private func deleteAllCheckIns() {
-        deleteCheckIns(throughDate: Date().stripTime(), includeDate: true)
+        deleteCheckIns(throughDate: Date.today, includeDate: true)
     }
 
     private func deleteCheckIns(throughDate: Date, includeDate: Bool) {
         let adjustedThroughDate: Date = !includeDate ?
-            Calendar.current.date(byAdding: .day, value: -1, to: throughDate)! :
+            (Calendar.current.date(byAdding: .day, value: -1, to: throughDate) ?? throughDate) :
             throughDate
         deleteCheckIns(throughDate: adjustedThroughDate)
     }

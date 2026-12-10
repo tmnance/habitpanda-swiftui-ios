@@ -18,11 +18,11 @@ struct HabitDetailsView: View {
     @State var selectedTab: TabOption = .summary
     @State private var toast: FancyToast? = nil
     @State private var isEditHabitViewPresented = false
-    @State private var currentDate = Date().stripTime()
+    @State private var currentDate = Date.today
 
     private var checkInDateOptions: [Date] {
-        let today = Date().stripTime()
-        return Array(0...4).map { Calendar.current.date(byAdding: .day, value: (-1 * $0), to: today)! }
+        let today = Date.today
+        return Array(0...4).compactMap { Calendar.current.date(byAdding: .day, value: (-1 * $0), to: today) }
     }
     @FetchRequest var mostRecentCheckIns: FetchedResults<CheckIn>
 
@@ -74,8 +74,6 @@ struct HabitDetailsView: View {
                                 .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
                         )
                 }
-                // fixes layout bug with keyboard dismiss on the habit edit view
-                // TODO: confirm this is still necessary on newer versions of iOS (>16)
                 .frame(height: Constants.comfortableTappableDimension)
             }
             .padding(.horizontal)
@@ -102,11 +100,10 @@ struct HabitDetailsView: View {
         .fullScreenCover(isPresented: $isEditHabitViewPresented) {
             HabitAddEditView(habitToEdit: habit)
         }
-        // date change redraws view
         .id("habitDetails-\(currentDate.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
         .onNewDay {
             withAnimation {
-                currentDate = Date().stripTime()
+                currentDate = Date.today
             }
         }
         .toolbar {
@@ -137,7 +134,7 @@ struct HabitDetailsView: View {
             }
         }
         if habit.hasInactiveDaysOfWeek {
-            let currentDayOffset = (Calendar.current.component(.weekday, from: currentDate) % 7) - 1
+            let currentDayOffset = DayOfWeek.convertWeekdayToOffset(Calendar.current.component(.weekday, from: currentDate))
             return !habit.isActiveOnDay(currentDayOffset)
         }
         return false
@@ -150,4 +147,3 @@ struct HabitDetailsView: View {
     }
     .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
 }
-

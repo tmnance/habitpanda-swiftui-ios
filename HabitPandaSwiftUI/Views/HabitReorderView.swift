@@ -24,13 +24,12 @@ struct HabitReorderView: View {
                 } else {
                     List {
                         ForEach(habits) { habit in
-                            HStack(spacing: 4) {
+                            HStack(spacing: 8) {
                                 TimeWindowShortDisplayView(timeWindows: habit.timeWindows as? Set<TimeWindow>)
                                     .frame(width: 36)
 
                                 Text(habit.name ?? "")
                                 Spacer()
-                                Image(systemName: "line.horizontal.3")
                             }
                         }
                         .onMove { indices, newOffset in
@@ -40,6 +39,7 @@ struct HabitReorderView: View {
                             )
                         }
                     }
+                    .environment(\.editMode, .constant(.active))
                     .listStyle(.plain)
                     Spacer()
                 }

@@ -89,4 +89,8 @@ struct DayOfWeek {
             .compactMap { Day.from(offset: $0)?.bitmaskValue }
             .reduce(0, |)
     }
+
+    static func convertWeekdayToOffset(_ weekday: Int) -> Int {
+        return (weekday + 6) % 7
+    }
 }

@@ -12,18 +12,24 @@ struct AboutView: View {
         ZStack {
             List {
                 Section(header: Spacer(minLength: 0)) {
-                    aboutRow {
-                        Link("Website", destination: URL(string: "https://habitpanda.app")!)
+                    if let websiteURL = URL(string: "https://habitpanda.app") {
+                        aboutRow {
+                            Link("Website", destination: websiteURL)
+                        }
                     }
-                    aboutRow {
-                        Link("Privacy Policy", destination: URL(string: "https://habitpanda.app/privacy")!)
+                    if let privacyURL = URL(string: "https://habitpanda.app/privacy") {
+                        aboutRow {
+                            Link("Privacy Policy", destination: privacyURL)
+                        }
                     }
-                    aboutRow {
-                        Link("Contact Us", destination: URL(string: "https://habitpanda.app")!)
+                    if let contactURL = URL(string: "https://habitpanda.app") {
+                        aboutRow {
+                            Link("Contact Us", destination: contactURL)
+                        }
                     }
                 }
                 #if DEBUG
-                Section() {
+                Section {
                     ZStack {
                         NavigationLink("Admin") {
                             AdminView()
@@ -38,14 +44,12 @@ struct AboutView: View {
             }
             .listStyle(.insetGrouped)
             .foregroundColor(Constants.Colors.labelText)
-//            .scrollContentBackground(.hidden)
             Text(getVersionText())
                 .font(.system(size: 17.0))
                 .foregroundColor(Constants.Colors.subText)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 .padding(20)
         }
-//        .background(Color(UIColor.secondarySystemBackground))
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -61,8 +65,10 @@ struct AboutView: View {
     }
 
     func getVersionText() -> String {
-        let dictionary = Bundle.main.infoDictionary!
-        let version = dictionary["CFBundleShortVersionString"] as! String
+        guard let dictionary = Bundle.main.infoDictionary,
+              let version = dictionary["CFBundleShortVersionString"] as? String else {
+            return "v1.0"
+        }
 
         return "v\(version)"
     }

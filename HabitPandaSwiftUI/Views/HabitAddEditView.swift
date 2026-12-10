@@ -186,10 +186,6 @@ struct HabitAddEditView: View {
                             hideKeyboard()
                         }
                 }
-//                .contentShape(Rectangle()) // used to enable gesture recognition on the entire view
-//                .onTapGesture {
-//                    hideKeyboard()
-//                }
                 .padding(.horizontal, 20)
                 .textFieldStyle(.roundedBorder)
             }
@@ -231,8 +227,7 @@ struct HabitAddEditView: View {
                     frequencySliderValue = Float(frequencySliderOverflowThreshold)
                     isSliderOverflowActive = true
                     frequencyOverflow = String(frequencyPerWeek)
-                }
-                else {
+                } else {
                     frequencySliderValue = Float(frequencyPerWeek)
                 }
             }
@@ -287,7 +282,7 @@ struct HabitAddEditView: View {
 
     func save() {
         let isNew = interactionMode == .add
-        let habitToSave = isNew ? Habit(context: viewContext) : habitToEdit!
+        guard let habitToSave = isNew ? Habit(context: viewContext) : habitToEdit else { return }
 
         if isNew {
             habitToSave.createdAt = Date()

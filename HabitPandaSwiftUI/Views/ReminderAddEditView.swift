@@ -81,7 +81,7 @@ struct ReminderAddEditView: View {
                 minute: Int(reminderToEdit.minute),
                 second: 0,
                 of: Date()
-            )!
+            ) ?? Date()
 
             selectedFrequencyDays = Set(reminderToEdit.frequencyDays
                 .compactMap { DayOfWeek.Day(rawValue: $0) })
@@ -89,9 +89,8 @@ struct ReminderAddEditView: View {
     }
 
     private func save() {
-        // TODO: add duplicate checking?
         let isNew = interactionMode == .add
-        let reminderToSave = isNew ? Reminder(context: viewContext) : reminderToEdit!
+        guard let reminderToSave = isNew ? Reminder(context: viewContext) : reminderToEdit else { return }
 
         if isNew {
             reminderToSave.createdAt = Date()

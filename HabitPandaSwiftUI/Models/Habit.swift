@@ -29,6 +29,7 @@ extension Habit {
 
     // MARK: - Instance Methods
     func isActiveOnDay(_ dayIndex: Int) -> Bool {
+        guard dayIndex >= 0 && dayIndex < 7 else { return false }
         return (applicableDaysOfWeekBitmask & (1 << dayIndex)) != 0
     }
 
@@ -59,11 +60,11 @@ extension Habit {
         context: NSManagedObjectContext
     ) -> Int {
         guard let habitUUID = uuid else { return 0 }
-        return CheckIn.getAll(
+        return CheckIn.getCount(
             forHabitUUIDs: [habitUUID],
             toEndDate: throughDate?.stripTime(),
             context: context
-        ).count
+        )
     }
 
     func removeCheckIns(
@@ -229,7 +230,7 @@ extension Habit {
 }
 
 
-// MARK: - Xcode preview content
+// MARK: - Xcode Preview Content
 extension Habit {
     static var example: Habit {
         let context = PersistenceController.preview.container.viewContext
@@ -241,7 +242,14 @@ extension Habit {
         request.fetchLimit = 1
 
         let results = try? context.fetch(request)
-
-        return (results?.first!)!
+        if let first = results?.first {
+            return first
+        }
+        let fallback = Habit(context: context)
+        fallback.uuid = UUID()
+        fallback.name = "Sample Habit"
+        fallback.frequencyPerWeek = 3
+        fallback.createdAt = Date()
+        return fallback
     }
 }

@@ -18,10 +18,7 @@ struct ReminderNotificationService {
 
         mutating func addReminder(_ reminder: Reminder) {
             let time = reminder.getTimeInMinutes()
-            if value[time] == nil {
-                value[time] = []
-            }
-            value[time]!.append(reminder)
+            value[time, default: []].append(reminder)
         }
 
         func getSortedTimes() -> [TimeInMinutes] {
@@ -41,9 +38,10 @@ struct ReminderNotificationService {
             [WeekdayIndex](0...6).forEach { value[$0] = RemindersForDay() }
 
             reminders.forEach { reminder in
-                reminder.frequencyDays.forEach {
-                    let reminderWeekdayIndex = $0
-                    value[reminderWeekdayIndex]!.addReminder(reminder)
+                reminder.frequencyDays.forEach { reminderWeekdayIndex in
+                    if value[reminderWeekdayIndex] != nil {
+                        value[reminderWeekdayIndex]?.addReminder(reminder)
+                    }
                 }
             }
         }
@@ -55,7 +53,7 @@ struct ReminderNotificationService {
 }
 
 
-// Mark: - Weekday index methods
+// MARK: - Weekday Index Methods
 extension ReminderNotificationService {
     static func getNext7DayWeekdayIndexLoop(
         startingFromWeekdayIndex startingWeekdayIndex: WeekdayIndex = getCurrentWeekdayIndex()
@@ -69,7 +67,7 @@ extension ReminderNotificationService {
 }
 
 
-// Mark: - Notification setup methods
+// MARK: - Notification Setup Methods
 extension ReminderNotificationService {
     static func setupNotificationsForReminders(_ reminders: [Reminder]) {
         var notificationCount = 0
@@ -91,8 +89,9 @@ extension ReminderNotificationService {
                 }
                 let remindersForDayAndTime = remindersForDay.getForTime(time)
                 for reminder in remindersForDayAndTime {
+                    guard let habit = reminder.habit, let habitUUID = habit.uuid else { continue }
                     setupNotificationForReminder(reminder, forWeekdayIndex: weekdayIndex)
-                    habitUUIDs.insert(reminder.habit!.uuid!)
+                    habitUUIDs.insert(habitUUID)
                     notificationCount += 1
                     if notificationCount >= Constants.Reminder.maxReminderNotificationCount {
                         break outerLoop
@@ -106,12 +105,14 @@ extension ReminderNotificationService {
         _ reminder: Reminder,
         forWeekdayIndex weekdayIndex: WeekdayIndex
     ) {
+        guard let reminderUUID = reminder.uuid else { return }
         let time = reminder.getTimeInMinutes()
 
-        let identifier = "\(reminder.uuid!).\(weekdayIndex).\(time)"
+        let identifier = "\(reminderUUID.uuidString).\(weekdayIndex).\(time)"
         let content = getNotificationContentForReminder(reminder)
         let trigger = getNotificationTriggerForReminder(reminder, forWeekdayIndex: weekdayIndex)
-        let debugIdentifier = "(Habit: \"\(reminder.habit!.name!)\", Time:\(weekdayIndex):\(time))"
+        let habitName = reminder.habit?.name ?? "Habit"
+        let debugIdentifier = "(Habit: \"\(habitName)\", Time:\(weekdayIndex):\(time))"
 
         let request = UNNotificationRequest(
             identifier: identifier,
@@ -129,15 +130,15 @@ extension ReminderNotificationService {
     static func getNotificationContentForReminder(_ reminder: Reminder) -> UNNotificationContent {
         let content = UNMutableNotificationContent()
 
-        let habit = reminder.habit!
-        let frequencyPerWeek = Int(habit.frequencyPerWeek)
+        let habitName = reminder.habit?.name ?? "Habit"
+        let frequencyPerWeek = Int(reminder.habit?.frequencyPerWeek ?? 1)
 
         // setup title, subtitle, body, badge, userInfo
         content.title = "Habit check-in reminder!"
-        content.body = "Friendly reminder regarding your habit \"\(habit.name!)\" that you are " +
+        content.body = "Friendly reminder regarding your habit \"\(habitName)\" that you are " +
         "aiming to perform \(frequencyPerWeek) time\(frequencyPerWeek == 1 ? "" : "s") / week."
         content.userInfo = [
-            "reminderUUID": reminder.uuid!.uuidString
+            "reminderUUID": reminder.uuid?.uuidString ?? ""
         ]
 
         return content
@@ -158,7 +159,7 @@ extension ReminderNotificationService {
 }
 
 
-// Mark: - Cleanup methods
+// MARK: - Cleanup Methods
 extension ReminderNotificationService {
     static func refreshNotificationsForAllReminders() {
         // TODO: may eventually have other non-reminder notifications that shouldn't be cleared
@@ -176,18 +177,19 @@ extension ReminderNotificationService {
                 notifications.forEach { notification in
                     let userInfo = notification.request.content.userInfo
                     guard
-                        let reminderUUID = UUID(uuidString: userInfo["reminderUUID"] as? String ?? ""),
-                        let _ = Reminder.get(
+                        let reminderUUIDString = userInfo["reminderUUID"] as? String,
+                        let reminderUUID = UUID(uuidString: reminderUUIDString),
+                        Reminder.get(
                             withUUID: reminderUUID,
                             context: PersistenceController.shared.container.viewContext
-                        )
-                        else {
-                            identifiersToRemove.append(notification.request.identifier)
-                            return
+                        ) != nil
+                    else {
+                        identifiersToRemove.append(notification.request.identifier)
+                        return
                     }
                 }
 
-                if identifiersToRemove.count > 0 {
+                if !identifiersToRemove.isEmpty {
                     UNUserNotificationCenter.current().removeDeliveredNotifications(
                         withIdentifiers: identifiersToRemove
                     )
@@ -198,10 +200,9 @@ extension ReminderNotificationService {
 }
 
 
-// Mark: - Testing methods
+// MARK: - Testing Methods
 extension ReminderNotificationService {
     static func sendTestNotification() {
-        print("sendTestNotification() -> 1")
         guard let reminder = Reminder.getAll(
             withLimit: 1,
             context: PersistenceController.shared.container.viewContext
@@ -209,10 +210,8 @@ extension ReminderNotificationService {
             return
         }
 
-        print("sendTestNotification() -> 2")
         let identifier = "testIdentifier"
         let content = getNotificationContentForReminder(reminder)
-        print("content")
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)
 
         let request = UNNotificationRequest(
@@ -220,7 +219,6 @@ extension ReminderNotificationService {
             content: content,
             trigger: trigger
         )
-        print("sendTestNotification() -> 3")
 
         UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
