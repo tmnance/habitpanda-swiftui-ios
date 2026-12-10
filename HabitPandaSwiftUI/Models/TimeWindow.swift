@@ -33,48 +33,15 @@ extension TimeWindow {
     }
 
     // MARK: - Static Methods
-    static func getAll(
-        forDayIndex dayIndex: Int? = nil,
-        context: NSManagedObjectContext
-    ) -> [TimeWindow] {
-        var timeWindows: [TimeWindow] = []
-
+    static func getAll(context: NSManagedObjectContext) -> [TimeWindow] {
         let request: NSFetchRequest<TimeWindow> = TimeWindow.fetchRequest()
-        var predicates: [NSPredicate] = []
-
-        if let dayIndex {
-            predicates.append(NSPredicate(format: "(applicableDaysOfWeekBitmask & %d) != 0", (1 << dayIndex)))
-        }
-
-        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-        request.sortDescriptors = [
-            NSSortDescriptor(key: "order", ascending: true)
-        ]
-
+        request.sortDescriptors = [NSSortDescriptor(key: "order", ascending: true)]
         do {
-            timeWindows = try context.fetch(request)
+            return try context.fetch(request)
         } catch {
             print("Error fetching data from context, \(error)")
+            return []
         }
-
-        return timeWindows
-    }
-
-    static func get(
-        withUUID uuid: UUID,
-        context: NSManagedObjectContext
-    ) -> TimeWindow? {
-        var timeWindow: TimeWindow? = nil
-
-        let request: NSFetchRequest<TimeWindow> = TimeWindow.fetchRequest()
-        request.predicate = NSPredicate(format: "uuid = %@", uuid as CVarArg)
-
-        do {
-            timeWindow = try context.fetch(request).first
-        } catch {
-            print("Error fetching data from context, \(error)")
-        }
-        return timeWindow
     }
 
     // MARK: - Date/DayIndex Helpers
@@ -85,30 +52,6 @@ extension TimeWindow {
     func isActive(on date: Date, calendar: Calendar = .current) -> Bool {
         let idx = Self.dayIndex(for: date, calendar: calendar)
         return self.isActiveOnDay(idx)
-    }
-
-    // MARK: - Active Windows Convenience
-    static func activeWindows(on date: Date, context: NSManagedObjectContext) -> [TimeWindow] {
-        let idx = dayIndex(for: date)
-        return getAll(forDayIndex: idx, context: context)
-    }
-
-    static func lastActiveWindow(on date: Date, context: NSManagedObjectContext) -> TimeWindow? {
-        return activeWindows(on: date, context: context).sorted { $0.order < $1.order }.last
-    }
-
-    // MARK: - Previous Window
-    func getPreviousTimeWindow(
-        on date: Date, allowDayWrap: Bool, context: NSManagedObjectContext, calendar: Calendar = .current
-    ) -> TimeWindow? {
-        let todays = Self.activeWindows(on: date, context: context).sorted { $0.order < $1.order }
-        // Prefer previous by order on the same day
-        if let prev = todays.filter({ $0.order < self.order }).last {
-            return prev
-        }
-        // If none and wrapping allowed, choose the last active window from yesterday
-        guard allowDayWrap, let y = calendar.date(byAdding: .day, value: -1, to: date) else { return nil }
-        return Self.lastActiveWindow(on: y, context: context)
     }
 }
 

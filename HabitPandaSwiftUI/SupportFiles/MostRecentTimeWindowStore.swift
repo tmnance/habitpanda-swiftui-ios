@@ -28,14 +28,6 @@ final class MostRecentTimeWindowStore {
         defaults.set(timeWindowID.uuidString, forKey: idKey)
     }
 
-    func unmarkIfMatches(timeWindowID: UUID, on date: Date) {
-        guard let entry = getMostRecent(),
-            entry.date == date.stripTime(),
-            entry.timeWindowID == timeWindowID
-        else { return }
-        reset()
-    }
-
     func reset() {
         defaults.removeObject(forKey: dateKey)
         defaults.removeObject(forKey: idKey)

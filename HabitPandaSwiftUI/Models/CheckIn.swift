@@ -88,6 +88,18 @@ extension CheckIn {
         }
     }
 
+    /// Current Focus's check-ins: every habit's, from `startDate` on (yesterday, less the longest cooldown).
+    static func forCurrentFocus(from startDate: Date, context: NSManagedObjectContext) -> [CheckIn] {
+        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
+        request.predicate = NSPredicate(format: "checkInDate >= %@", startDate as NSDate)
+        do {
+            return try context.fetch(request)
+        } catch {
+            print("Error fetching Current Focus's check-ins: \(error)")
+            return []
+        }
+    }
+
     // MARK: - General queries
 
     static func getCount(

@@ -40,6 +40,17 @@ struct TestStore {
     }
 
     @discardableResult
+    func makeTimeWindow(name: String, order: Int, activeDays: [Int] = Array(0...6)) -> TimeWindow {
+        let timeWindow = TimeWindow(context: context)
+        timeWindow.uuid = UUID()
+        timeWindow.name = name
+        timeWindow.emoji = "🕐"
+        timeWindow.order = Int32(order)
+        timeWindow.applicableDayIndexes = activeDays
+        return timeWindow
+    }
+
+    @discardableResult
     func makeCheckIn(for habit: Habit, on date: Date, type: CheckInType?, value: String?) -> CheckIn {
         let checkIn = CheckIn(context: context)
         checkIn.uuid = UUID()

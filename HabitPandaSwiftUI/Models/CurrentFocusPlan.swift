@@ -1,0 +1,152 @@
+import CoreData
+import Foundation
+
+/// What Current Focus shows, built from rows already loaded: the time windows and habits in order, the check-ins from
+/// `checkInsStart` on, and the last window finished. It doesn't fetch.
+struct CurrentFocusPlan {
+    enum Focus {
+        /// Nothing is finished today yet and yesterday has windows left with habits still open in them. Finish
+        /// completes the last of those windows, on yesterday.
+        case wrapUpYesterday(finishing: TimeWindow, habits: [Habit])
+        /// Today's current window: the first active one, or the next after the last finished today.
+        case window(TimeWindow, habits: [Habit])
+        /// No window is left today, or none is active today.
+        case done
+    }
+
+    /// What Undo sets the last finished window to.
+    enum Undo {
+        case backTo(TimeWindow, on: Date)
+        /// No window comes before the one being undone, today or the day before.
+        case clear
+    }
+
+    let focus: Focus
+    /// "Undo last finish" shows when a window was finished today and still exists.
+    let canUndo: Bool
+    let today: Date
+    let yesterday: Date
+
+    init(
+        timeWindows: [TimeWindow],
+        habits: [Habit],
+        checkIns: [CheckIn],
+        mostRecent: MostRecentTimeWindowStore.Entry?,
+        today: Date,
+        calendar: Calendar
+    ) {
+        let today = calendar.startOfDay(for: today)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today
+        self.today = today
+        self.yesterday = yesterday
+
+        let lastFinished = mostRecent.flatMap { entry in
+            timeWindows.first { $0.uuid == entry.timeWindowID }.map { (window: $0, day: entry.date) }
+        }
+        let finishedToday = lastFinished.flatMap { calendar.isDate($0.day, inSameDayAs: today) ? $0.window : nil }
+        let anythingFinishedToday = mostRecent.map { calendar.isDate($0.date, inSameDayAs: today) } ?? false
+        canUndo = finishedToday != nil
+
+        if !anythingFinishedToday {
+            let finishedYesterday = lastFinished.flatMap {
+                calendar.isDate($0.day, inSameDayAs: yesterday) ? $0.window : nil
+            }
+            let leftYesterday = Self.windows(timeWindows, on: yesterday, after: finishedYesterday, calendar: calendar)
+            let openYesterday = Self.openHabits(
+                habits, in: leftYesterday, on: yesterday, checkIns: checkIns, calendar: calendar)
+            if let finishing = leftYesterday.last, !openYesterday.isEmpty {
+                focus = .wrapUpYesterday(finishing: finishing, habits: openYesterday)
+                return
+            }
+        }
+
+        let leftToday = Self.windows(timeWindows, on: today, after: finishedToday, calendar: calendar)
+        if let current = leftToday.first {
+            focus = .window(
+                current,
+                habits: Self.openHabits(habits, in: [current], on: today, checkIns: checkIns, calendar: calendar))
+        } else {
+            focus = .done
+        }
+    }
+
+    /// The first day whose check-ins the plan reads: yesterday, less the longest cooldown, so a cooldown that started
+    /// before yesterday still counts.
+    static func checkInsStart(habits: [Habit], today: Date, calendar: Calendar) -> Date {
+        let longestCooldown = habits.map { Int($0.checkInCooldownDays) }.max() ?? 0
+        let today = calendar.startOfDay(for: today)
+        return calendar.date(byAdding: .day, value: -1 - longestCooldown, to: today) ?? today
+    }
+
+    /// Undo moves the last finished window back one: to the window before it that day, or else to the last window of
+    /// the day before. Nil when that window no longer exists.
+    static func undo(
+        _ entry: MostRecentTimeWindowStore.Entry, timeWindows: [TimeWindow], calendar: Calendar
+    ) -> Undo? {
+        guard let finished = timeWindows.first(where: { $0.uuid == entry.timeWindowID }) else { return nil }
+        let day = calendar.startOfDay(for: entry.date)
+        if let previous = active(timeWindows, on: day, calendar: calendar).last(where: { $0.order < finished.order }) {
+            return .backTo(previous, on: day)
+        }
+        if let dayBefore = calendar.date(byAdding: .day, value: -1, to: day),
+            let last = active(timeWindows, on: dayBefore, calendar: calendar).last
+        {
+            return .backTo(last, on: dayBefore)
+        }
+        return .clear
+    }
+
+    // MARK: - Building blocks
+
+    /// The windows active on `day`, in order.
+    private static func active(_ timeWindows: [TimeWindow], on day: Date, calendar: Calendar) -> [TimeWindow] {
+        timeWindows.filter { $0.isActive(on: day, calendar: calendar) }.sorted { $0.order < $1.order }
+    }
+
+    /// The windows active on `day` that come after `finished`, or all of them when nothing active that day was
+    /// finished.
+    private static func windows(
+        _ timeWindows: [TimeWindow], on day: Date, after finished: TimeWindow?, calendar: Calendar
+    ) -> [TimeWindow] {
+        let active = active(timeWindows, on: day, calendar: calendar)
+        guard let finished, active.contains(where: { $0.objectID == finished.objectID }) else { return active }
+        return active.filter { $0.order > finished.order }
+    }
+
+    /// The habits still to do on `day` in these windows, in the habits' order: active that weekday, created by then,
+    /// with no check-in that day (a day off counts), out of cooldown, and in one of the windows or in none.
+    private static func openHabits(
+        _ habits: [Habit], in windows: [TimeWindow], on day: Date, checkIns: [CheckIn], calendar: Calendar
+    ) -> [Habit] {
+        guard !windows.isEmpty else { return [] }
+        var checkedInOnDay: Set<NSManagedObjectID> = []
+        var lastBeforeDay: [NSManagedObjectID: Date] = [:]
+        for checkIn in checkIns {
+            guard let habitID = checkIn.habit?.objectID, let date = checkIn.checkInDate else { continue }
+            let checkInDay = calendar.startOfDay(for: date)
+            if checkInDay == day {
+                checkedInOnDay.insert(habitID)
+            } else if checkInDay < day, checkIn.type != .dayOff {
+                // A cooldown runs from the latest check-in that isn't a day off, as on the grid.
+                lastBeforeDay[habitID] = max(checkInDay, lastBeforeDay[habitID] ?? checkInDay)
+            }
+        }
+
+        let dayIndex = TimeWindow.dayIndex(for: day, calendar: calendar)
+        let windowIDs = Set(windows.map(\.objectID))
+        return habits.filter { habit in
+            if let created = habit.createdAt, calendar.startOfDay(for: created) > day { return false }
+            guard habit.isActiveOnDay(dayIndex), !checkedInOnDay.contains(habit.objectID) else { return false }
+            if habit.checkInCooldownDays > 0, let last = lastBeforeDay[habit.objectID],
+                let daysSince = calendar.dateComponents([.day], from: last, to: day).day,
+                daysSince <= habit.checkInCooldownDays
+            {
+                return false
+            }
+            guard let habitWindows = habit.timeWindows as? Set<TimeWindow>, !habitWindows.isEmpty else {
+                return true  // a habit with no window is due all day
+            }
+            return habitWindows.contains { windowIDs.contains($0.objectID) }
+        }
+    }
+}
