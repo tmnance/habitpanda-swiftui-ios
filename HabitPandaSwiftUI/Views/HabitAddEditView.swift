@@ -26,14 +26,13 @@ struct HabitAddEditView: View {
     @State private var isCheckInCooldownActive = false
     @State private var checkInCooldownDays: Int = 1
     @FocusState private var focusedField: Field?
-    @State private var timer: Timer?
     @State private var interactionMode: Constants.ViewInteractionMode = .add
 
     let frequencySliderOverflowThreshold = 8
     var habitToEdit: Habit? = nil
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -112,7 +111,7 @@ struct HabitAddEditView: View {
                         Group {
                             Text("Tracking Type").font(.title2)
                             Text("(how do you want to track this habit?)").font(.footnote)
-                            Picker(selection: $selectedCheckInType, label: Text("Tracking Type")) {
+                            Picker("Tracking Type", selection: $selectedCheckInType) {
                                 ForEach([
                                     CheckInType.success,
                                     CheckInType.successOrFailure,
@@ -210,14 +209,7 @@ struct HabitAddEditView: View {
             interactionMode = habitToEdit == nil ? .add : .edit
             switch interactionMode {
             case .add:
-                // auto focus on name field when adding new
-                self.timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { _ in
-                    focusedField = .name
-                    if focusedField == .name {
-                        timer?.invalidate()
-                        timer = nil
-                    }
-                }
+                break
             case .edit:
                 guard let habitToEdit else { return }
                 name = habitToEdit.name ?? ""
@@ -248,10 +240,14 @@ struct HabitAddEditView: View {
             isCheckInCooldownActive = (habitToEdit?.checkInCooldownDays ?? 0) > 0
             checkInCooldownDays = max(Int(habitToEdit?.checkInCooldownDays ?? 0), 1)
         }
-        .onDisappear {
-            // Clean up timer to prevent memory leaks
-            timer?.invalidate()
-            timer = nil
+        .task {
+            // auto focus on name field when adding new; the field may not take focus on the first try
+            guard habitToEdit == nil else { return }
+            while focusedField != .name {
+                focusedField = .name
+                try? await Task.sleep(for: .milliseconds(50))
+                if Task.isCancelled { return }
+            }
         }
     }
 

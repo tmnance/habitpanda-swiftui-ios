@@ -45,15 +45,15 @@ struct FancyToastView: View {
         VStack(alignment: .leading) {
             HStack(alignment: .top) {
                 Image(systemName: type.iconFileName)
-                    .foregroundColor(type.themeColor)
+                    .foregroundStyle(type.themeColor)
 
                 VStack(alignment: .leading) {
                     Text(title ?? type.defaultTitle)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Constants.Colors.toastText)
+                        .foregroundStyle(Constants.Colors.toastText)
                     Text(message)
                         .font(.system(size: 12))
-                        .foregroundColor(Constants.Colors.toastText.opacity(0.6))
+                        .foregroundStyle(Constants.Colors.toastText.opacity(0.6))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -64,22 +64,21 @@ struct FancyToastView: View {
                         onCancelTapped()
                     } label: {
                         Image(systemName: "xmark")
-                            .foregroundColor(Constants.Colors.toastText)
+                            .foregroundStyle(Constants.Colors.toastText)
                     }
                 }
             }
             .padding()
         }
         .background(Constants.Colors.toastBg)
-        .overlay(
+        .overlay(alignment: .leading) {
             Rectangle()
                 .fill(type.themeColor)
                 .frame(width: 6)
                 .clipped()
-            , alignment: .leading
-        )
+        }
         .frame(minWidth: 0, maxWidth: .infinity)
-        .cornerRadius(8)
+        .clipShape(.rect(cornerRadius: 8))
         .shadow(color: Constants.Colors.toastShadow, radius: 4, x: 0, y: 1)
         .padding(.horizontal, 16)
     }

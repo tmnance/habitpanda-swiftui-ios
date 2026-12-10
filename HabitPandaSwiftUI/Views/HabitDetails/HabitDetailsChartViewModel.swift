@@ -5,12 +5,13 @@
 //  Created by Tim Nance on 12/4/25.
 //
 
-import SwiftUI
+import Foundation
+import Observation
 
-@MainActor
-final class HabitDetailsChartViewModel: ObservableObject {
-    @Published private(set) var chartData: ChartData = .init(rollingSumPoints: [], yMin: 0, yMax: 3)
-    private var loadTask: Task<Void, Never>?
+@Observable
+final class HabitDetailsChartViewModel {
+    private(set) var chartData = ChartData(rollingSumPoints: [], yMin: 0, yMax: 3)
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
 
     deinit { loadTask?.cancel() }
 
@@ -44,31 +45,45 @@ final class HabitDetailsChartViewModel: ObservableObject {
     ) {
         loadTask?.cancel()
         loadTask = Task {
-            guard !Task.isCancelled else { return }
-            let rollingSumPoints = computeRollingSumPoints(
+            let chartData = await Self.computeChartData(
                 startDate: startDate,
                 endDate: endDate,
-                rollingWindowDayCount: rollingWindowDayCount,
                 checkInDates: checkInDates,
+                target: target,
+                rollingWindowDayCount: rollingWindowDayCount,
                 calendar: calendar
             )
-            let rollingSumValues = rollingSumPoints.map { $0.rollingSum }
-            let yMin = max(0, min(target, rollingSumValues.min() ?? 0) - 1)
-            let yMax = max(target, rollingSumValues.max() ?? 0) + 1
-
             guard !Task.isCancelled else { return }
-
-            await MainActor.run {
-                self.chartData = ChartData(
-                    rollingSumPoints: rollingSumPoints,
-                    yMin: yMin,
-                    yMax: yMax
-                )
-            }
+            self.chartData = chartData
         }
     }
 
-    nonisolated private func computeRollingSumPoints(
+    // Runs off the main actor: the view model's own methods are main-actor isolated by default.
+    @concurrent
+    nonisolated private static func computeChartData(
+        startDate: Date,
+        endDate: Date,
+        checkInDates: [Date],
+        target: Int,
+        rollingWindowDayCount: Int,
+        calendar: Calendar
+    ) async -> ChartData {
+        let rollingSumPoints = computeRollingSumPoints(
+            startDate: startDate,
+            endDate: endDate,
+            rollingWindowDayCount: rollingWindowDayCount,
+            checkInDates: checkInDates,
+            calendar: calendar
+        )
+        let rollingSumValues = rollingSumPoints.map { $0.rollingSum }
+        return ChartData(
+            rollingSumPoints: rollingSumPoints,
+            yMin: max(0, min(target, rollingSumValues.min() ?? 0) - 1),
+            yMax: max(target, rollingSumValues.max() ?? 0) + 1
+        )
+    }
+
+    nonisolated private static func computeRollingSumPoints(
         startDate: Date,
         endDate: Date,
         rollingWindowDayCount: Int,
@@ -110,7 +125,7 @@ final class HabitDetailsChartViewModel: ObservableObject {
         return rollingSumPoints
     }
 
-    nonisolated private func getStartDateOffsetCheckInCountMap(
+    nonisolated private static func getStartDateOffsetCheckInCountMap(
         startDate: Date,
         checkInDates: [Date],
         calendar: Calendar

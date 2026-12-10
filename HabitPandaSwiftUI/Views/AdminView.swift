@@ -7,6 +7,7 @@
 
 import CoreData
 import SwiftUI
+import UserNotifications
 
 struct AdminView: View {
     @Environment(\.managedObjectContext) private var viewContext
@@ -32,7 +33,7 @@ struct AdminView: View {
                 .padding(.vertical, 8)
 
             List {
-                Section(header: Spacer(minLength: 0)) {
+                Section {
                     Button("Remove all pending notifications") {
                         NotificationHelper.removeAllPendingNotifications()
                         self.loadNotificationData()
@@ -61,6 +62,8 @@ struct AdminView: View {
                         ReminderNotificationService.sendTestNotification()
                         showToast("Test notification sent")
                     }
+                } header: {
+                    Spacer(minLength: 0)
                 }
 
                 Section {
@@ -141,22 +144,12 @@ struct AdminView: View {
                 }
             }
         }
-        .alert(
-            isPresented: $showConfirmAlert,
-            content: {
-                Alert(
-                    title: Text(confirmAlertText),
-                    message: Text(confirmAlertMessage),
-                    primaryButton: .default(
-                        Text("Cancel")
-                    ),
-                    secondaryButton: .destructive(
-                        Text("Confirm"),
-                        action: confirmAlertConfirmCallback
-                    )
-                )
-            }
-        )
+        .alert(confirmAlertText, isPresented: $showConfirmAlert) {
+            Button("Cancel", role: .cancel) {}
+            Button("Confirm", role: .destructive, action: confirmAlertConfirmCallback)
+        } message: {
+            Text(confirmAlertMessage)
+        }
         .toastView(toast: $toast)
         .onAppear {
             loadNotificationData()
@@ -177,17 +170,10 @@ struct AdminView: View {
     }
 
     private func loadNotificationData() {
-        UNUserNotificationCenter.current().getPendingNotificationRequests { requests in
-            // send to main thread
-            DispatchQueue.main.async {
-                self.pendingRequests = requests
-            }
-        }
-        UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
-            // send to main thread
-            DispatchQueue.main.async {
-                self.deliveredNotifications = notifications
-            }
+        Task {
+            let center = UNUserNotificationCenter.current()
+            pendingRequests = await center.pendingNotificationRequests()
+            deliveredNotifications = await center.deliveredNotifications()
         }
     }
 }

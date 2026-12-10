@@ -18,7 +18,7 @@ struct CheckInMenuContent: View {
     var body: some View {
         Group {
             if habit.checkInType.options.count <= 1 {
-                Section(header: Text("Select a Check-in Date")) {
+                Section {
                     ForEach(Array(checkInDateOptions.enumerated()), id: \.element) { i, date in
                         Button(action: {
                             withAnimation {
@@ -38,12 +38,14 @@ struct CheckInMenuContent: View {
                             )
                         }
                     }
+                } header: {
+                    Text("Select a Check-in Date")
                 }
             } else {
-                Section(header: Text("Select a Check-in Date")) {
+                Section {
                     ForEach(Array(checkInDateOptions.enumerated()), id: \.element) { i, date in
                         Menu {
-                            Section(header: Text("Select a Check-in Value")) {
+                            Section {
                                 ForEach(habit.checkInType.options, id: \.self) { option in
                                     Button(action: {
                                         withAnimation {
@@ -60,6 +62,8 @@ struct CheckInMenuContent: View {
                                         Text(option)
                                     }
                                 }
+                            } header: {
+                                Text("Select a Check-in Value")
                             }
                         } label: {
                             Label(
@@ -68,6 +72,8 @@ struct CheckInMenuContent: View {
                             )
                         }
                     }
+                } header: {
+                    Text("Select a Check-in Date")
                 }
             }
 

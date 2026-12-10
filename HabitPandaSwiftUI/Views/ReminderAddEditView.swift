@@ -26,7 +26,7 @@ struct ReminderAddEditView: View {
     ]
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack(alignment: .leading, spacing: 8) {
                 Group {
                     Text("Reminder Time").font(.title2)

@@ -31,7 +31,7 @@ struct HabitDetailsChartView: View {
         let lastCheckInID: NSManagedObjectID?
     }
 
-    @StateObject private var vm = HabitDetailsChartViewModel()
+    @State private var vm = HabitDetailsChartViewModel()
     @ObservedObject private var habit: Habit
     private var rangeStartDate: Date
     private var rangeEndDate: Date
@@ -118,7 +118,7 @@ struct HabitDetailsChartView: View {
                     AxisValueLabel(centered: false) {
                         if let dateValue = value.as(Date.self) {
                             Text(Self.xAxisDateLabelFormatter.string(from: dateValue))
-                                .foregroundColor(Constants.Colors.labelText)
+                                .foregroundStyle(Constants.Colors.labelText)
                                 .font(.system(size: 10))
                                 .multilineTextAlignment(.center)
                         }
@@ -132,7 +132,7 @@ struct HabitDetailsChartView: View {
                     AxisValueLabel {
                         if let intValue = value.as(Int.self) {
                             Text("\(intValue)")
-                                .foregroundColor(Constants.Colors.labelText)
+                                .foregroundStyle(Constants.Colors.labelText)
                                 .font(.system(size: 10))
                         }
                     }
@@ -184,11 +184,11 @@ struct HabitDetailsChartView: View {
                     Text("🎯").baselineOffset(1)
                     Text("\(habit.frequencyPerWeek)x/wk")
                 }
-                .foregroundColor(Constants.Colors.subText)
+                .foregroundStyle(Constants.Colors.subText)
                 .font(.system(size: 12))
                 .padding(EdgeInsets(top: 0, leading: 4, bottom: 2, trailing: 4))
-                .background(Color(.systemBackground).opacity(0.8))
-                .cornerRadius(15)
+                .background(Color(uiColor: .systemBackground).opacity(0.8))
+                .clipShape(.rect(cornerRadius: 15))
             }
     }
     var emptyStateRuleMark: some ChartContent {
@@ -197,7 +197,7 @@ struct HabitDetailsChartView: View {
                 Text("No check-in data yet")
                     .font(.footnote)
                     .padding(8)
-                    .background(Color(.systemBackground))
+                    .background(Color(uiColor: .systemBackground))
             }
             .foregroundStyle(Constants.Colors.clear)
     }

@@ -5,13 +5,14 @@
 //  Created by Tim Nance on 10/18/22.
 //
 
-import Foundation
+import Observation
 import SwiftUI
 
-class Router: ObservableObject {
+@Observable
+final class Router {
     static let shared = Router()
 
-    @Published var path = NavigationPath()
+    var path = NavigationPath()
 
     func reset() {
         path = NavigationPath()

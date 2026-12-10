@@ -13,7 +13,7 @@ struct HabitListView: View {
     @Environment(\.managedObjectContext) private var viewContext
     static let daysToDisplay = 30
 
-    @StateObject var router = Router.shared
+    @Environment(Router.self) private var router
     @State private var isAddHabitViewPresented = false
     @State private var isReorderHabitsViewPresented = false
     @State private var currentDate = Date().stripTime()
@@ -25,6 +25,7 @@ struct HabitListView: View {
             to: currentDate
         )!
         let endDate = currentDate
+        @Bindable var router = router
 
         NavigationStack(path: $router.path) {
             HabitListCheckInGridView(startDate: startDate, endDate: endDate)
@@ -36,18 +37,20 @@ struct HabitListView: View {
                     }
                 }
                 .toolbar {
-                    ToolbarItem(placement: .navigationBarLeading) {
-                        NavigationLink(destination: AboutView()) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        NavigationLink {
+                            AboutView()
+                        } label: {
                             Text("About")
                         }
                     }
 
-                    ToolbarItem(placement: .navigationBarTrailing) {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button("Reorder Habits", systemImage: "arrow.up.arrow.down") {
                             isReorderHabitsViewPresented.toggle()
                         }
                     }
-                    ToolbarItem(placement: .navigationBarTrailing) {
+                    ToolbarItem(placement: .topBarTrailing) {
                         Button("Add Habit", systemImage: "plus") {
                             isAddHabitViewPresented.toggle()
                         }
@@ -70,4 +73,5 @@ struct HabitListView: View {
         HabitListView()
     }
     .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .environment(Router())
 }

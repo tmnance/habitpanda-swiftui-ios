@@ -33,8 +33,8 @@ help: ## List the targets
 open: ## Open the project in Xcode
 	open $(PROJECT)
 
-# The app targets iPad too, so xcodebuild with no destination picks "My Mac (Designed for iPad)" and reports no
-# settings, which xcode-build-server cannot read. The recipe finds the DerivedData folder itself.
+# With no destination, xcodebuild picks "My Mac (Designed for iPhone)" for this project and reports no settings,
+# which xcode-build-server cannot read. The recipe finds the DerivedData folder itself.
 lsp: ## Write buildServer.json so VS Code's Swift extension indexes the app (build once first)
 	$(STRICT) symroot=$$($(XCODEBUILD) -showBuildSettings -json -destination "generic/platform=iOS Simulator" 2>/dev/null \
 	  | jq -r '.[0].buildSettings.SYMROOT'); \

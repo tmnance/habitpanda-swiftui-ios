@@ -10,7 +10,7 @@ import CoreData
 struct PersistenceController {
     static let shared = PersistenceController()
 
-    static var preview: PersistenceController = {
+    static let preview: PersistenceController = {
         let result = PersistenceController(inMemory: true)
 
         let viewContext = result.container.viewContext
@@ -219,19 +219,17 @@ struct PersistenceController {
         try PersistenceController.save(context: context)
     }
 
+    // On the view context: the model classes are main-actor isolated, and three rows need no background work.
     private func seedInitialDataIfNeeded() {
-        let context = container.newBackgroundContext()
-        context.perform {
-            let fetchRequest: NSFetchRequest<TimeWindow> = TimeWindow.fetchRequest()
+        let context = container.viewContext
+        let fetchRequest: NSFetchRequest<TimeWindow> = TimeWindow.fetchRequest()
 
-            do {
-                let count = try context.count(for: fetchRequest)
-                if count == 0 {
-                    self.insertInitialTimeWindows(context: context)
-                }
-            } catch {
-                print("Error checking existing data: \(error)")
+        do {
+            if try context.count(for: fetchRequest) == 0 {
+                insertInitialTimeWindows(context: context)
             }
+        } catch {
+            print("Error checking existing data: \(error)")
         }
     }
 

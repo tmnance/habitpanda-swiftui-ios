@@ -66,13 +66,13 @@ struct HabitDetailsView: View {
                 label: {
                     Text("Check In!")
                         .font(.system(size: 15))
-                        .foregroundColor(Constants.Colors.checkInButtonText)
+                        .foregroundStyle(Constants.Colors.checkInButtonText)
                         .padding(12)
                         .frame(height: Constants.comfortableTappableDimension)
-                        .overlay(
+                        .overlay {
                             RoundedRectangle(cornerRadius: 15)
                                 .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                        )
+                        }
                 }
                 .frame(height: Constants.comfortableTappableDimension)
             }
@@ -107,7 +107,7 @@ struct HabitDetailsView: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") {
                     isEditHabitViewPresented.toggle()
                 }

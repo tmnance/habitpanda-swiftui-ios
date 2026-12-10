@@ -25,10 +25,10 @@ struct TimeWindowShortDisplayView: View {
                     .font(.system(size: 14))
                     .minimumScaleFactor(0.2)
                     .allowsTightening(true).lineLimit(1)
-                    .foregroundColor(Constants.Colors.labelText)
+                    .foregroundStyle(Constants.Colors.labelText)
                     .padding(3)
                     .background(Constants.Colors.tint2)
-                    .cornerRadius(4)
+                    .clipShape(.rect(cornerRadius: 4))
             }
         }
     }

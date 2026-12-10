@@ -5,6 +5,7 @@
 //  Created by Tim Nance on 10/19/22.
 //
 
+import CoreData
 import Foundation
 import UserNotifications
 
@@ -169,31 +170,22 @@ extension ReminderNotificationService {
     }
 
     static func removeOrphanedDeliveredNotifications() {
-        UNUserNotificationCenter.current().getDeliveredNotifications { notifications in
-            // send to main thread
-            DispatchQueue.main.async {
-                var identifiersToRemove: [String] = []
-
-                notifications.forEach { notification in
-                    let userInfo = notification.request.content.userInfo
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let viewContext = PersistenceController.shared.container.viewContext
+            let identifiersToRemove = await center.deliveredNotifications()
+                .map(\.request)
+                .filter { request in
                     guard
-                        let reminderUUIDString = userInfo["reminderUUID"] as? String,
-                        let reminderUUID = UUID(uuidString: reminderUUIDString),
-                        Reminder.get(
-                            withUUID: reminderUUID,
-                            context: PersistenceController.shared.container.viewContext
-                        ) != nil
-                    else {
-                        identifiersToRemove.append(notification.request.identifier)
-                        return
-                    }
+                        let reminderUUIDString = request.content.userInfo["reminderUUID"] as? String,
+                        let reminderUUID = UUID(uuidString: reminderUUIDString)
+                    else { return true }
+                    return Reminder.get(withUUID: reminderUUID, context: viewContext) == nil
                 }
+                .map(\.identifier)
 
-                if !identifiersToRemove.isEmpty {
-                    UNUserNotificationCenter.current().removeDeliveredNotifications(
-                        withIdentifiers: identifiersToRemove
-                    )
-                }
+            if !identifiersToRemove.isEmpty {
+                center.removeDeliveredNotifications(withIdentifiers: identifiersToRemove)
             }
         }
     }

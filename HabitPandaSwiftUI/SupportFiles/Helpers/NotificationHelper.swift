@@ -8,17 +8,15 @@
 import Foundation
 import UserNotifications
 
-class NotificationHelper {
-    static var isGranted = false
-
+enum NotificationHelper {
     static func requestAuthorization() {
-        UNUserNotificationCenter.current().requestAuthorization(
-            options: [.alert, .badge, .sound]
-        ) { success, error in
-            if let error {
+        Task {
+            do {
+                _ = try await UNUserNotificationCenter.current().requestAuthorization(
+                    options: [.alert, .badge, .sound]
+                )
+            } catch {
                 print("ERROR: \(error.localizedDescription)")
-            } else {
-                NotificationHelper.isGranted = true
             }
         }
     }
@@ -39,29 +37,28 @@ class NotificationHelper {
     }
 
     static func cleanRepeatingNotifications() {
-        // cleans notification with a userInfo key endDate which have expired.
-        let center = UNUserNotificationCenter.current()
-        center.getPendingNotificationRequests { requests in
-            for request in requests {
-                if let endDate = request.content.userInfo["endDate"] as? Date {
-                    if Date() >= endDate {
-                        center.removePendingNotificationRequests(
-                            withIdentifiers: [request.identifier]
-                        )
-                    }
+        // cleans notifications with a userInfo key endDate which have expired
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let now = Date()
+            let expiredIdentifiers = await center.pendingNotificationRequests()
+                .filter { request in
+                    guard let endDate = request.content.userInfo["endDate"] as? Date else { return false }
+                    return now >= endDate
                 }
+                .map(\.identifier)
+            if !expiredIdentifiers.isEmpty {
+                center.removePendingNotificationRequests(withIdentifiers: expiredIdentifiers)
             }
         }
     }
 
     static func removeAllPendingNotifications() {
-        let center = UNUserNotificationCenter.current()
         // remove all pending notifications which are scheduled but not yet delivered
-        center.removeAllPendingNotificationRequests()
+        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
     }
 
     static func removeAllDeliveredNotifications() {
-        let center = UNUserNotificationCenter.current()
-        center.removeAllDeliveredNotifications()
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
 }

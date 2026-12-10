@@ -15,7 +15,7 @@ struct HabitDetailsCheckInsView: View {
     @FetchRequest var checkIns: FetchedResults<CheckIn>
 
     @State private var toast: FancyToast? = nil
-    @State private var showActionSheet = false
+    @State private var showBulkDeleteDialog = false
     @State private var showDatePicker = false
     @State private var selectedDate = Date()
     @State private var includeSelectedDate = false
@@ -45,7 +45,7 @@ struct HabitDetailsCheckInsView: View {
                             Text(getTitleText(checkIn: checkIn))
                                 .font(.system(size: 17))
                             Text(getSubTitleText(checkIn: checkIn))
-                                .foregroundColor(Constants.Colors.subText)
+                                .foregroundStyle(Constants.Colors.subText)
                                 .font(.system(size: 13))
                         }
                         .padding(.vertical, 2)
@@ -56,35 +56,34 @@ struct HabitDetailsCheckInsView: View {
                 .padding(8)
 
                 Button(action: {
-                    showActionSheet = true
+                    showBulkDeleteDialog = true
                 }) {
                     Text("Bulk Delete Check-Ins")
                         .font(.system(size: 15))
-                        .foregroundColor(Constants.Colors.deleteButtonText)
+                        .foregroundStyle(Constants.Colors.deleteButtonText)
                         .frame(maxWidth: .infinity)
                         .padding(12)
                         .frame(height: Constants.comfortableTappableDimension)
-                        .overlay(
+                        .overlay {
                             RoundedRectangle(cornerRadius: 10)
                                 .stroke(Constants.Colors.deleteButtonBorder, lineWidth: 1)
-                        )
+                        }
                 }
                 .padding()
-                .actionSheet(isPresented: $showActionSheet) {
-                    ActionSheet(
-                        title: Text("Select Bulk Delete Action"),
-                        buttons: [
-                            .destructive(Text("Delete All (\(habit.getCheckInCount(context: viewContext)))")) {
-                                deleteAllCheckIns()
-                            },
-                            .default(Text("Delete Through Date")) {
-                                selectedDate = Date.today
-                                includeSelectedDate = false
-                                showDatePicker = true
-                            },
-                            .cancel()
-                        ]
-                    )
+                .confirmationDialog(
+                    "Select Bulk Delete Action",
+                    isPresented: $showBulkDeleteDialog,
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete All (\(habit.getCheckInCount(context: viewContext)))", role: .destructive) {
+                        deleteAllCheckIns()
+                    }
+                    Button("Delete Through Date") {
+                        selectedDate = Date.today
+                        includeSelectedDate = false
+                        showDatePicker = true
+                    }
+                    Button("Cancel", role: .cancel) {}
                 }
             }
         }
@@ -115,14 +114,14 @@ struct HabitDetailsCheckInsView: View {
                     }) {
                         Text("Cancel")
                             .font(.system(size: 15))
-                            .foregroundColor(Constants.Colors.checkInButtonText)
+                            .foregroundStyle(Constants.Colors.checkInButtonText)
                             .frame(maxWidth: .infinity)
                             .padding(12)
                             .frame(height: Constants.comfortableTappableDimension)
-                            .overlay(
+                            .overlay {
                                 RoundedRectangle(cornerRadius: 10)
                                     .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                            )
+                            }
                     }
 
                     Spacer()
@@ -133,14 +132,14 @@ struct HabitDetailsCheckInsView: View {
                     }) {
                         Text("Confirm")
                             .font(.system(size: 15))
-                            .foregroundColor(Constants.Colors.deleteButtonText)
+                            .foregroundStyle(Constants.Colors.deleteButtonText)
                             .frame(maxWidth: .infinity)
                             .padding(12)
                             .frame(height: Constants.comfortableTappableDimension)
-                            .overlay(
+                            .overlay {
                                 RoundedRectangle(cornerRadius: 10)
                                     .stroke(Constants.Colors.deleteButtonBorder, lineWidth: 1)
-                            )
+                            }
                     }
                 }
                 .padding(.horizontal, 20)

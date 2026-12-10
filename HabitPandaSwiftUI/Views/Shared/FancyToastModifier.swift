@@ -32,18 +32,18 @@ extension View {
 
 struct FancyToastModifier: ViewModifier {
     @Binding var toast: FancyToast?
-    @State private var workItem: DispatchWorkItem?
+    @State private var dismissTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(
+            .overlay {
                 ZStack {
                     mainToastView()
                         .offset(y: -30)
                 }
                 .animation(.spring(), value: toast)
-            )
+            }
             .onChange(of: toast) {
                 showToast()
             }
@@ -76,14 +76,12 @@ struct FancyToastModifier: ViewModifier {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
 
         if toast.duration > 0 {
-            workItem?.cancel()
-
-            let task = DispatchWorkItem {
-               dismissToast()
+            dismissTask?.cancel()
+            dismissTask = Task {
+                try? await Task.sleep(for: .seconds(toast.duration))
+                guard !Task.isCancelled else { return }
+                dismissToast()
             }
-
-            workItem = task
-            DispatchQueue.main.asyncAfter(deadline: .now() + toast.duration, execute: task)
         }
     }
 
@@ -92,7 +90,7 @@ struct FancyToastModifier: ViewModifier {
             toast = nil
         }
 
-        workItem?.cancel()
-        workItem = nil
+        dismissTask?.cancel()
+        dismissTask = nil
     }
 }

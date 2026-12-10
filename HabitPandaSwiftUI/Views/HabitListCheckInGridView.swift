@@ -66,27 +66,29 @@ struct HabitListCheckInGridView: View {
                                 spacing: 0,
                                 pinnedViews: [.sectionHeaders]
                             ) {
-                                Section(header: checkInHeaderRow()) {
+                                Section {
                                     ForEach(habits, id: \.self) { habit in
                                         habitRow(
                                             habit: habit,
                                             scrollWindowWidth: geometry.size.width
                                         )
                                     }
+                                } header: {
+                                    checkInHeaderRow()
                                 }
                             }
                             .frame(minHeight: geometry.size.height, alignment: .top)
                             .id("checkInGrid")
                         }
-                        .coordinateSpace(name: "ScrollViewSpace")
+                        .coordinateSpace(.named("ScrollViewSpace"))
                         .onAppear {
                             // grid should initially appear scrolled all the way to the right to show the current date
                             if isFirstLoad {
                                 isFirstLoad = false
                                 // call now to prevent flicker
                                 proxy.scrollTo("checkInGrid", anchor: .topTrailing)
-                                // call again async to prevent issue with GeometryReader not updating properly
-                                DispatchQueue.main.async {
+                                // call again on the next main-actor turn to prevent issue with GeometryReader not updating properly
+                                Task {
                                     proxy.scrollTo("checkInGrid", anchor: .topTrailing)
                                 }
                             }
@@ -242,7 +244,7 @@ extension HabitListCheckInGridView {
                     )
                 }
             }
-            .overlay(rowDivider(), alignment: .bottom)
+            .overlay(alignment: .bottom) { rowDivider() }
         }
     }
 
@@ -272,8 +274,8 @@ extension HabitListCheckInGridView {
                 )
             }
         }
-        .overlay(rowDivider(), alignment: .bottom)
-        .overlay(
+        .overlay(alignment: .bottom) { rowDivider() }
+        .overlay(alignment: .topTrailing) {
             GeometryReader { geometryInner in
                 VStack {
                     habitRowTitle(habit: habit)
@@ -283,9 +285,8 @@ extension HabitListCheckInGridView {
                             scrollWindowWidth: scrollWindowWidth
                         ))
                 }
-            },
-            alignment: .topTrailing
-        )
+            }
+        }
     }
 
     @ViewBuilder func habitRowTitle(habit: Habit) -> some View {
@@ -377,7 +378,7 @@ extension HabitListCheckInGridView {
             .frame(width: 25, height: 33.5)
             .padding(.bottom, 5)
         Text(count > 1 ? "\(count)" : "")
-            .foregroundColor(Color(Constants.Colors.listCheckmark))
+            .foregroundStyle(Constants.Colors.listCheckmark)
             .font(.system(size: 10))
             .frame(width: 25, height: 33.5, alignment: .bottomTrailing)
             .padding(.bottom, 5)
@@ -391,7 +392,7 @@ extension HabitListCheckInGridView {
             .padding(.top, 3)
             .padding(.bottom, 2)
         Text(count > 1 ? "\(count)" : "")
-            .foregroundColor(Color(Constants.Colors.listCheckmark))
+            .foregroundStyle(Constants.Colors.listCheckmark)
             .font(.system(size: 10))
             .frame(width: 35, height: 44, alignment: .bottomTrailing)
             .padding(.bottom, 2)

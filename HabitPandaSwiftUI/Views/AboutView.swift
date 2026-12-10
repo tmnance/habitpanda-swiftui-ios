@@ -5,13 +5,14 @@
 //  Created by Tim Nance on 11/5/22.
 //
 
+import CoreData
 import SwiftUI
 
 struct AboutView: View {
     var body: some View {
         ZStack {
             List {
-                Section(header: Spacer(minLength: 0)) {
+                Section {
                     if let websiteURL = URL(string: "https://habitpanda.app") {
                         aboutRow {
                             Link("Website", destination: websiteURL)
@@ -27,6 +28,8 @@ struct AboutView: View {
                             Link("Contact Us", destination: contactURL)
                         }
                     }
+                } header: {
+                    Spacer(minLength: 0)
                 }
                 #if DEBUG
                 Section {
@@ -43,10 +46,10 @@ struct AboutView: View {
                 #endif
             }
             .listStyle(.insetGrouped)
-            .foregroundColor(Constants.Colors.labelText)
+            .foregroundStyle(Constants.Colors.labelText)
             Text(getVersionText())
                 .font(.system(size: 17.0))
-                .foregroundColor(Constants.Colors.subText)
+                .foregroundStyle(Constants.Colors.subText)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 .padding(20)
         }

@@ -10,7 +10,7 @@ import SwiftUI
 
 struct HabitDetailsSummaryView: View {
     @Environment(\.managedObjectContext) private var viewContext
-    @EnvironmentObject var router: Router
+    @Environment(Router.self) private var router
 
     @ObservedObject var habit: Habit
     @State private var showDeleteHabitAlert = false
@@ -26,32 +26,22 @@ struct HabitDetailsSummaryView: View {
                 }) {
                     Text("Delete Habit")
                         .font(.system(size: 15))
-                        .foregroundColor(Constants.Colors.deleteButtonText)
+                        .foregroundStyle(Constants.Colors.deleteButtonText)
                         .frame(maxWidth: .infinity)
                         .padding(12)
                         .frame(height: Constants.comfortableTappableDimension)
-                        .overlay(
+                        .overlay {
                             RoundedRectangle(cornerRadius: 10)
                                 .stroke(Constants.Colors.deleteButtonBorder, lineWidth: 1)
-                        )
+                        }
                 }
                 .padding()//.horizontal, 16)
-                .alert(
-                    isPresented: $showDeleteHabitAlert,
-                    content: {
-                        Alert(
-                            title: Text("Confirm Delete"),
-                            message: Text("Are you sure you want to delete your habit named \"\(habit.name ?? "")\"?"),
-                            primaryButton: .default(
-                                Text("Cancel")
-                            ),
-                            secondaryButton: .destructive(
-                                Text("Confirm"),
-                                action: deleteHabit
-                            )
-                        )
-                    }
-                )
+                .alert("Confirm Delete", isPresented: $showDeleteHabitAlert) {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Confirm", role: .destructive, action: deleteHabit)
+                } message: {
+                    Text("Are you sure you want to delete your habit named \"\(habit.name ?? "")\"?")
+                }
             }
         }
     }
@@ -72,5 +62,5 @@ struct HabitDetailsSummaryView: View {
 #Preview {
     HabitDetailsSummaryView(habit: Habit.example)
         .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
-        .environmentObject(Router())
+        .environment(Router())
 }

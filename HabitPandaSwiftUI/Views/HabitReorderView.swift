@@ -16,7 +16,7 @@ struct HabitReorderView: View {
     @State var isHovering: Bool = false
 
     var body: some View {
-        NavigationView {
+        NavigationStack {
             VStack {
                 if habits.isEmpty {
                     Text("No habits").font(.title2)

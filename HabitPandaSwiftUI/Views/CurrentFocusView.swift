@@ -78,10 +78,10 @@ extension CurrentFocusView {
                             .font(.system(size: 14, weight: .semibold))
                             .padding(.horizontal, 12)
                             .frame(height: Constants.comfortableTappableDimension)
-                            .overlay(
+                            .overlay {
                                 RoundedRectangle(cornerRadius: 12)
                                     .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                            )
+                            }
                     }
                 }
                 Button(action: { finishUp(timeWindow, on: isForYesterday ? yesterday : today) }) {
@@ -89,10 +89,10 @@ extension CurrentFocusView {
                         .font(.system(size: 14, weight: .semibold))
                         .padding(.horizontal, 12)
                         .frame(height: Constants.comfortableTappableDimension)
-                        .overlay(
+                        .overlay {
                             RoundedRectangle(cornerRadius: 12)
                                 .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                        )
+                        }
                 }
             }
         }
@@ -108,7 +108,7 @@ extension CurrentFocusView {
                 let joinedNames = timeWindows.map { $0.displayName }.joined(separator: "/")
                 Text("You're all caught up for \(joinedNames)!")
                     .font(.footnote)
-                    .foregroundColor(Constants.Colors.subText)
+                    .foregroundStyle(Constants.Colors.subText)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .center)
@@ -132,7 +132,7 @@ extension CurrentFocusView {
                     .font(.system(size: 17))
                 Text("🎯 \(habit.frequencyPerWeek)x/wk")
                     .font(.footnote)
-                    .foregroundColor(Constants.Colors.subText)
+                    .foregroundStyle(Constants.Colors.subText)
             }
             Spacer()
             Menu {
@@ -151,13 +151,13 @@ extension CurrentFocusView {
             } label: {
                 Text("Check In!")
                     .font(.system(size: 15))
-                    .foregroundColor(Constants.Colors.checkInButtonText)
+                    .foregroundStyle(Constants.Colors.checkInButtonText)
                     .padding(10)
                     .frame(height: Constants.comfortableTappableDimension)
-                    .overlay(
+                    .overlay {
                         RoundedRectangle(cornerRadius: 12)
                             .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                    )
+                    }
             }
         }
         .padding(.vertical, 6)
@@ -170,17 +170,17 @@ extension CurrentFocusView {
                 .font(.title3)
             Text("You're done for today, or your next window hasn't started yet.")
                 .font(.footnote)
-                .foregroundColor(Constants.Colors.subText)
+                .foregroundStyle(Constants.Colors.subText)
             if let _ = lastCompletedWindowToday(), !currentTimeWindowIsFirstOfDay() {
                 Button(action: { undoLastFinish() }) {
                     Text("Undo last finish")
                         .font(.system(size: 14, weight: .semibold))
                         .padding(.horizontal, 12)
                         .frame(height: Constants.comfortableTappableDimension)
-                        .overlay(
+                        .overlay {
                             RoundedRectangle(cornerRadius: 12)
                                 .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                        )
+                        }
                 }
             }
             Spacer(minLength: 0)
