@@ -5,8 +5,8 @@
 //  Created by Tim Nance on 10/7/22.
 //
 
-import Foundation
 import CoreData
+import Foundation
 
 extension Habit {
     // MARK: - Computed Properties
@@ -76,12 +76,13 @@ extension Habit {
             completionHandler?(nil)
             return
         }
+        let checkInsToDelete = CheckIn.getAll(
+            forHabitUUIDs: [habitUUID],
+            toEndDate: throughDate?.stripTime(),
+            context: context
+        )
         do {
-            try CheckIn.getAll(
-                forHabitUUIDs: [habitUUID],
-                toEndDate: throughDate?.stripTime(),
-                context: context
-            ).forEach { checkInToDelete in
+            for checkInToDelete in checkInsToDelete {
                 try PersistenceController.delete(checkInToDelete, context: context)
             }
             completionHandler?(nil)
@@ -159,11 +160,7 @@ extension Habit {
         forDate date: Date,
         context: NSManagedObjectContext
     ) {
-        getCheckInsForDate(
-            date,
-            ofType: [.dayOff],
-            context: context
-        ).forEach { checkInToDelete in
+        for checkInToDelete in getCheckInsForDate(date, ofType: [.dayOff], context: context) {
             do {
                 try PersistenceController.delete(checkInToDelete, context: context)
             } catch {
@@ -213,12 +210,8 @@ extension Habit {
         )
         guard habits.count > 0 else { return }
 
-        var order = 0
-
-        habits.forEach { habit in
-            let habitToSave = habit
-            habitToSave.order = Int32(order)
-            order += 1
+        for (order, habit) in habits.enumerated() {
+            habit.order = Int32(order)
         }
 
         do {
@@ -228,7 +221,6 @@ extension Habit {
         }
     }
 }
-
 
 // MARK: - Xcode Preview Content
 extension Habit {

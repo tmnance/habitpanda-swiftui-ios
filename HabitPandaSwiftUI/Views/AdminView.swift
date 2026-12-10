@@ -178,31 +178,28 @@ struct AdminView: View {
     }
 }
 
-
 // MARK: - UI Update Methods
 extension AdminView {
     private var buildDate: Date {
         if let infoPath = Bundle.main.path(forResource: "Info.plist", ofType: nil),
             let infoAttr = try? FileManager.default.attributesOfItem(atPath: infoPath),
-            let infoDate = infoAttr[FileAttributeKey.creationDate] as? Date {
-                return infoDate
-            }
+            let infoDate = infoAttr[FileAttributeKey.creationDate] as? Date
+        {
+            return infoDate
+        }
         return Date()
     }
 
     private func getReportMarkdownText() -> LocalizedStringKey {
-        let reportString = (
-            "\(getAppVersionString())\n" +
-            "\(getRemindersReportString())\n" +
-            "\(getNotificationsReportString())"
-        ).replacing(/\n-[ ]/, with: "\n  - ") // indent bulleted lines
+        let reportString =
+            ("\(getAppVersionString())\n" + "\(getRemindersReportString())\n" + "\(getNotificationsReportString())")
+            .replacing(/\n-[ ]/, with: "\n  - ")  // indent bulleted lines
         return LocalizedStringKey(stringLiteral: reportString)
     }
 
     private func getNotificationsReportString() -> String {
-        return "**Notifications:**\n" +
-            "- \(pendingRequests.count) pending, " +
-            "\(deliveredNotifications.count) delivered"
+        return "**Notifications:**\n" + "- \(pendingRequests.count) pending, "
+            + "\(deliveredNotifications.count) delivered"
     }
 
     private func getRemindersReportString() -> String {
@@ -233,12 +230,10 @@ extension AdminView {
             }
         }
 
-        return "**Reminders:**\n" +
-            "- currentWeekdayIndex = \(currentWeekdayIndex)\n" +
-            "- weekdayIndexLoop = \(weekdayIndexLoop)\n" +
-            "- currentTimeInMinutes = \(currentTimeInMinutes)\n" +
-            "- \(notificationCount) notification\(notificationCount == 1 ? "" : "s") " +
-            "will be needed across \(habitUUIDs.count) habit\(habitUUIDs.count == 1 ? "" : "s")"
+        return "**Reminders:**\n" + "- currentWeekdayIndex = \(currentWeekdayIndex)\n"
+            + "- weekdayIndexLoop = \(weekdayIndexLoop)\n" + "- currentTimeInMinutes = \(currentTimeInMinutes)\n"
+            + "- \(notificationCount) notification\(notificationCount == 1 ? "" : "s") "
+            + "will be needed across \(habitUUIDs.count) habit\(habitUUIDs.count == 1 ? "" : "s")"
     }
 
     private func getAppVersionString() -> String {
@@ -247,8 +242,8 @@ extension AdminView {
         let build = dictionary["CFBundleVersion"] as? String ?? "?"
         let appName = dictionary["CFBundleName"] as? String ?? "App"
 
-        return "**App version:** \(appName) v\(version) (Build \(build))\n" +
-            "- buildDate = \(getDateAsString(buildDate))"
+        return "**App version:** \(appName) v\(version) (Build \(build))\n"
+            + "- buildDate = \(getDateAsString(buildDate))"
     }
 
     private func getDateAsString(_ date: Date) -> String {
@@ -264,16 +259,15 @@ extension AdminView {
     }
 }
 
-
 // MARK: - Data Modification Methods
 extension AdminView {
     private func createSeedTestHabits(useLargeDataSet: Bool = false) {
         deleteAllHabits()
 
         let timeWindows = TimeWindow.getAll(context: viewContext)
-        let TW_MORNING = timeWindows.first(where: { $0.name == "Morning" })
-        let TW_AFTERNOON = timeWindows.first(where: { $0.name == "Afternoon" })
-        let TW_EVENING = timeWindows.first(where: { $0.name == "Evening" })
+        let morningWindow = timeWindows.first(where: { $0.name == "Morning" })
+        let afternoonWindow = timeWindows.first(where: { $0.name == "Afternoon" })
+        let eveningWindow = timeWindows.first(where: { $0.name == "Evening" })
 
         var seedHabits: [[String: Any]] = [
             [
@@ -281,7 +275,7 @@ extension AdminView {
                 "frequencyPerWeek": 1,
                 //                 98765432109876543210
                 "checkInHistory": "    X      X      X ",
-                "timeWindows": [TW_MORNING, TW_AFTERNOON],
+                "timeWindows": [morningWindow, afternoonWindow],
             ],
             [
                 "name": "Do some form of exercise",
@@ -298,7 +292,7 @@ extension AdminView {
                 "checkInHistory": " X  X      X      X ",
                 //                     SMTWTFS
                 "applicableDaysOfWeek": " XXXXX ",
-                "timeWindows": [TW_EVENING],
+                "timeWindows": [eveningWindow],
             ],
             [
                 "name": "Make the bed every morning",
@@ -319,7 +313,7 @@ extension AdminView {
                         "frequencyDays": " XXXXX ",
                     ],
                 ],
-                "timeWindows": [TW_MORNING],
+                "timeWindows": [morningWindow],
             ],
             [
                 "name": "Read for fun or growth 20 minutes",
@@ -333,12 +327,12 @@ extension AdminView {
                 "frequencyPerWeek": 7,
                 //                 98765432109876543210
                 "checkInHistory": "XX XXXXXXXXXX XXXXXX",
-                "timeWindows": [TW_MORNING],
+                "timeWindows": [morningWindow],
             ],
         ]
 
         if useLargeDataSet {
-            let allTimeWindows = [TW_MORNING, TW_AFTERNOON, TW_EVENING]
+            let allTimeWindows = [morningWindow, afternoonWindow, eveningWindow]
             for i in 0..<14 {
                 let frequencyPerWeek = i + 1
                 let checkInHistory = Array(repeating: "", count: 30)
@@ -354,13 +348,14 @@ extension AdminView {
             }
         }
 
-        let createdAtDate = Calendar.current.date(
-            byAdding: .day,
-            value: -20,
-            to: Date()
-        ) ?? Date()
+        let createdAtDate =
+            Calendar.current.date(
+                byAdding: .day,
+                value: -20,
+                to: Date()
+            ) ?? Date()
 
-        seedHabits.enumerated().forEach { i, seedHabit in
+        for (i, seedHabit) in seedHabits.enumerated() {
             let applicableDayIndexes = Array(seedHabit["applicableDaysOfWeek"] as? String ?? "XXXXXXX")
                 .enumerated()
                 .filter { $0.1 != " " }
@@ -377,37 +372,40 @@ extension AdminView {
                 applicableDayIndexes: applicableDayIndexes,
                 checkInCooldownDays: seedHabit["checkInCooldownDays"] as? Int ?? 0
             )
-            if let timeWindows = (seedHabit["timeWindows"] as? [TimeWindow?] ?? [])?.compactMap({ $0 }), timeWindows.count > 0 {
+            if let timeWindows = (seedHabit["timeWindows"] as? [TimeWindow?] ?? [])?.compactMap({ $0 }),
+                timeWindows.count > 0
+            {
                 newHabit.timeWindows = NSSet(array: timeWindows)
             }
 
-            Array(seedHabit["checkInHistory"] as? String ?? "").reversed().enumerated()
-                .forEach { dayOffset, checkInState in
-                    let checkInCount: Int = {
-                        switch checkInState {
-                        case " ":
-                            return 0
-                        case "X":
-                            return 1
-                        default:
-                            return Int("\(checkInState)") ?? 0
-                        }
-                    }()
+            let checkInHistory = Array(seedHabit["checkInHistory"] as? String ?? "")
+            for (dayOffset, checkInState) in checkInHistory.reversed().enumerated() {
+                let checkInCount: Int = {
+                    switch checkInState {
+                    case " ":
+                        return 0
+                    case "X":
+                        return 1
+                    default:
+                        return Int("\(checkInState)") ?? 0
+                    }
+                }()
 
-                    if checkInCount > 0 {
-                        let checkInDate = Calendar.current.date(
+                if checkInCount > 0 {
+                    let checkInDate =
+                        Calendar.current.date(
                             byAdding: .day,
                             value: -1 * dayOffset,
                             to: Date()
                         ) ?? Date()
-                        (0..<checkInCount).forEach { _ in
-                            let _ = createCheckIn(habit: newHabit, createdAt: checkInDate)
-                        }
+                    for _ in 0..<checkInCount {
+                        let _ = createCheckIn(habit: newHabit, createdAt: checkInDate)
                     }
                 }
+            }
 
             if let seedReminders = seedHabit["reminders"] as? [[String: Any]] {
-                seedReminders.forEach { seedReminder in
+                for seedReminder in seedReminders {
                     let frequencyDays = Array(seedReminder["frequencyDays"] as? String ?? "")
                         .enumerated()
                         .filter { $0.1 != " " }
@@ -491,7 +489,9 @@ extension AdminView {
     }
 
     private func deleteAllHabits() {
-        Habit.getAll(context: viewContext).forEach { viewContext.delete($0) }
+        for habit in Habit.getAll(context: viewContext) {
+            viewContext.delete(habit)
+        }
         do {
             try PersistenceController.save(context: viewContext)
         } catch {
@@ -503,7 +503,6 @@ extension AdminView {
         MostRecentTimeWindowStore.shared.reset()
     }
 }
-
 
 // MARK: - Data Export Methods
 extension AdminView {
@@ -593,7 +592,7 @@ extension AdminView {
             sortedBy: [("order", .asc), ("createdAt", .asc)],
             context: viewContext
         )
-            .map { ExportHabit(habit: $0) }
+        .map { ExportHabit(habit: $0) }
         let jsonEncoder = JSONEncoder()
 
         do {
@@ -623,7 +622,7 @@ extension AdminView {
 
         let existingTimeWindows = TimeWindow.getAll(context: viewContext)
 
-        importedHabits.forEach { importedHabit in
+        for importedHabit in importedHabits {
             let newHabit = createHabit(
                 uuid: UUID(uuidString: importedHabit.uuid),
                 name: importedHabit.name,
@@ -641,7 +640,7 @@ extension AdminView {
             if !matchedTimeWindows.isEmpty {
                 newHabit.timeWindows = NSSet(array: matchedTimeWindows)
             }
-            importedHabit.checkIns.forEach { importedCheckIn in
+            for importedCheckIn in importedHabit.checkIns {
                 let _ = createCheckIn(
                     uuid: UUID(uuidString: importedCheckIn.uuid),
                     habit: newHabit,
@@ -651,7 +650,7 @@ extension AdminView {
                     valueRaw: importedCheckIn.valueRaw
                 )
             }
-            importedHabit.reminders.forEach { importedReminder in
+            for importedReminder in importedHabit.reminders {
                 let _ = createReminder(
                     habit: newHabit,
                     hour: importedReminder.hour,

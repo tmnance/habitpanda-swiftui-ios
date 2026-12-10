@@ -70,11 +70,8 @@ struct HabitReorderView: View {
 
     func updateHabitOrder() {
         guard habits.count > 0 else { return }
-        var order = 0
-        habits.forEach { habit in
-            let habitToSave = habit
-            habitToSave.order = Int32(order)
-            order += 1
+        for (order, habit) in habits.enumerated() {
+            habit.order = Int32(order)
         }
 
         do {

@@ -46,5 +46,5 @@ struct ReminderListCellView: View {
         onEdit: { _ in },
         onRemove: { _ in }
     )
-        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
 }

@@ -86,12 +86,14 @@ struct FancyToastView: View {
 
 #Preview {
     VStack {
-        ForEach([
-            FancyToastStyle.error,
-            FancyToastStyle.warning,
-            FancyToastStyle.info,
-            FancyToastStyle.success
-        ], id: \.self) { type in
+        ForEach(
+            [
+                FancyToastStyle.error,
+                FancyToastStyle.warning,
+                FancyToastStyle.info,
+                FancyToastStyle.success,
+            ], id: \.self
+        ) { type in
             FancyToastView(
                 type: type,
                 title: type.defaultTitle,

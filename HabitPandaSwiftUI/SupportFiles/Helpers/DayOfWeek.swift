@@ -11,7 +11,13 @@ struct DayOfWeek {
     // Enum representing days of the week, both as readable strings and bitmask values
     enum Day: Int, CaseIterable {
         // Values are the offset from Sunday (0 to 6)
-        case sun = 0, mon = 1, tue = 2, wed = 3, thu = 4, fri = 5, sat = 6
+        case sun = 0
+        case mon = 1
+        case tue = 2
+        case wed = 3
+        case thu = 4
+        case fri = 5
+        case sat = 6
         var description: String {
             switch self {
             case .sun: return "Sun"
@@ -53,7 +59,10 @@ struct DayOfWeek {
 
     // Enum for subsets of days, like weekdays, weekends, etc.
     enum WeekSubset: Int {
-        case all = 0, weekdays = 1, weekends = 2, custom = 3
+        case all = 0
+        case weekdays = 1
+        case weekends = 2
+        case custom = 3
         var description: String {
             switch self {
             case .all: return "All"
@@ -85,7 +94,8 @@ struct DayOfWeek {
         // For each offset, get the corresponding day's bitmaskValue
         // Combine all bitmaskValues using bitwise OR (|) to create the final bitmask
         // For example: [0, 2, 4] becomes 1 | 4 | 16 = 21 (binary: 10101)
-        return offsets
+        return
+            offsets
             .compactMap { Day.from(offset: $0)?.bitmaskValue }
             .reduce(0, |)
     }

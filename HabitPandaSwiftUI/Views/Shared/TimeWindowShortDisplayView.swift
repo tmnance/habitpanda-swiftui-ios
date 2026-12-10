@@ -19,8 +19,7 @@ struct TimeWindowShortDisplayView: View {
                     .font(.system(size: 16))
                     .minimumScaleFactor(0.2)
                     .allowsTightening(true).lineLimit(1)
-            }
-            else {
+            } else {
                 Text("All Day")
                     .font(.system(size: 14))
                     .minimumScaleFactor(0.2)

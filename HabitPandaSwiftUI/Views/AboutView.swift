@@ -32,17 +32,17 @@ struct AboutView: View {
                     Spacer(minLength: 0)
                 }
                 #if DEBUG
-                Section {
-                    ZStack {
-                        NavigationLink("Admin") {
-                            AdminView()
-                        }
-                        .opacity(0)
-                        aboutRow {
-                            Text("Admin")
+                    Section {
+                        ZStack {
+                            NavigationLink("Admin") {
+                                AdminView()
+                            }
+                            .opacity(0)
+                            aboutRow {
+                                Text("Admin")
+                            }
                         }
                     }
-                }
                 #endif
             }
             .listStyle(.insetGrouped)
@@ -69,7 +69,8 @@ struct AboutView: View {
 
     func getVersionText() -> String {
         guard let dictionary = Bundle.main.infoDictionary,
-              let version = dictionary["CFBundleShortVersionString"] as? String else {
+            let version = dictionary["CFBundleShortVersionString"] as? String
+        else {
             return "v1.0"
         }
 

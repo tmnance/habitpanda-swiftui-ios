@@ -5,8 +5,8 @@
 //  Created by Tim Nance on 2/11/25.
 //
 
-import Foundation
 import CoreData
+import Foundation
 
 extension TimeWindow {
     // MARK: - Computed Properties
@@ -110,7 +110,9 @@ extension TimeWindow {
     }
 
     // MARK: - Previous / Next Helpers
-    func getPreviousTimeWindow(on date: Date, allowDayWrap: Bool, context: NSManagedObjectContext, calendar: Calendar = .current) -> TimeWindow? {
+    func getPreviousTimeWindow(
+        on date: Date, allowDayWrap: Bool, context: NSManagedObjectContext, calendar: Calendar = .current
+    ) -> TimeWindow? {
         let todays = Self.activeWindows(on: date, context: context).sorted { $0.order < $1.order }
         // Prefer previous by order on the same day
         if let prev = todays.filter({ $0.order < self.order }).last {
@@ -121,7 +123,9 @@ extension TimeWindow {
         return Self.lastActiveWindow(on: y, context: context)
     }
 
-    func getNextTimeWindow(on date: Date, allowDayWrap: Bool, context: NSManagedObjectContext, calendar: Calendar = .current) -> TimeWindow? {
+    func getNextTimeWindow(
+        on date: Date, allowDayWrap: Bool, context: NSManagedObjectContext, calendar: Calendar = .current
+    ) -> TimeWindow? {
         let todays = Self.activeWindows(on: date, context: context).sorted { $0.order < $1.order }
         // Prefer next by order on the same day
         if let next = todays.first(where: { $0.order > self.order }) {

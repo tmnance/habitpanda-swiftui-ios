@@ -5,8 +5,8 @@
 //  Created by Tim Nance on 12/5/25.
 //
 
-import SwiftUI
 import CoreData
+import SwiftUI
 
 struct HabitDetailsChartWrapperView: View {
     @Environment(\.managedObjectContext) private var viewContext
@@ -35,7 +35,8 @@ struct HabitDetailsChartWrapperView: View {
         self.habit = habit
         _targetRangeDayCount = State(initialValue: targetRangeDayCount)
         _rollingWindowDayCount = State(initialValue: rollingWindowDayCount)
-        _rangeStartDate = State(initialValue: Calendar.current.date(byAdding: .day, value: -(targetRangeDayCount - 1), to: today) ?? today)
+        _rangeStartDate = State(
+            initialValue: Calendar.current.date(byAdding: .day, value: -(targetRangeDayCount - 1), to: today) ?? today)
         _rangeEndDate = State(initialValue: today)
         _today = State(initialValue: today)
         _earliestCheckIn = {
@@ -43,7 +44,7 @@ struct HabitDetailsChartWrapperView: View {
             fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \CheckIn.checkInDate, ascending: true)]
             fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 NSPredicate(format: "habit == %@", habit),
-                CheckIn.countsTowardTargetPredicate
+                CheckIn.countsTowardTargetPredicate,
             ])
             fetchRequest.fetchLimit = 1
             return FetchRequest(fetchRequest: fetchRequest, animation: .none)
@@ -56,9 +57,11 @@ struct HabitDetailsChartWrapperView: View {
                 Group {
                     Text("7-Day Rolling Sum")
                         .font(.system(size: 20))
-                    Text("(\(Self.dateRangeLabelFormatter.string(from: rangeStartDate)) - " +
-                         "\(Self.dateRangeLabelFormatter.string(from: rangeEndDate)))")
-                        .font(.footnote)
+                    Text(
+                        "(\(Self.dateRangeLabelFormatter.string(from: rangeStartDate)) - "
+                            + "\(Self.dateRangeLabelFormatter.string(from: rangeEndDate)))"
+                    )
+                    .font(.footnote)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -84,8 +87,12 @@ struct HabitDetailsChartWrapperView: View {
                     Spacer()
 
                     Button(action: {
-                        self.rangeStartDate = Calendar.current.date(byAdding: .day, value: -targetRangeDayCount, to: rangeStartDate) ?? rangeStartDate
-                        self.rangeEndDate = Calendar.current.date(byAdding: .day, value: -targetRangeDayCount, to: rangeEndDate) ?? rangeEndDate
+                        self.rangeStartDate =
+                            Calendar.current.date(byAdding: .day, value: -targetRangeDayCount, to: rangeStartDate)
+                            ?? rangeStartDate
+                        self.rangeEndDate =
+                            Calendar.current.date(byAdding: .day, value: -targetRangeDayCount, to: rangeEndDate)
+                            ?? rangeEndDate
                     }) {
                         HStack(spacing: 4) {
                             Image(systemName: "chevron.left")
@@ -99,7 +106,8 @@ struct HabitDetailsChartWrapperView: View {
                     .disabled(!showPrevious)
 
                     Button(action: {
-                        self.rangeStartDate = Calendar.current.date(byAdding: .day, value: -(targetRangeDayCount - 1), to: today) ?? today
+                        self.rangeStartDate =
+                            Calendar.current.date(byAdding: .day, value: -(targetRangeDayCount - 1), to: today) ?? today
                         self.rangeEndDate = today
                     }) {
                         Text("Today")
@@ -111,8 +119,12 @@ struct HabitDetailsChartWrapperView: View {
                     .disabled(!showNext)
 
                     Button(action: {
-                        self.rangeStartDate = Calendar.current.date(byAdding: .day, value: targetRangeDayCount, to: rangeStartDate) ?? rangeStartDate
-                        self.rangeEndDate = Calendar.current.date(byAdding: .day, value: targetRangeDayCount, to: rangeEndDate) ?? rangeEndDate
+                        self.rangeStartDate =
+                            Calendar.current.date(byAdding: .day, value: targetRangeDayCount, to: rangeStartDate)
+                            ?? rangeStartDate
+                        self.rangeEndDate =
+                            Calendar.current.date(byAdding: .day, value: targetRangeDayCount, to: rangeEndDate)
+                            ?? rangeEndDate
                     }) {
                         HStack(spacing: 4) {
                             Text("Next")
@@ -133,7 +145,8 @@ struct HabitDetailsChartWrapperView: View {
         }
         .onNewDay {
             today = Date.today
-            rangeStartDate = Calendar.current.date(byAdding: .day, value: -(targetRangeDayCount - 1), to: today) ?? today
+            rangeStartDate =
+                Calendar.current.date(byAdding: .day, value: -(targetRangeDayCount - 1), to: today) ?? today
             rangeEndDate = today
         }
     }

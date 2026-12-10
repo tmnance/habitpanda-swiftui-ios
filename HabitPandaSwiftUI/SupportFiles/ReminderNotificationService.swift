@@ -36,10 +36,12 @@ struct ReminderNotificationService {
 
         init(forReminders reminders: [Reminder]) {
             // stub out each day
-            [WeekdayIndex](0...6).forEach { value[$0] = RemindersForDay() }
+            for weekdayIndex: WeekdayIndex in 0...6 {
+                value[weekdayIndex] = RemindersForDay()
+            }
 
-            reminders.forEach { reminder in
-                reminder.frequencyDays.forEach { reminderWeekdayIndex in
+            for reminder in reminders {
+                for reminderWeekdayIndex in reminder.frequencyDays {
                     if value[reminderWeekdayIndex] != nil {
                         value[reminderWeekdayIndex]?.addReminder(reminder)
                     }
@@ -53,7 +55,6 @@ struct ReminderNotificationService {
     }
 }
 
-
 // MARK: - Weekday Index Methods
 extension ReminderNotificationService {
     static func getNext7DayWeekdayIndexLoop(
@@ -66,7 +67,6 @@ extension ReminderNotificationService {
         return Calendar.current.component(.weekday, from: Date()) - 1
     }
 }
-
 
 // MARK: - Notification Setup Methods
 extension ReminderNotificationService {
@@ -136,8 +136,9 @@ extension ReminderNotificationService {
 
         // setup title, subtitle, body, badge, userInfo
         content.title = "Habit check-in reminder!"
-        content.body = "Friendly reminder regarding your habit \"\(habitName)\" that you are " +
-        "aiming to perform \(frequencyPerWeek) time\(frequencyPerWeek == 1 ? "" : "s") / week."
+        content.body =
+            "Friendly reminder regarding your habit \"\(habitName)\" that you are "
+            + "aiming to perform \(frequencyPerWeek) time\(frequencyPerWeek == 1 ? "" : "s") / week."
         content.userInfo = [
             "reminderUUID": reminder.uuid?.uuidString ?? ""
         ]
@@ -158,7 +159,6 @@ extension ReminderNotificationService {
         return UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: false)
     }
 }
-
 
 // MARK: - Cleanup Methods
 extension ReminderNotificationService {
@@ -191,14 +191,15 @@ extension ReminderNotificationService {
     }
 }
 
-
 // MARK: - Testing Methods
 extension ReminderNotificationService {
     static func sendTestNotification() {
-        guard let reminder = Reminder.getAll(
-            withLimit: 1,
-            context: PersistenceController.shared.container.viewContext
-        ).first else {
+        guard
+            let reminder = Reminder.getAll(
+                withLimit: 1,
+                context: PersistenceController.shared.container.viewContext
+            ).first
+        else {
             return
         }
 

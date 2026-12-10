@@ -20,7 +20,6 @@ struct HabitDetailsCheckInsView: View {
     @State private var selectedDate = Date()
     @State private var includeSelectedDate = false
 
-
     init(habit: Habit) {
         self.habit = habit
         _checkIns = FetchRequest(
@@ -93,7 +92,7 @@ struct HabitDetailsCheckInsView: View {
                 DatePicker(
                     "Select Date",
                     selection: $selectedDate,
-                    in: ...Date(), // Limit to today and earlier
+                    in: ...Date(),  // Limit to today and earlier
                     displayedComponents: .date
                 )
                 .datePickerStyle(GraphicalDatePickerStyle())
@@ -150,8 +149,7 @@ struct HabitDetailsCheckInsView: View {
 
     private func getTitleText(checkIn: CheckIn) -> String {
         guard let checkInDate = checkIn.checkInDate else { return "" }
-        return DateHelper.getDateString(checkInDate) + " — " +
-        checkIn.type.descriptionWithCheckInValue(checkIn.value)
+        return DateHelper.getDateString(checkInDate) + " — " + checkIn.type.descriptionWithCheckInValue(checkIn.value)
     }
 
     private func getSubTitleText(checkIn: CheckIn) -> String {
@@ -180,9 +178,9 @@ struct HabitDetailsCheckInsView: View {
     }
 
     private func getCheckInsDeletedThroughDateText() -> String {
-        let throughDate: Date = !includeSelectedDate ?
-            (Calendar.current.date(byAdding: .day, value: -1, to: selectedDate) ?? selectedDate) :
-            selectedDate
+        let throughDate: Date =
+            !includeSelectedDate
+            ? (Calendar.current.date(byAdding: .day, value: -1, to: selectedDate) ?? selectedDate) : selectedDate
         let checkInCount = habit.getCheckInCount(
             throughDate: throughDate,
             context: viewContext
@@ -192,7 +190,7 @@ struct HabitDetailsCheckInsView: View {
 
     private func delete(offsets: IndexSet) {
         withAnimation {
-            offsets.forEach { offset in
+            for offset in offsets {
                 let checkIn = checkIns[offset]
                 do {
                     try PersistenceController.delete(checkIn, context: viewContext)
@@ -208,9 +206,9 @@ struct HabitDetailsCheckInsView: View {
     }
 
     private func deleteCheckIns(throughDate: Date, includeDate: Bool) {
-        let adjustedThroughDate: Date = !includeDate ?
-            (Calendar.current.date(byAdding: .day, value: -1, to: throughDate) ?? throughDate) :
-            throughDate
+        let adjustedThroughDate: Date =
+            !includeDate
+            ? (Calendar.current.date(byAdding: .day, value: -1, to: throughDate) ?? throughDate) : throughDate
         deleteCheckIns(throughDate: adjustedThroughDate)
     }
 

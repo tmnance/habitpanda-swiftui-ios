@@ -5,16 +5,16 @@
 //  Created by Tim Nance on 10/9/22.
 //
 
-import Foundation
 import CoreData
+import Foundation
 
 enum CheckInType: String, Hashable {
-    case success,          // only show positive indicators
-         successOrFailure, // used when caring about logging both positive and negative indicators,
-                           //   e.g. something maintaining a streak on or something you're trying not to do
-         letterGrade,      // something you want to score A-F
-         sentimentEmoji,   // something you want to score with a sentiment emoji
-         dayOff            // treat as a day off, e.g. on vacation or sick
+    case success,  // only show positive indicators
+        successOrFailure,  // used when caring about logging both positive and negative indicators,
+        //   e.g. something maintaining a streak on or something you're trying not to do
+        letterGrade,  // something you want to score A-F
+        sentimentEmoji,  // something you want to score with a sentiment emoji
+        dayOff  // treat as a day off, e.g. on vacation or sick
     static let defaultValue: CheckInType = .success
     func descriptionWithCheckInValue(_ checkInValue: String? = nil) -> String {
         switch self {
@@ -65,7 +65,8 @@ extension CheckIn {
     /// The nil checks are spelled out so the SQLite store doesn't drop check-ins with no type or no value (SQL NULL comparisons).
     static var countsTowardTargetPredicate: NSPredicate {
         NSPredicate(
-            format: "(typeRaw == nil OR typeRaw != %@) AND (typeRaw == nil OR typeRaw != %@ OR valueRaw == nil OR valueRaw != %@)",
+            format:
+                "(typeRaw == nil OR typeRaw != %@) AND (typeRaw == nil OR typeRaw != %@ OR valueRaw == nil OR valueRaw != %@)",
             CheckInType.dayOff.rawValue,
             CheckInType.successOrFailure.rawValue,
             "❌"
@@ -212,9 +213,9 @@ extension CheckIn {
 
         request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
 
-        let minOrMaxExpression = firstOrLast == .first ?
-            NSExpression(format: "min:(checkInDate)") :
-            NSExpression(format: "max:(checkInDate)")
+        let minOrMaxExpression =
+            firstOrLast == .first
+            ? NSExpression(format: "min:(checkInDate)") : NSExpression(format: "max:(checkInDate)")
         let minOrMaxED = NSExpressionDescription()
         minOrMaxED.expression = minOrMaxExpression
         minOrMaxED.name = "minOrMaxCheckInDate"
@@ -232,8 +233,9 @@ extension CheckIn {
                 if let habit = dict["habit"] as? Habit, let uuid = habit.uuid {
                     resultMap[uuid] = date
                 } else if let objectID = dict["habit"] as? NSManagedObjectID,
-                          let habit = (try? context.existingObject(with: objectID)) as? Habit,
-                          let uuid = habit.uuid {
+                    let habit = (try? context.existingObject(with: objectID)) as? Habit,
+                    let uuid = habit.uuid
+                {
                     resultMap[uuid] = date
                 }
             }
@@ -257,7 +259,6 @@ extension CheckIn {
         ).day ?? 0
     }
 }
-
 
 // MARK: - Xcode Preview Content
 extension CheckIn {

@@ -22,7 +22,7 @@ struct ReminderAddEditView: View {
     let habit: Habit
     @Binding var reminderToEdit: Reminder?
     private let layoutGrid = [
-        GridItem(.adaptive(minimum: 80)),
+        GridItem(.adaptive(minimum: 80))
     ]
 
     var body: some View {
@@ -76,15 +76,17 @@ struct ReminderAddEditView: View {
             guard let reminderToEdit else { return }
             guard interactionMode == .edit else { return }
 
-            time = Calendar.current.date(
-                bySettingHour: Int(reminderToEdit.hour),
-                minute: Int(reminderToEdit.minute),
-                second: 0,
-                of: Date()
-            ) ?? Date()
+            time =
+                Calendar.current.date(
+                    bySettingHour: Int(reminderToEdit.hour),
+                    minute: Int(reminderToEdit.minute),
+                    second: 0,
+                    of: Date()
+                ) ?? Date()
 
-            selectedFrequencyDays = Set(reminderToEdit.frequencyDays
-                .compactMap { DayOfWeek.Day(rawValue: $0) })
+            selectedFrequencyDays = Set(
+                reminderToEdit.frequencyDays
+                    .compactMap { DayOfWeek.Day(rawValue: $0) })
         }
     }
 
@@ -102,7 +104,8 @@ struct ReminderAddEditView: View {
         reminderToSave.hour = Int32(components.hour ?? 0)
         reminderToSave.minute = Int32(components.minute ?? 0)
 
-        reminderToSave.frequencyDays = selectedFrequencyDays
+        reminderToSave.frequencyDays =
+            selectedFrequencyDays
             .map { $0.rawValue }
             .sorted()
 

@@ -5,8 +5,8 @@
 //  Created by Tim Nance on 2/11/25.
 //
 
-import SwiftUI
 import CoreData
+import SwiftUI
 
 struct CurrentFocusView: View {
     @Environment(\.managedObjectContext) private var viewContext
@@ -25,7 +25,7 @@ struct CurrentFocusView: View {
     @FetchRequest(
         sortDescriptors: [
             NSSortDescriptor(keyPath: \Habit.order, ascending: true),
-            NSSortDescriptor(keyPath: \Habit.createdAt, ascending: true)
+            NSSortDescriptor(keyPath: \Habit.createdAt, ascending: true),
         ],
         animation: .none)
     private var habits: FetchedResults<Habit>
@@ -72,7 +72,7 @@ extension CurrentFocusView {
                 .font(.system(size: 22, weight: .semibold))
             Spacer()
             HStack(spacing: 8) {
-                if !isForYesterday, let _ = lastCompletedWindowToday(), !currentTimeWindowIsFirstOfDay() {
+                if !isForYesterday, lastCompletedWindowToday() != nil, !currentTimeWindowIsFirstOfDay() {
                     Button(action: { undoLastFinish() }) {
                         Text("Undo last finish")
                             .font(.system(size: 14, weight: .semibold))
@@ -171,7 +171,7 @@ extension CurrentFocusView {
             Text("You're done for today, or your next window hasn't started yet.")
                 .font(.footnote)
                 .foregroundStyle(Constants.Colors.subText)
-            if let _ = lastCompletedWindowToday(), !currentTimeWindowIsFirstOfDay() {
+            if lastCompletedWindowToday() != nil, !currentTimeWindowIsFirstOfDay() {
                 Button(action: { undoLastFinish() }) {
                     Text("Undo last finish")
                         .font(.system(size: 14, weight: .semibold))
@@ -201,7 +201,8 @@ extension CurrentFocusView {
         guard let id = timeWindow.uuid else { return }
         MostRecentTimeWindowStore.shared.markCompleted(timeWindowID: id, on: date)
         reloadState()
-        toast = FancyToast(type: .success, message: "Finished \(timeWindow.displayName)", duration: 2, tapToDismiss: true)
+        toast = FancyToast(
+            type: .success, message: "Finished \(timeWindow.displayName)", duration: 2, tapToDismiss: true)
     }
 
     private func currentTimeWindow() -> TimeWindow? {
@@ -211,8 +212,7 @@ extension CurrentFocusView {
             return nil
         }
 
-        if
-            let recent = mostRecent,
+        if let recent = mostRecent,
             Calendar.current.isDate(recent.date, inSameDayAs: today),
             let recentWindow = TimeWindow.get(withUUID: recent.timeWindowID, context: viewContext),
             activeToday.contains(where: { $0.objectID == recentWindow.objectID })
@@ -243,13 +243,16 @@ extension CurrentFocusView {
         var habitUUIDsCheckedInOnDay: Set<UUID> = []
         var lastPriorCheckInDateByHabitUUID: [UUID: Date] = [:]
         for checkIn in checkIns {
-            guard let habitUUID = checkIn.habit?.uuid, let checkInDate = checkIn.checkInDate?.stripTime() else { continue }
+            guard let habitUUID = checkIn.habit?.uuid, let checkInDate = checkIn.checkInDate?.stripTime() else {
+                continue
+            }
             if checkInDate == day {
                 // any check-in on the day (including a day off) takes the habit off the list
                 habitUUIDsCheckedInOnDay.insert(habitUUID)
             } else if checkIn.type != .dayOff {
                 // cooldowns run from the most recent non-day-off check-in, matching the grid and Habit Details
-                lastPriorCheckInDateByHabitUUID[habitUUID] = max(checkInDate, lastPriorCheckInDateByHabitUUID[habitUUID] ?? checkInDate)
+                lastPriorCheckInDateByHabitUUID[habitUUID] = max(
+                    checkInDate, lastPriorCheckInDateByHabitUUID[habitUUID] ?? checkInDate)
             }
         }
 
@@ -299,12 +302,13 @@ extension CurrentFocusView {
 
     // TODO: memoize
     private func wrapUpYesterdayWindows() -> [TimeWindow] {
-        let activeYesterday = TimeWindow.activeWindows(on: yesterday, context: viewContext).sorted { $0.order < $1.order }
+        let activeYesterday = TimeWindow.activeWindows(on: yesterday, context: viewContext).sorted {
+            $0.order < $1.order
+        }
 
         guard !activeYesterday.isEmpty else { return [] }
 
-        if
-            let recent = mostRecent,
+        if let recent = mostRecent,
             Calendar.current.isDate(recent.date, inSameDayAs: yesterday),
             let lastWindow = TimeWindow.get(withUUID: recent.timeWindowID, context: viewContext),
             activeYesterday.contains(where: { $0.objectID == lastWindow.objectID })
@@ -344,7 +348,8 @@ extension CurrentFocusView {
         if let prev, let prevID = prev.uuid {
             MostRecentTimeWindowStore.shared.markCompleted(timeWindowID: prevID, on: date)
             reloadState()
-            toast = FancyToast(type: .success, message: "Undid finish; back to \(prev.displayName)", duration: 2, tapToDismiss: true)
+            toast = FancyToast(
+                type: .success, message: "Undid finish; back to \(prev.displayName)", duration: 2, tapToDismiss: true)
         } else {
             // If no previous window can be determined, clear the state
             MostRecentTimeWindowStore.shared.reset()

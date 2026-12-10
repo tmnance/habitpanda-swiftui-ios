@@ -5,9 +5,9 @@
 //  Created by Tim Nance on 11/1/22.
 //
 
-import SwiftUI
-import CoreData
 import Charts
+import CoreData
+import SwiftUI
 
 struct HabitDetailsChartView: View {
     @Environment(\.managedObjectContext) private var viewContext
@@ -47,8 +47,9 @@ struct HabitDetailsChartView: View {
         rollingWindowDayCount: Int,
         earliestCheckInDate: Date?
     ) {
-        let lookbackStart = Calendar.current.date(byAdding: .day, value: -rollingWindowDayCount, to: rangeStartDate)! // include rolling window
-        let lookaheadEnd = Calendar.current.date(byAdding: .day, value: rollingWindowDayCount, to: rangeEndDate)! // include rolling window
+        // The fetch includes the rolling window on both sides of the range.
+        let lookbackStart = Calendar.current.date(byAdding: .day, value: -rollingWindowDayCount, to: rangeStartDate)!
+        let lookaheadEnd = Calendar.current.date(byAdding: .day, value: rollingWindowDayCount, to: rangeEndDate)!
         self.habit = habit
         self.rangeStartDate = rangeStartDate
         self.rangeEndDate = rangeEndDate
@@ -63,7 +64,7 @@ struct HabitDetailsChartView: View {
                     lookbackStart as NSDate,
                     lookaheadEnd as NSDate
                 ),
-                CheckIn.countsTowardTargetPredicate
+                CheckIn.countsTowardTargetPredicate,
             ]),
             animation: .none
         )
@@ -138,31 +139,37 @@ struct HabitDetailsChartView: View {
                     }
                 }
             }
-            .chartYScale(domain: vm.chartData.yMin ... vm.chartData.yMax)
-            .chartXScale(domain: rangeStartDate ... rangeEndDate)
-            .task(id: ChartTaskKey(
-                habitID: habit.objectID,
-                rangeStartDate: rangeStartDate,
-                rangeEndDate: rangeEndDate,
-                rollingWindowDayCount: rollingWindowDayCount,
-                target: Int(habit.frequencyPerWeek),
-                checkInCount: checkInsForRangeIncludingWindow.count,
-                lastCheckInID: checkInsForRangeIncludingWindow.last?.objectID
-            )) {
+            .chartYScale(domain: vm.chartData.yMin...vm.chartData.yMax)
+            .chartXScale(domain: rangeStartDate...rangeEndDate)
+            .task(
+                id: ChartTaskKey(
+                    habitID: habit.objectID,
+                    rangeStartDate: rangeStartDate,
+                    rangeEndDate: rangeEndDate,
+                    rollingWindowDayCount: rollingWindowDayCount,
+                    target: Int(habit.frequencyPerWeek),
+                    checkInCount: checkInsForRangeIncludingWindow.count,
+                    lastCheckInID: checkInsForRangeIncludingWindow.last?.objectID
+                )
+            ) {
                 let checkInDates = checkInsForRangeIncludingWindow.compactMap { $0.checkInDate?.stripTime() }
                 let hasCheckInsBeforeRange: Bool = {
-                    guard let earliestCheckInDate else { return false } // no check-ins yet
-                    guard let startOfRange = checkInDates.first else { return true } // check-ins exist prior to empty range
+                    // No check-ins yet.
+                    guard let earliestCheckInDate else { return false }
+                    // Check-ins exist, but none in this range.
+                    guard let startOfRange = checkInDates.first else { return true }
                     return earliestCheckInDate < startOfRange
                 }()
-                guard let earliestCheckInDate, earliestCheckInDate <= rangeEndDate else { // no check-ins in range
+                guard let earliestCheckInDate, earliestCheckInDate <= rangeEndDate else {  // no check-ins in range
                     vm.reset(target: Int(habit.frequencyPerWeek))
                     return
                 }
 
-                let startDate = (hasCheckInsBeforeRange ? rangeStartDate : max(rangeStartDate, checkInDates.first ?? rangeStartDate))
+                let startDate =
+                    (hasCheckInsBeforeRange
+                        ? rangeStartDate : max(rangeStartDate, checkInDates.first ?? rangeStartDate))
                 let endDate = rangeEndDate
-                
+
                 vm.loadRange(
                     startDate: startDate,
                     endDate: endDate,
@@ -214,5 +221,5 @@ struct HabitDetailsChartView: View {
         rollingWindowDayCount: rollingWindowDayCount,
         earliestCheckInDate: Habit.example.getFirstCheckInDate()
     )
-        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
 }

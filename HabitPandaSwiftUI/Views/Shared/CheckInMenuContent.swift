@@ -1,5 +1,5 @@
-import SwiftUI
 import CoreData
+import SwiftUI
 
 // Shared view for check-in menu content
 struct CheckInMenuContent: View {
@@ -49,7 +49,8 @@ struct CheckInMenuContent: View {
                                 ForEach(habit.checkInType.options, id: \.self) { option in
                                     Button(action: {
                                         withAnimation {
-                                            habit.addCheckIn(forDate: date, value: option, context: viewContext) { error in
+                                            habit.addCheckIn(forDate: date, value: option, context: viewContext) {
+                                                error in
                                                 if let error {
                                                     onErrorToast?(error.localizedDescription)
                                                     return

@@ -59,14 +59,14 @@ struct FancyToastModifier: ViewModifier {
                     message: toast.message,
                     onCancelTapped: (toast.duration == 0 ? { dismissToast() } : nil)
                 )
-                    .onTapGesture {
-                        if toast.tapToDismiss {
-                            dismissToast()
-                        }
+                .onTapGesture {
+                    if toast.tapToDismiss {
+                        dismissToast()
                     }
+                }
             }
             .transition(.move(edge: .bottom))
-            .id(toast.id.uuidString) // ensure a clean redraw for each new toast
+            .id(toast.id.uuidString)  // ensure a clean redraw for each new toast
         }
     }
 

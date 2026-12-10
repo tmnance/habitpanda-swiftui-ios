@@ -19,8 +19,8 @@ struct DaysOfWeekPicker: View {
     }
 
     private struct DayToggleState: Equatable {
-      let day: DayOfWeek.Day
-      var isActive: Bool
+        let day: DayOfWeek.Day
+        var isActive: Bool
     }
 
     @State private var selectedWeekSubset: DayOfWeek.WeekSubset = .custom

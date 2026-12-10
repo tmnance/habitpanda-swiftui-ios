@@ -26,7 +26,7 @@ PRETTY := $(if $(shell command -v xcbeautify),| xcbeautify --quiet,)
 # Where `make backup` keeps its copies of the phone's store. Gitignored: it is the owner's habit history.
 BACKUPS ?= Backups
 
-.PHONY: help project open lsp build run device backup format lint clean
+.PHONY: help project open lsp build run device backup format lint check clean
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-10s %s\n", $$1, $$2}'
@@ -77,6 +77,9 @@ format: ## Format Swift sources in place (swift-format, .swift-format config)
 
 lint: ## Check formatting and lint rules without changing files
 	swift format lint --strict --recursive --parallel $(SWIFT_PATHS)
+
+# Tests join this once there is a test target.
+check: lint build ## Lint, then build for the simulator: run before calling a change done
 
 clean: $(PROJECT)/project.pbxproj ## Remove build products
 	$(STRICT) $(XCODEBUILD) clean $(PRETTY)

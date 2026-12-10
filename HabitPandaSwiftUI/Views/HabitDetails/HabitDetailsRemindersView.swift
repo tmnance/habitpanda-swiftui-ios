@@ -22,7 +22,7 @@ struct HabitDetailsRemindersView: View {
             entity: Reminder.entity(),
             sortDescriptors: [
                 NSSortDescriptor(keyPath: \Reminder.hour, ascending: true),
-                NSSortDescriptor(keyPath: \Reminder.minute, ascending: true)
+                NSSortDescriptor(keyPath: \Reminder.minute, ascending: true),
             ],
             predicate: NSPredicate(format: "habit == %@", habit)
         )

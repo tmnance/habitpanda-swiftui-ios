@@ -40,7 +40,7 @@ struct HabitAddEditView: View {
                         Text("(e.g. \"Go to the gym\", \"Make the bed\")").font(.footnote)
                         TextField("", text: $name)
                             .focused($focusedField, equals: .name)
-                            .onTapGesture { } // override parent view onTapGesture's keyboard dismissal
+                            .onTapGesture {}  // override parent view onTapGesture's keyboard dismissal
                             .submitLabel(.done)
                     }
                     .onTapGesture {
@@ -60,8 +60,9 @@ struct HabitAddEditView: View {
                                 step: 1
                             ) { isEditing in
                                 hideKeyboard()
-                                if !isEditing { // done editing
-                                    isSliderOverflowActive = Int(frequencySliderValue) == frequencySliderOverflowThreshold
+                                if !isEditing {  // done editing
+                                    isSliderOverflowActive =
+                                        Int(frequencySliderValue) == frequencySliderOverflowThreshold
                                     if isSliderOverflowActive {
                                         focusedField = .frequencyOverflow
                                     }
@@ -79,26 +80,27 @@ struct HabitAddEditView: View {
                                     .keyboardType(.numberPad)
                                     .onChange(of: frequencyOverflow) { oldValue, newValue in
                                         var cleanNewValue = newValue.filter { Set("0123456789").contains($0) }
-                                        if cleanNewValue.count > 2 { // trim/ignore excess characters
-                                            cleanNewValue = oldValue.count == 2 ? oldValue : String(cleanNewValue.prefix(2))
+                                        if cleanNewValue.count > 2 {  // trim/ignore excess characters
+                                            cleanNewValue =
+                                                oldValue.count == 2 ? oldValue : String(cleanNewValue.prefix(2))
                                         }
-                                        if cleanNewValue.count == 2 && cleanNewValue.prefix(1) == "0" { // remove leading zero
+                                        // Remove a leading zero.
+                                        if cleanNewValue.count == 2 && cleanNewValue.prefix(1) == "0" {
                                             cleanNewValue = String(cleanNewValue.suffix(1))
                                         }
-                                        if cleanNewValue != newValue { // replace with the clean value
+                                        if cleanNewValue != newValue {  // replace with the clean value
                                             self.frequencyOverflow = cleanNewValue
                                         }
                                         // change frequencyPerWeek state if the overflow field is relevant
                                         // (it becomes irrelevant if the slider is being changed)
                                         if Int(frequencySliderValue) == frequencySliderOverflowThreshold {
                                             let cleanNewValueInt = Int(cleanNewValue) ?? 0
-                                            frequencyPerWeek = (cleanNewValueInt > 0 ?
-                                                                cleanNewValueInt :
-                                                                    frequencySliderOverflowThreshold
-                                            )
+                                            frequencyPerWeek =
+                                                (cleanNewValueInt > 0
+                                                    ? cleanNewValueInt : frequencySliderOverflowThreshold)
                                         }
                                     }
-                                    .onTapGesture { } // override parent view onTapGesture's keyboard dismissal
+                                    .onTapGesture {}  // override parent view onTapGesture's keyboard dismissal
                             }
                         }
                         .frame(height: Constants.comfortableTappableDimension, alignment: .center)
@@ -112,12 +114,14 @@ struct HabitAddEditView: View {
                             Text("Tracking Type").font(.title2)
                             Text("(how do you want to track this habit?)").font(.footnote)
                             Picker("Tracking Type", selection: $selectedCheckInType) {
-                                ForEach([
-                                    CheckInType.success,
-                                    CheckInType.successOrFailure,
-                                    CheckInType.letterGrade,
-                                    CheckInType.sentimentEmoji,
-                                ], id: \.self) { type in
+                                ForEach(
+                                    [
+                                        CheckInType.success,
+                                        CheckInType.successOrFailure,
+                                        CheckInType.letterGrade,
+                                        CheckInType.sentimentEmoji,
+                                    ], id: \.self
+                                ) { type in
                                     Text(type.label).tag(type)
                                 }
                             }
@@ -256,18 +260,16 @@ struct HabitAddEditView: View {
     }
 
     func isValidInput() -> Bool {
-        return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-            (!isSliderOverflowActive || Int(frequencyOverflow) ?? 0 > 0) &&
-            selectedApplicableDaysOfWeek.count > 0
+        return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (!isSliderOverflowActive || Int(frequencyOverflow) ?? 0 > 0) && selectedApplicableDaysOfWeek.count > 0
     }
 
     func getFrequencyPerWeekDisplayText() -> String {
         let frequencyOverflowInt = Int(frequencyOverflow) ?? 0
         let displayValue = frequencyOverflowInt > 0 ? frequencyOverflowInt : frequencyPerWeek
         let isPlural = displayValue != 1
-        let isShowingOverflowPlaceholder = (
-            frequencyOverflowInt == 0 && frequencyPerWeek == frequencySliderOverflowThreshold
-        )
+        let isShowingOverflowPlaceholder =
+            (frequencyOverflowInt == 0 && frequencyPerWeek == frequencySliderOverflowThreshold)
         return "\(displayValue)\(isShowingOverflowPlaceholder ? "+" : "") time\(isPlural ? "s" : "") / week"
     }
 
@@ -289,23 +291,25 @@ struct HabitAddEditView: View {
         habitToSave.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         habitToSave.frequencyPerWeek = Int32(frequencyPerWeek)
         habitToSave.checkInTypeRaw = selectedCheckInType.rawValue
-        habitToSave.applicableDayIndexes = selectedApplicableDaysOfWeek
+        habitToSave.applicableDayIndexes =
+            selectedApplicableDaysOfWeek
             .map { $0.rawValue }
             .sorted()
         habitToSave.checkInCooldownDays = Int32(isCheckInCooldownActive ? checkInCooldownDays : 0)
 
-        let previousTimeWindows: Set<TimeWindow> = isNew ?
-            [] :
-            (habitToSave.timeWindows as? Set<TimeWindow> ?? [])
-        let timeWindowsToAdd: Set<TimeWindow> = isNew || previousTimeWindows.isEmpty ?
-            selectedTimeWindows :
-            selectedTimeWindows.subtracting(previousTimeWindows)
-        let timeWindowsToRemove: Set<TimeWindow> = previousTimeWindows.isEmpty ?
-            [] :
-            previousTimeWindows.subtracting(selectedTimeWindows)
+        let previousTimeWindows: Set<TimeWindow> = isNew ? [] : (habitToSave.timeWindows as? Set<TimeWindow> ?? [])
+        let timeWindowsToAdd: Set<TimeWindow> =
+            isNew || previousTimeWindows.isEmpty
+            ? selectedTimeWindows : selectedTimeWindows.subtracting(previousTimeWindows)
+        let timeWindowsToRemove: Set<TimeWindow> =
+            previousTimeWindows.isEmpty ? [] : previousTimeWindows.subtracting(selectedTimeWindows)
 
-        timeWindowsToAdd.forEach { habitToSave.addToTimeWindows($0) }
-        timeWindowsToRemove.forEach { habitToSave.removeFromTimeWindows($0) }
+        for timeWindow in timeWindowsToAdd {
+            habitToSave.addToTimeWindows(timeWindow)
+        }
+        for timeWindow in timeWindowsToRemove {
+            habitToSave.removeFromTimeWindows(timeWindow)
+        }
 
         do {
             try PersistenceController.save(context: viewContext)

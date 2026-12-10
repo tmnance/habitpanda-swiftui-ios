@@ -17,9 +17,9 @@ struct PersistenceController {
 
         result.insertInitialTimeWindows(context: viewContext)
         let timeWindows = TimeWindow.getAll(context: viewContext)
-        let TW_MORNING = timeWindows.first(where: { $0.name == "Morning" })
-        let TW_AFTERNOON = timeWindows.first(where: { $0.name == "Afternoon" })
-        let TW_EVENING = timeWindows.first(where: { $0.name == "Evening" })
+        let morningWindow = timeWindows.first(where: { $0.name == "Morning" })
+        let afternoonWindow = timeWindows.first(where: { $0.name == "Afternoon" })
+        let eveningWindow = timeWindows.first(where: { $0.name == "Evening" })
 
         let habit1 = Habit(context: viewContext)
         habit1.createdAt = Date()
@@ -32,9 +32,9 @@ struct PersistenceController {
             .map { $0.rawValue }
             .sorted()
         habit1.checkInCooldownDays = Int32(0)
-        habit1.timeWindows = NSSet(array: [TW_MORNING, TW_AFTERNOON].compactMap { $0 })
+        habit1.timeWindows = NSSet(array: [morningWindow, afternoonWindow].compactMap { $0 })
 
-        [-15, -14, -12, -8, -4, -4, 0].forEach { dateOffset in
+        for dateOffset in [-15, -14, -12, -8, -4, -4, 0] {
             let checkIn = CheckIn(context: viewContext)
             checkIn.createdAt = Calendar.current.date(
                 byAdding: .day,
@@ -84,9 +84,9 @@ struct PersistenceController {
             .map { $0.rawValue }
             .sorted()
         habit2.checkInCooldownDays = Int32(0)
-        habit2.timeWindows = NSSet(array: [TW_AFTERNOON].compactMap { $0 })
+        habit2.timeWindows = NSSet(array: [afternoonWindow].compactMap { $0 })
 
-        [-16].forEach { dateOffset in
+        for dateOffset in [-16] {
             let checkIn = CheckIn(context: viewContext)
             checkIn.createdAt = Calendar.current.date(
                 byAdding: .day,
@@ -109,7 +109,7 @@ struct PersistenceController {
             .sorted()
         habit3.checkInCooldownDays = Int32(0)
 
-        [-16].forEach { dateOffset in
+        for dateOffset in [-16] {
             let checkIn = CheckIn(context: viewContext)
             checkIn.createdAt = Calendar.current.date(
                 byAdding: .day,
@@ -131,9 +131,9 @@ struct PersistenceController {
             .map { $0.rawValue }
             .sorted()
         habit4.checkInCooldownDays = Int32(0)
-        habit4.timeWindows = NSSet(array: [TW_MORNING, TW_EVENING].compactMap { $0 })
+        habit4.timeWindows = NSSet(array: [morningWindow, eveningWindow].compactMap { $0 })
 
-        [-16].forEach { dateOffset in
+        for dateOffset in [-16] {
             let checkIn = CheckIn(context: viewContext)
             checkIn.createdAt = Calendar.current.date(
                 byAdding: .day,
@@ -154,7 +154,7 @@ struct PersistenceController {
         habit5.applicableDayIndexes = []
         habit5.checkInCooldownDays = Int32(1)
 
-        [-2].forEach { dateOffset in
+        for dateOffset in [-2] {
             let checkIn = CheckIn(context: viewContext)
             checkIn.createdAt = Calendar.current.date(
                 byAdding: .day,
@@ -190,16 +190,16 @@ struct PersistenceController {
         container.loadPersistentStores { _, error in
             if let error {
                 // Replace this implementation with code to handle the error appropriately.
-                // fatalError() causes the application to generate a crash log and terminate. You should not use this function in a shipping application, although it may be useful during development.
-
-                /*
-                Typical reasons for an error here include:
-                * The parent directory does not exist, cannot be created, or disallows writing.
-                * The persistent store is not accessible, due to permissions or data protection when the device is locked.
-                * The device is out of space.
-                * The store could not be migrated to the current model version.
-                Check the error message to determine what the actual problem was.
-                */
+                // fatalError() causes the application to generate a crash log and terminate. You should not use this
+                // function in a shipping application, although it may be useful during development.
+                //
+                // Typical reasons for an error here include:
+                // * The parent directory does not exist, cannot be created, or disallows writing.
+                // * The persistent store is not accessible, due to permissions or data protection when the device is
+                //   locked.
+                // * The device is out of space.
+                // * The store could not be migrated to the current model version.
+                // Check the error message to determine what the actual problem was.
                 fatalError(error.localizedDescription)
             }
         }

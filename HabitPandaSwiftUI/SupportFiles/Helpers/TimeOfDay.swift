@@ -29,7 +29,7 @@ struct TimeOfDay {
     static func getDisplayTime(hour: Int, minute: Int) -> String {
         let components = DateComponents(hour: hour, minute: minute)
         guard let date = Calendar.current.date(from: components) else {
-            return "\(hour):\(minute)" // fallback
+            return "\(hour):\(minute)"  // fallback
         }
 
         return timeFormatter.string(from: date)

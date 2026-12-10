@@ -15,7 +15,8 @@ final class MostRecentTimeWindowStore {
 
     func getMostRecent() -> Entry? {
         guard let idString = defaults.string(forKey: idKey),
-              let id = UUID(uuidString: idString) else { return nil }
+            let id = UUID(uuidString: idString)
+        else { return nil }
         let timeInterval = defaults.double(forKey: dateKey)
         guard timeInterval != 0 else { return nil }
         let date = Date(timeIntervalSince1970: timeInterval).stripTime()
@@ -29,8 +30,9 @@ final class MostRecentTimeWindowStore {
 
     func unmarkIfMatches(timeWindowID: UUID, on date: Date) {
         guard let entry = getMostRecent(),
-              entry.date == date.stripTime(),
-              entry.timeWindowID == timeWindowID else { return }
+            entry.date == date.stripTime(),
+            entry.timeWindowID == timeWindowID
+        else { return }
         reset()
     }
 

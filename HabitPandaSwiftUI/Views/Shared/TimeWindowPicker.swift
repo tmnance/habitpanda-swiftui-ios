@@ -15,8 +15,8 @@ struct TimeWindowPicker: View {
     @State private var timeWindows: [TimeWindow] = []
 
     private struct TimeWindowToggleState: Equatable {
-      let timeWindow: TimeWindow
-      var isActive: Bool
+        let timeWindow: TimeWindow
+        var isActive: Bool
     }
 
     @State private var timeWindowOptionToggleStates: [TimeWindowToggleState] = []
@@ -54,14 +54,18 @@ struct TimeWindowPicker: View {
                         for (index, _) in timeWindowOptionToggleStates.enumerated() {
                             timeWindowOptionToggleStates[index].isActive = false
                         }
-                    } else if (selectedTimeWindows.count == 0 || activeTimeWindowOptionToggleStates.count == timeWindows.count) {
+                    } else if selectedTimeWindows.count == 0
+                        || activeTimeWindowOptionToggleStates.count == timeWindows.count
+                    {
                         isAllActive = true
                     }
                 }
                 .onChange(of: timeWindowOptionToggleStates) {
                     let activeTimeWindowOptionToggleStates = timeWindowOptionToggleStates.filter { $0.isActive }
                     selectedTimeWindows = Set(activeTimeWindowOptionToggleStates.map { $0.timeWindow })
-                    if activeTimeWindowOptionToggleStates.count == 0 || activeTimeWindowOptionToggleStates.count == timeWindows.count {
+                    if activeTimeWindowOptionToggleStates.count == 0
+                        || activeTimeWindowOptionToggleStates.count == timeWindows.count
+                    {
                         isAllActive = true
                     } else if activeTimeWindowOptionToggleStates.count > 0 {
                         isAllActive = false

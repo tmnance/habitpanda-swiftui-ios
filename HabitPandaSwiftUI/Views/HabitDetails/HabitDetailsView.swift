@@ -5,8 +5,8 @@
 //  Created by Tim Nance on 10/7/22.
 //
 
-import SwiftUI
 import CoreData
+import SwiftUI
 
 struct HabitDetailsView: View {
     enum TabOption: Hashable {
@@ -30,7 +30,7 @@ struct HabitDetailsView: View {
         self.habit = habit
         let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
         request.sortDescriptors = [
-            NSSortDescriptor(keyPath: \CheckIn.checkInDate, ascending: false),
+            NSSortDescriptor(keyPath: \CheckIn.checkInDate, ascending: false)
         ]
         request.predicate = NSPredicate(format: "habit == %@", habit)
         request.fetchLimit = 1
@@ -54,7 +54,6 @@ struct HabitDetailsView: View {
                         habit: habit,
                         checkInDateOptions: checkInDateOptions,
                         showSnooze: (!anyCheckInsToday() && !isTodayOff()),
-                        afterSuccess: { /* no-op; view updates via Core Data */ },
                         onSuccessToast: { message in
                             toast = FancyToast(type: .success, message: message, duration: 2, tapToDismiss: true)
                         },
@@ -62,8 +61,7 @@ struct HabitDetailsView: View {
                             toast = FancyToast.errorMessage(message)
                         }
                     )
-                }
-                label: {
+                } label: {
                     Text("Check In!")
                         .font(.system(size: 15))
                         .foregroundStyle(Constants.Colors.checkInButtonText)
@@ -127,14 +125,16 @@ struct HabitDetailsView: View {
                 return mostRecentCheckIn.type == .dayOff
             }
             if habit.checkInCooldownDays > 0,
-               let lastDate = mostRecentCheckIn.checkInDate,
-               let dayDelta = Calendar.current.dateComponents([.day], from: lastDate, to: currentDate).day,
-               dayDelta <= habit.checkInCooldownDays {
+                let lastDate = mostRecentCheckIn.checkInDate,
+                let dayDelta = Calendar.current.dateComponents([.day], from: lastDate, to: currentDate).day,
+                dayDelta <= habit.checkInCooldownDays
+            {
                 return true
             }
         }
         if habit.hasInactiveDaysOfWeek {
-            let currentDayOffset = DayOfWeek.convertWeekdayToOffset(Calendar.current.component(.weekday, from: currentDate))
+            let currentDayOffset = DayOfWeek.convertWeekdayToOffset(
+                Calendar.current.component(.weekday, from: currentDate))
             return !habit.isActiveOnDay(currentDayOffset)
         }
         return false

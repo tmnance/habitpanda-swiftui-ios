@@ -35,7 +35,7 @@ struct HabitDetailsSummaryView: View {
                                 .stroke(Constants.Colors.deleteButtonBorder, lineWidth: 1)
                         }
                 }
-                .padding()//.horizontal, 16)
+                .padding()  //.horizontal, 16)
                 .alert("Confirm Delete", isPresented: $showDeleteHabitAlert) {
                     Button("Cancel", role: .cancel) {}
                     Button("Confirm", role: .destructive, action: deleteHabit)

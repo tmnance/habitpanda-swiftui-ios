@@ -15,7 +15,8 @@ Status, open decisions and ideas are in the backlog: the HabitPanda hub in the o
 | `make project` | Regenerate `HabitPandaSwiftUI.xcodeproj` from `project.yml`. The targets above do it when it's stale. |
 | `make open` | Open the generated project in Xcode. |
 | `make lsp` | Write `buildServer.json` for VS Code's Swift extension (build once first). |
-| `make lint` / `make format` | `swift-format` with `.swift-format`. Lint doesn't pass yet: formatting the code base is its own commit. |
+| `make lint` / `make format` | `swift-format` with `.swift-format`. Run `make format` after editing Swift. |
+| `make check` | Lint, then build. Run it before calling a change done. Tests join it once there's a test target. |
 | `make clean` | Remove build products. |
 
 `make` is GNU Make 3.81. Keep each multi-step recipe on one shell line that starts with `$(STRICT)`.

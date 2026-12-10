@@ -5,8 +5,8 @@
 //  Created by Tim Nance on 10/9/22.
 //
 
-import Foundation
 import CoreData
+import Foundation
 
 extension Reminder {
     // MARK: - Computed Properties
@@ -42,7 +42,7 @@ extension Reminder {
         let request: NSFetchRequest<Reminder> = Reminder.fetchRequest()
         request.sortDescriptors = [
             NSSortDescriptor(key: "hour", ascending: true),
-            NSSortDescriptor(key: "minute", ascending: true)
+            NSSortDescriptor(key: "minute", ascending: true),
         ]
         if let limit {
             request.fetchLimit = limit

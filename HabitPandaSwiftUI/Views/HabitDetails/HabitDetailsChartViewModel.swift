@@ -90,11 +90,12 @@ final class HabitDetailsChartViewModel {
         checkInDates: [Date],
         calendar: Calendar
     ) -> [RollingSumPoint] {
-        let intervalDayCount = (calendar.dateComponents(
-            [.day],
-            from: startDate,
-            to: endDate
-        ).day ?? 0) + 1
+        let intervalDayCount =
+            (calendar.dateComponents(
+                [.day],
+                from: startDate,
+                to: endDate
+            ).day ?? 0) + 1
         let startDateOffsetCheckInCountMap = getStartDateOffsetCheckInCountMap(
             startDate: startDate,
             checkInDates: checkInDates,
@@ -132,12 +133,13 @@ final class HabitDetailsChartViewModel {
     ) -> [Int: Int] {
         var startDateOffsetCheckInCountMap: [Int: Int] = [:]
 
-        checkInDates.forEach { checkInDate in
-            let startDateOffset = calendar.dateComponents(
-                [.day],
-                from: startDate,
-                to: checkInDate
-            ).day ?? 0
+        for checkInDate in checkInDates {
+            let startDateOffset =
+                calendar.dateComponents(
+                    [.day],
+                    from: startDate,
+                    to: checkInDate
+                ).day ?? 0
             startDateOffsetCheckInCountMap[startDateOffset, default: 0] += 1
         }
 

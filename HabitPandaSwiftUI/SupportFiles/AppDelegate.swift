@@ -10,7 +10,10 @@ import UIKit
 import UserNotifications
 
 class AppDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication, willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+    func application(
+        _ application: UIApplication,
+        willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
         setupNotificationCenter()
         return true
     }
@@ -61,8 +64,7 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         NotificationHelper.cleanRepeatingNotifications()
         print("Did receive response: \(actionIdentifier)")
 
-        if
-            let reminderUUID,
+        if let reminderUUID,
             let reminder = Reminder.get(
                 withUUID: reminderUUID,
                 context: PersistenceController.shared.container.viewContext
