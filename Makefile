@@ -11,7 +11,7 @@ SHELL := /bin/bash
 PROJECT   := HabitPandaSwiftUI.xcodeproj
 SCHEME    := HabitPandaSwiftUI
 BUNDLE_ID := nyc.tmn.HabitPandaSwiftUI
-SWIFT_PATHS := HabitPandaSwiftUI
+SWIFT_PATHS := HabitPandaSwiftUI HabitPandaSwiftUITests
 
 # Simulator model, created on the newest iOS runtime if missing. Same 402 x 874 pt screen as the owner's
 # iPhone 16 Pro, but a simulator of its own, so it stays free while WorkoutPanda uses the iPhone 16 Pro one.
@@ -26,7 +26,7 @@ PRETTY := $(if $(shell command -v xcbeautify),| xcbeautify --quiet,)
 # Where `make backup` keeps its copies of the phone's store. Gitignored: it is the owner's habit history.
 BACKUPS ?= Backups
 
-.PHONY: help project open lsp build run device backup format lint check clean
+.PHONY: help project open lsp build test run device backup format lint check clean
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-10s %s\n", $$1, $$2}'
@@ -48,6 +48,11 @@ lsp: $(PROJECT)/project.pbxproj ## Write buildServer.json so VS Code's Swift ext
 build: $(PROJECT)/project.pbxproj ## Build the app for the simulator
 	$(STRICT) udid=$$(scripts/sim-udid.sh "$(SIM)"); \
 	$(XCODEBUILD) -destination "id=$$udid" build $(PRETTY)
+
+# The tests run inside the app, which launches on the simulator against the simulator's own store.
+test: $(PROJECT)/project.pbxproj ## Run the tests on the simulator
+	$(STRICT) udid=$$(scripts/sim-udid.sh "$(SIM)"); \
+	$(XCODEBUILD) -destination "id=$$udid" test $(PRETTY)
 
 # The simulator keeps its own store, apart from the phone's. To fill it, use About > Admin (DEBUG builds).
 # Xcode 27 shows simulators in DeviceHub; older Xcodes in Simulator.app. Showing the window is optional.
@@ -78,8 +83,7 @@ format: ## Format Swift sources in place (swift-format, .swift-format config)
 lint: ## Check formatting and lint rules without changing files
 	swift format lint --strict --recursive --parallel $(SWIFT_PATHS)
 
-# Tests join this once there is a test target.
-check: lint build ## Lint, then build for the simulator: run before calling a change done
+check: lint test ## Lint, then build and test on the simulator: run before calling a change done
 
 clean: $(PROJECT)/project.pbxproj ## Remove build products
 	$(STRICT) $(XCODEBUILD) clean $(PRETTY)

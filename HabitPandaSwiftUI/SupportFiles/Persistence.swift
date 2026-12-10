@@ -181,8 +181,20 @@ struct PersistenceController {
 
     let container: NSPersistentContainer
 
+    // Loaded once and shared by every container: if two containers each load their own copy, `Habit(context:)` can't
+    // tell which copy's entity it is. The tests open a store each, beside the app's.
+    private static let model: NSManagedObjectModel = {
+        guard let url = Bundle.main.url(forResource: "HabitPandaSwiftUI", withExtension: "momd"),
+            let model = NSManagedObjectModel(contentsOf: url)
+        else {
+            fatalError("HabitPandaSwiftUI.momd is missing from the app bundle")
+        }
+        return model
+    }()
+
     init(inMemory: Bool = false) {
-        container = NSPersistentContainer(name: "HabitPandaSwiftUI")
+        // Same name as before, so the store is still HabitPandaSwiftUI.sqlite.
+        container = NSPersistentContainer(name: "HabitPandaSwiftUI", managedObjectModel: Self.model)
         if inMemory {
             container.persistentStoreDescriptions.first!.url = URL(fileURLWithPath: "/dev/null")
         }

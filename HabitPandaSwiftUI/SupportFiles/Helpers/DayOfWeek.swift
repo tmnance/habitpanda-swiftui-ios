@@ -100,7 +100,13 @@ struct DayOfWeek {
             .reduce(0, |)
     }
 
+    // Converts a Calendar weekday (1 = Sunday ... 7 = Saturday) to an offset from Sunday (0 ... 6).
     static func convertWeekdayToOffset(_ weekday: Int) -> Int {
         return (weekday + 6) % 7
+    }
+
+    // The offset from Sunday of the day `dayCount` days after (or, if negative, before) a day at `startOffset`.
+    static func offset(addingDays dayCount: Int, to startOffset: Int) -> Int {
+        return ((startOffset + dayCount) % 7 + 7) % 7
     }
 }

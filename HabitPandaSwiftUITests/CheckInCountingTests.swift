@@ -1,0 +1,38 @@
+import CoreData
+import Foundation
+import Testing
+
+@testable import HabitPandaSwiftUI
+
+/// What counts toward a habit's target and its rolling sum (decided 2026-12-09): a miss and a day off don't; every
+/// other check-in does, whatever its grade, and so does one with no type or no value. Saved, the query runs in SQL,
+/// where a comparison with NULL is never true, so the check-ins with nil fields are the ones that would go missing.
+@Suite struct CheckInCountingTests {
+    /// Unsaved, Core Data matches the new check-ins in memory instead of in SQL: both must agree.
+    @Test(arguments: [true, false])
+    func missesAndDaysOffAreLeftOut(saved: Bool) throws {
+        let store = TestStore()
+        let habit = store.makeHabit()
+        let day = Calendar.newYork.day(2026, 12, 7)
+        let counted = [
+            store.makeCheckIn(for: habit, on: day, type: .success, value: "✅"),
+            store.makeCheckIn(for: habit, on: day, type: .success, value: nil),
+            store.makeCheckIn(for: habit, on: day, type: .successOrFailure, value: "✅"),
+            store.makeCheckIn(for: habit, on: day, type: .successOrFailure, value: nil),
+            store.makeCheckIn(for: habit, on: day, type: .letterGrade, value: "F"),
+            store.makeCheckIn(for: habit, on: day, type: .sentimentEmoji, value: "😢"),
+            store.makeCheckIn(for: habit, on: day, type: nil, value: nil),
+        ]
+        store.makeCheckIn(for: habit, on: day, type: .successOrFailure, value: "❌")
+        store.makeCheckIn(for: habit, on: day, type: .dayOff, value: nil)
+        if saved {
+            try store.save()
+        }
+
+        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
+        request.predicate = CheckIn.countsTowardTargetPredicate
+        let matched = try store.context.fetch(request)
+
+        #expect(Set(matched.compactMap(\.uuid)) == Set(counted.compactMap(\.uuid)))
+    }
+}

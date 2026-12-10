@@ -35,13 +35,16 @@ struct HabitListCheckInGridView: View {
     let endDate: Date
     let dateCount: Int
     let dateListSaturdayOffset: Int
+    let startDayOffset: Int  // startDate's offset from Sunday
     let checkInDateOptions: [Date]
 
     init(startDate: Date, endDate: Date) {
         self.startDate = startDate
         self.endDate = endDate
         self.dateCount = DateHelper.getDaysBetween(startDate: startDate, endDate: endDate) + 1
-        self.dateListSaturdayOffset = Calendar.current.component(.weekday, from: startDate) % 7
+        let startWeekday = Calendar.current.component(.weekday, from: startDate)
+        self.dateListSaturdayOffset = startWeekday % 7
+        self.startDayOffset = DayOfWeek.convertWeekdayToOffset(startWeekday)
         let today = Date.today
         self.checkInDateOptions = Array(0...1).compactMap {
             Calendar.current.date(byAdding: .day, value: (-1 * $0), to: today)
@@ -176,8 +179,8 @@ extension HabitListCheckInGridView {
                 // add inactive days (after first check in) to daily report
                 if habit.hasInactiveDaysOfWeek {
                     for dateOffset in ((firstCheckInOffset + 1)..<dateCount) {
-                        let sundayOffset = (dateOffset + dateListSaturdayOffset + 6) % 7
-                        if !habit.isActiveOnDay(sundayOffset) {
+                        let dayOffset = DayOfWeek.offset(addingDays: dateOffset, to: startDayOffset)
+                        if !habit.isActiveOnDay(dayOffset) {
                             addCheckInToHabitDayReport(
                                 type: .dayOff,
                                 habitDayReport: &habitDailyReportMap[habitUUID, default: [:]][dateOffset, default: [:]]

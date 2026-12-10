@@ -86,8 +86,7 @@ extension TimeWindow {
 
     // MARK: - Date/DayIndex Helpers
     static func dayIndex(for date: Date, calendar: Calendar = .current) -> Int {
-        // Match existing convention used elsewhere: 0 = Sun
-        return (calendar.component(.weekday, from: date) + 6) % 7
+        return DayOfWeek.convertWeekdayToOffset(calendar.component(.weekday, from: date))
     }
 
     func isActive(on date: Date, calendar: Calendar = .current) -> Bool {

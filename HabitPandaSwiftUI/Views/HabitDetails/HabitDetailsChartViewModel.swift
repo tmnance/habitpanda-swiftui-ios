@@ -59,8 +59,9 @@ final class HabitDetailsChartViewModel {
     }
 
     // Runs off the main actor: the view model's own methods are main-actor isolated by default.
+    // Internal rather than private, like computeRollingSumPoints, so tests can call it.
     @concurrent
-    nonisolated private static func computeChartData(
+    nonisolated static func computeChartData(
         startDate: Date,
         endDate: Date,
         checkInDates: [Date],
@@ -83,7 +84,7 @@ final class HabitDetailsChartViewModel {
         )
     }
 
-    nonisolated private static func computeRollingSumPoints(
+    nonisolated static func computeRollingSumPoints(
         startDate: Date,
         endDate: Date,
         rollingWindowDayCount: Int,

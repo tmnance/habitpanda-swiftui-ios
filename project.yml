@@ -60,17 +60,35 @@ targets:
         DEVELOPMENT_ASSET_PATHS: "\"HabitPandaSwiftUI/Preview Content\""
         ENABLE_PREVIEWS: YES
 
+  # Swift Testing, hosted by the app: `@testable import HabitPandaSwiftUI` reaches the models and the Core Data model.
+  HabitPandaSwiftUITests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: HabitPandaSwiftUITests
+        type: syncedFolder
+    dependencies:
+      - target: HabitPandaSwiftUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nyc.tmn.HabitPandaSwiftUITests
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   HabitPandaSwiftUI:
     build:
       targets:
         HabitPandaSwiftUI: all
+        HabitPandaSwiftUITests: [test]
     run:
       config: Debug
       environmentVariables:
         IDEPreferLogStreaming: "YES"
     test:
       config: Debug
+      targets:
+        - HabitPandaSwiftUITests
     profile:
       config: Release
     analyze:

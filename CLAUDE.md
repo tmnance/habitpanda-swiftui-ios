@@ -15,8 +15,9 @@ Status, open decisions and ideas are in the backlog: the HabitPanda hub in the o
 | `make project` | Regenerate `HabitPandaSwiftUI.xcodeproj` from `project.yml`. The targets above do it when it's stale. |
 | `make open` | Open the generated project in Xcode. |
 | `make lsp` | Write `buildServer.json` for VS Code's Swift extension (build once first). |
+| `make test` | Build and run the tests on that simulator, hosted by the app. |
 | `make lint` / `make format` | `swift-format` with `.swift-format`. Run `make format` after editing Swift. |
-| `make check` | Lint, then build. Run it before calling a change done. Tests join it once there's a test target. |
+| `make check` | Lint, then build and test. Run it before calling a change done. |
 | `make clean` | Remove build products. |
 
 `make` is GNU Make 3.81. Keep each multi-step recipe on one shell line that starts with `$(STRICT)`.
@@ -25,8 +26,8 @@ Warnings are errors. Fix the cause; do not silence it.
 ## Structure
 
 * `project.yml` (XcodeGen) is the project's source of truth. `HabitPandaSwiftUI.xcodeproj` is generated and gitignored: never edit it or change settings in Xcode's GUI; change `project.yml` and run `make project`.
-* `HabitPandaSwiftUI/` is a synchronized folder: adding, moving or deleting a file there needs no regenerate. `Models/` (Core Data classes and the model), `SupportFiles/` (persistence, notifications, routing, helpers), `Views/`.
-* The Core Data model is `Models/HabitPandaSwiftUI.xcdatamodeld`: one unversioned model with class codegen. Entities: `Habit`, `CheckIn`, `Reminder`, `TimeWindow`.
+* `HabitPandaSwiftUI/` and `HabitPandaSwiftUITests/` are synchronized folders: adding, moving or deleting a file there needs no regenerate. `Models/` (Core Data classes and the model), `SupportFiles/` (persistence, notifications, routing, helpers), `Views/`.
+* The Core Data model is `Models/HabitPandaSwiftUI.xcdatamodeld`: one unversioned model with class codegen. Entities: `Habit`, `CheckIn`, `Reminder`, `TimeWindow`. `PersistenceController` loads it once and shares it with every container; two copies of the model leave `Habit(context:)` unable to find its entity.
 * Bundle ID `nyc.tmn.HabitPandaSwiftUI`, team `4B74LG3RTF`, automatic signing.
 * Refer to code by file and symbol, not line number.
 
@@ -44,7 +45,7 @@ Warnings are errors. Fix the cause; do not silence it.
 
 The schema may change (nothing shipped), but the owner's iPhone holds real history that each `make device` build opens. Changing any of these needs a migration for the rows and settings already on the phone, and a `make backup` first.
 
-1. **Store:** `NSPersistentContainer(name: "HabitPandaSwiftUI")`, so the file is `HabitPandaSwiftUI.sqlite` (with `-wal` and `-shm`) in `Library/Application Support`. Renaming the container loses the data.
+1. **Store:** the container is named `HabitPandaSwiftUI` (`PersistenceController`), so the file is `HabitPandaSwiftUI.sqlite` (with `-wal` and `-shm`) in `Library/Application Support`. Renaming the container loses the data.
 2. **Stored check-in strings** (`Models/CheckIn.swift`): `CheckInType` raw values `success`, `successOrFailure`, `letterGrade`, `sentimentEmoji`, `dayOff`. Values "✅" and "❌", `A` to `F`, and "😄" "🙂" "😐" "😟" "😢". The grid (`HabitListCheckInGridView`) matches the "✅" and "❌" literals.
 3. **Day bitmasks with Sunday as 0** (`DayOfWeek.Day`, `sun = 0` to `sat = 6`), shared by habits, reminders and time windows.
 4. **UserDefaults keys** `mrw_lastDate` and `mrw_lastTimeWindowID` (`MostRecentTimeWindowStore`).
@@ -55,9 +56,14 @@ The schema may change (nothing shipped), but the owner's iPhone holds real histo
 
 ## Testing
 
-No test target yet (backlog: "Test target and first tests"). When it's added, it's a new target in `project.yml`, using Swift Testing (`@Test`, `#expect`), not XCTest, written from scratch.
+`HabitPandaSwiftUITests/` uses Swift Testing (`@Test`, `#expect`), never XCTest. The app hosts it, so `@testable import HabitPandaSwiftUI` reaches the models, helpers and view models.
 
-Until then, check a change in the simulator. UI flows can be driven from a throwaway XCUITest project in the scratchpad (generated with XcodeGen) that launches `nyc.tmn.HabitPandaSwiftUI` by bundle ID. About > Admin (DEBUG builds) seeds test data, exports and imports, and manages notifications; its `NavigationLink` is transparent, so UI tests tap the row by coordinate. `xcrun simctl push` with a top-level `reminderUUID` exercises a notification tap. To check data, read the simulator's store with `sqlite3`.
+1. **Core Data tests use `TestStore`:** a fresh in-memory SQLite store per test, with builders for habits and check-ins. Save before fetching when SQL matters: unsaved objects are matched in memory, where a comparison with nil behaves differently.
+2. **Dates come from `Calendar.newYork` and fixed days**, never `Date()` or `Calendar.current`, so a result doesn't depend on the simulator's clock or time zone. Logic that needs a calendar takes it as a parameter, as `HabitDetailsChartViewModel.computeRollingSumPoints` does.
+3. **Logic in a view can't be tested.** Move it into a model or helper first, as the grid's day offset is (`DayOfWeek.offset(addingDays:to:)`).
+4. **A bug fix ships with a test that fails without the fix.** Check by putting the bug back for one run.
+
+What a unit test can't reach, check in the simulator. UI flows can be driven from a throwaway XCUITest project in the scratchpad (generated with XcodeGen) that launches `nyc.tmn.HabitPandaSwiftUI` by bundle ID. About > Admin (DEBUG builds) seeds test data, exports and imports, and manages notifications; its `NavigationLink` is transparent, so UI tests tap the row by coordinate. `xcrun simctl push` with a top-level `reminderUUID` exercises a notification tap. To check data, read the simulator's store with `sqlite3`.
 
 ## Personal data
 
