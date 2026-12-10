@@ -26,7 +26,10 @@ settings:
     STRING_CATALOG_GENERATE_SYMBOLS: YES
     ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
-    MARKETING_VERSION: "1.0"
+    # 0.x until release, apart from the older App Store HabitPanda's versions. Whether the release updates that
+    # listing or ships as a new app is still open, and that decides the release's version.
+    MARKETING_VERSION: "0.1.0"
+    # `make device` replaces it with the time of the build (20261210.1532), so About tells installs apart.
     CURRENT_PROJECT_VERSION: "1"
     CLANG_CXX_LANGUAGE_STANDARD: gnu++20
   configs:
@@ -47,6 +50,9 @@ targets:
         CODE_SIGN_IDENTITY: Apple Development
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
+        # The name under the icon and in notifications. The target, module and bundle ID stay HabitPandaSwiftUI:
+        # the bundle ID is where the phone keeps the app's data.
+        INFOPLIST_KEY_CFBundleDisplayName: HabitPanda
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

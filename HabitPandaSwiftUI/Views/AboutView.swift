@@ -47,7 +47,7 @@ struct AboutView: View {
             }
             .listStyle(.insetGrouped)
             .foregroundStyle(Constants.Colors.labelText)
-            Text(getVersionText())
+            Text(AppVersion.text(infoDictionary: Bundle.main.infoDictionary))
                 .font(.system(size: 17.0))
                 .foregroundStyle(Constants.Colors.subText)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -65,16 +65,6 @@ struct AboutView: View {
                 .font(.system(size: 14.0, weight: .bold))
                 .opacity(0.25)
         }
-    }
-
-    func getVersionText() -> String {
-        guard let dictionary = Bundle.main.infoDictionary,
-            let version = dictionary["CFBundleShortVersionString"] as? String
-        else {
-            return "v1.0"
-        }
-
-        return "v\(version)"
     }
 }
 

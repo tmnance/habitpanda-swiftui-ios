@@ -65,16 +65,20 @@ run: build ## Build, install and launch on the simulator
 	open -b com.apple.dt.Devices 2>/dev/null || open -a Simulator 2>/dev/null || true
 
 # Installs over the app on the phone and keeps its data, which the new build then opens. If the Core Data
-# model changed since the phone's build, run `make backup` first.
+# model changed since the phone's build, run `make backup` first. The build number is the time of the build
+# (20261210.1532), which About shows, so each install can be told apart.
 device: $(PROJECT)/project.pbxproj ## Build, install and launch on a connected iPhone
 	$(STRICT) dev=$(or $(DEVICE),$$(scripts/device-udid.sh)); \
-	$(XCODEBUILD) -destination "platform=iOS,id=$$dev" -allowProvisioningUpdates build $(PRETTY); \
+	build=$$(date +%Y%m%d.%H%M); \
+	$(XCODEBUILD) -destination "platform=iOS,id=$$dev" -allowProvisioningUpdates \
+		CURRENT_PROJECT_VERSION="$$build" build $(PRETTY); \
 	app=$$(scripts/app-path.sh $(PROJECT) $(SCHEME) "platform=iOS,id=$$dev"); \
 	xcrun devicectl device install app --device "$$dev" "$$app"; \
-	xcrun devicectl device process launch --device "$$dev" --terminate-existing $(BUNDLE_ID)
+	xcrun devicectl device process launch --device "$$dev" --terminate-existing $(BUNDLE_ID); \
+	echo "Installed build $$build."
 
 # Reads the phone and writes nothing to it.
-backup: ## Copy the iPhone's store into Backups/, checked against the phone
+backup: ## Copy the iPhone's store and settings into Backups/, checked against the phone
 	$(STRICT) scripts/backup-store.sh "$(or $(DEVICE),$$(scripts/device-udid.sh))" $(BUNDLE_ID) "$(BACKUPS)"
 
 format: ## Format Swift sources in place (swift-format, .swift-format config)

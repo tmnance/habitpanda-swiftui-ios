@@ -10,8 +10,8 @@ Status, open decisions and ideas are in the backlog: the HabitPanda hub in the o
 | :---- | :---- |
 | `make build` | Build for the iPhone 17 Pro simulator (newest iOS runtime; created if missing). |
 | `make run` | Build, install and launch on that simulator. Its store is its own; fill it from About > Admin (DEBUG builds). |
-| `make device` | Build, sign, install and launch on the connected iPhone, over the real store. |
-| `make backup` | Copy the iPhone's store into `Backups/` and check the copy against the phone. Only reads the phone. |
+| `make device` | Build, sign, install and launch on the connected iPhone, over the real store. The build number is the time of the build, shown in About. |
+| `make backup` | Copy the iPhone's store and settings into `Backups/` and check the copy against the phone. Only reads the phone. |
 | `make project` | Regenerate `HabitPandaSwiftUI.xcodeproj` from `project.yml`. The targets above do it when it's stale. |
 | `make open` | Open the generated project in Xcode. |
 | `make lsp` | Write `buildServer.json` for VS Code's Swift extension (build once first). |
@@ -28,7 +28,8 @@ Warnings are errors. Fix the cause; do not silence it.
 * `project.yml` (XcodeGen) is the project's source of truth. `HabitPandaSwiftUI.xcodeproj` is generated and gitignored: never edit it or change settings in Xcode's GUI; change `project.yml` and run `make project`.
 * `HabitPandaSwiftUI/` and `HabitPandaSwiftUITests/` are synchronized folders: adding, moving or deleting a file there needs no regenerate. `Models/` (Core Data classes and the model), `SupportFiles/` (persistence, notifications, routing, helpers), `Views/`.
 * The Core Data model is `Models/HabitPandaSwiftUI.xcdatamodeld`: one unversioned model with class codegen. Entities: `Habit`, `CheckIn`, `Reminder`, `TimeWindow`. `PersistenceController` loads it once and shares it with every container; two copies of the model leave `Habit(context:)` unable to find its entity.
-* Bundle ID `nyc.tmn.HabitPandaSwiftUI`, team `4B74LG3RTF`, automatic signing.
+* Bundle ID `nyc.tmn.HabitPandaSwiftUI`, team `4B74LG3RTF`, automatic signing. The phone shows the app as HabitPanda (`CFBundleDisplayName` in `project.yml`); the target, module and bundle ID keep the HabitPandaSwiftUI name, and changing the bundle ID would leave the phone's data behind.
+* Version 0.x until release (`MARKETING_VERSION`), apart from the older App Store app's versions.
 * Refer to code by file and symbol, not line number.
 
 ## Swift 6 concurrency
@@ -67,7 +68,7 @@ What a unit test can't reach, check in the simulator. UI flows can be driven fro
 
 ## Personal data
 
-`Backups/` holds copies of the phone's store made by `make backup`: gitignored, never committed, never opened in place (work on a copy), and never deleted without the owner asking. To test on real data, copy a backup's three `HabitPandaSwiftUI.sqlite*` files into the simulator app's `Library/Application Support`, and uninstall the app afterwards so no copy is left behind.
+`Backups/` holds copies of the phone's store and settings (`nyc.tmn.HabitPandaSwiftUI.plist`) made by `make backup`: gitignored, never committed, never opened in place (work on a copy), and never deleted without the owner asking. To test on real data, copy a backup's three `HabitPandaSwiftUI.sqlite*` files into the simulator app's `Library/Application Support`, and uninstall the app afterwards so no copy is left behind.
 
 ## Working agreement
 

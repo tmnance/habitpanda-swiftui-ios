@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Copies the app's Core Data store from the iPhone into a new dated folder on the Mac. The copy is kept only when
-# every file arrived at the size the phone gave, the store did not change while it was copied, and the copy opens
-# as a sound database. Nothing on the phone is written or removed.
+# Copies the app's Core Data store and its settings from the iPhone into a new dated folder on the Mac. The copy is
+# kept only when every file arrived at the size the phone gave, the store did not change while it was copied, the
+# store opens as a sound database and the settings read as a property list. Nothing on the phone is written or
+# removed.
 # Usage: backup-store.sh <device udid> <bundle id> <folder>
 set -euo pipefail
 dev=$1
@@ -48,6 +49,21 @@ for attempt in 1 2 3; do
   echo "The app saved during the copy; copying again."
 done
 
+# The app's settings (UserDefaults): Current Focus's last time window and the day it was chosen (mrw_lastTimeWindowID,
+# mrw_lastDate). The file appears once the app first saves a setting, and the system writes it a moment after the
+# app does, so a setting changed in the last few seconds may not be in it yet. No Preferences folder means no file.
+settings=$bundle.plist
+settings_size=""
+if xcrun devicectl device info files "${app[@]}" --subdirectory Library/Preferences --no-recurse \
+  --json-output "$work/settings.json" >/dev/null 2>&1; then
+  settings_size=$(jq -r --arg name "$settings" \
+    '.result.files[] | select(.name == $name) | .metadata.size' "$work/settings.json")
+fi
+if [[ -n "$settings_size" ]]; then
+  xcrun devicectl device copy from "${app[@]}" --source "Library/Preferences/$settings" \
+    --destination "$work/in/$settings" >/dev/null
+fi
+
 # Every file must be here at the size the phone gave.
 while IFS=$'\t' read -r name size _; do
   got=$(stat -f %z "$work/in/$name" 2>/dev/null || echo "missing")
@@ -56,6 +72,17 @@ while IFS=$'\t' read -r name size _; do
     exit 1
   fi
 done <<<"$before"
+if [[ -n "$settings_size" ]]; then
+  got=$(stat -f %z "$work/in/$settings" 2>/dev/null || echo "missing")
+  if [[ "$got" != "$settings_size" ]]; then
+    echo "error: $settings is $got bytes here and $settings_size on the phone. Nothing was kept." >&2
+    exit 1
+  fi
+  if ! plutil -lint -s "$work/in/$settings"; then
+    echo "error: $settings is not a readable property list. Nothing was kept." >&2
+    exit 1
+  fi
+fi
 
 # The check opens the database, which folds the -wal file into the store, so it runs on a second copy and the
 # files that are kept stay as the phone had them.
@@ -88,4 +115,9 @@ if [[ -n "$counts" ]]; then
   echo "It holds $(plural "$habits" habit), $(plural "$checkins" check-in) and $(plural "$reminders" reminder)."
 else
   echo "Its tables could not be counted, so look at the app before trusting what it holds."
+fi
+if [[ -n "$settings_size" ]]; then
+  echo "The app's settings came too, as $settings, checked against the phone."
+else
+  echo "The phone has no settings file yet (the app writes one when it first saves a setting), so none came."
 fi
