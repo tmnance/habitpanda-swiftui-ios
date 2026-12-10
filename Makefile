@@ -1,0 +1,77 @@
+# HabitPanda command-line workflow. `make help` lists the targets.
+#
+# Written for the GNU Make 3.81 that ships with macOS: no .ONESHELL or .SHELLFLAGS, so every
+# multi-step recipe is one shell line that starts with $(STRICT). Without pipefail, a failed
+# xcodebuild piped through xcbeautify would exit 0.
+
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+PROJECT   := HabitPandaSwiftUI.xcodeproj
+SCHEME    := HabitPandaSwiftUI
+BUNDLE_ID := nyc.tmn.HabitPandaSwiftUI
+SWIFT_PATHS := HabitPandaSwiftUI
+
+# Simulator model, created on the newest iOS runtime if missing. Same 402 x 874 pt screen as the owner's
+# iPhone 16 Pro, but a simulator of its own, so it stays free while WorkoutPanda uses the iPhone 16 Pro one.
+SIM ?= iPhone 17 Pro
+# Physical device UDID. Empty means the first connected iPhone.
+DEVICE ?=
+
+STRICT := set -euo pipefail;
+XCODEBUILD := xcodebuild -project $(PROJECT) -scheme $(SCHEME)
+PRETTY := $(if $(shell command -v xcbeautify),| xcbeautify --quiet,)
+
+# Where `make backup` keeps its copies of the phone's store. Gitignored: it is the owner's habit history.
+BACKUPS ?= Backups
+
+.PHONY: help open lsp build run device backup format lint clean
+
+help: ## List the targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-10s %s\n", $$1, $$2}'
+
+open: ## Open the project in Xcode
+	open $(PROJECT)
+
+# The app targets iPad too, so xcodebuild with no destination picks "My Mac (Designed for iPad)" and reports no
+# settings, which xcode-build-server cannot read. The recipe finds the DerivedData folder itself.
+lsp: ## Write buildServer.json so VS Code's Swift extension indexes the app (build once first)
+	$(STRICT) symroot=$$($(XCODEBUILD) -showBuildSettings -json -destination "generic/platform=iOS Simulator" 2>/dev/null \
+	  | jq -r '.[0].buildSettings.SYMROOT'); \
+	xcode-build-server config -workspace "$(CURDIR)/$(PROJECT)/project.xcworkspace" -scheme $(SCHEME) --build_root "$${symroot%/Build/Products}"
+
+build: ## Build the app for the simulator
+	$(STRICT) udid=$$(scripts/sim-udid.sh "$(SIM)"); \
+	$(XCODEBUILD) -destination "id=$$udid" build $(PRETTY)
+
+# The simulator keeps its own store, apart from the phone's. To fill it, use About > Admin (DEBUG builds).
+# Xcode 27 shows simulators in DeviceHub; older Xcodes in Simulator.app. Showing the window is optional.
+run: build ## Build, install and launch on the simulator
+	$(STRICT) udid=$$(scripts/sim-udid.sh "$(SIM)"); \
+	app=$$(scripts/app-path.sh $(PROJECT) $(SCHEME) "id=$$udid"); \
+	xcrun simctl bootstatus "$$udid" -b >/dev/null; \
+	xcrun simctl install "$$udid" "$$app"; \
+	xcrun simctl launch --terminate-running-process "$$udid" $(BUNDLE_ID); \
+	open -b com.apple.dt.Devices 2>/dev/null || open -a Simulator 2>/dev/null || true
+
+# Installs over the app on the phone and keeps its data, which the new build then opens. If the Core Data
+# model changed since the phone's build, run `make backup` first.
+device: ## Build, install and launch on a connected iPhone
+	$(STRICT) dev=$(or $(DEVICE),$$(scripts/device-udid.sh)); \
+	$(XCODEBUILD) -destination "platform=iOS,id=$$dev" -allowProvisioningUpdates build $(PRETTY); \
+	app=$$(scripts/app-path.sh $(PROJECT) $(SCHEME) "platform=iOS,id=$$dev"); \
+	xcrun devicectl device install app --device "$$dev" "$$app"; \
+	xcrun devicectl device process launch --device "$$dev" --terminate-existing $(BUNDLE_ID)
+
+# Reads the phone and writes nothing to it.
+backup: ## Copy the iPhone's store into Backups/, checked against the phone
+	$(STRICT) scripts/backup-store.sh "$(or $(DEVICE),$$(scripts/device-udid.sh))" $(BUNDLE_ID) "$(BACKUPS)"
+
+format: ## Format Swift sources in place (swift-format, .swift-format config)
+	swift format format --in-place --recursive --parallel $(SWIFT_PATHS)
+
+lint: ## Check formatting and lint rules without changing files
+	swift format lint --strict --recursive --parallel $(SWIFT_PATHS)
+
+clean: ## Remove build products
+	$(STRICT) $(XCODEBUILD) clean $(PRETTY)

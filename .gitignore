@@ -67,3 +67,9 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# Copies of the iPhone's store made by `make backup`. They are the owner's habit history.
+/Backups/
+
+# Machine-local VS Code language-server config, written by `make lsp`.
+buildServer.json
