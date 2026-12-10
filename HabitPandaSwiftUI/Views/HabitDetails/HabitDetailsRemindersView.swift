@@ -5,28 +5,22 @@
 //  Created by Tim Nance on 10/11/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct HabitDetailsRemindersView: View {
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
 
-    @ObservedObject var habit: Habit
-    @FetchRequest var reminders: FetchedResults<Reminder>
+    let habit: Habit
+    @Query var reminders: [Reminder]
     @State private var isAddEditReminderViewPresented = false
     @State private var reminderToEdit: Reminder? = nil
     @State private var toast: FancyToast? = nil
 
     init(habit: Habit) {
         self.habit = habit
-        _reminders = FetchRequest(
-            entity: Reminder.entity(),
-            sortDescriptors: [
-                NSSortDescriptor(keyPath: \Reminder.hour, ascending: true),
-                NSSortDescriptor(keyPath: \Reminder.minute, ascending: true),
-            ],
-            predicate: NSPredicate(format: "habit == %@", habit)
-        )
+        let habitID = habit.persistentModelID
+        _reminders = Query(filter: #Predicate { $0.habit.persistentModelID == habitID }, sort: Reminder.byTime)
     }
 
     var body: some View {
@@ -71,9 +65,9 @@ struct HabitDetailsRemindersView: View {
     }
 
     private func deleteReminder(_ reminder: Reminder) {
-        viewContext.delete(reminder)
+        modelContext.delete(reminder)
         do {
-            try PersistenceController.save(context: viewContext)
+            try modelContext.saveAction()
         } catch {
             toast = FancyToast.errorMessage(error.localizedDescription)
             return
@@ -83,6 +77,6 @@ struct HabitDetailsRemindersView: View {
 }
 
 #Preview {
-    HabitDetailsRemindersView(habit: Habit.example)
-        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    HabitDetailsRemindersView(habit: PreviewData.habit)
+        .modelContainer(.preview)
 }

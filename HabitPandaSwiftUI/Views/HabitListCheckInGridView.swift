@@ -5,7 +5,7 @@
 //  Created by Tim Nance on 11/2/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct HabitListCheckInGridView: View {
@@ -17,23 +17,17 @@ struct HabitListCheckInGridView: View {
     }()
 
     typealias DateOffset = Int
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var toast: FancyToast? = nil
     @State private var report = GridReport.empty
     @State private var isFirstLoad = true
 
-    @FetchRequest(fetchRequest: HabitListCheckInGridView.habitsRequest, animation: .none)
-    private var habits: FetchedResults<Habit>
-
-    /// The habits in order, with the time windows each row shows in the same fetch, not one fetch per habit.
-    private static var habitsRequest: NSFetchRequest<Habit> {
-        let request: NSFetchRequest<Habit> = Habit.fetchRequest()
-        request.sortDescriptors = [NSSortDescriptor(keyPath: \Habit.order, ascending: true)]
-        request.relationshipKeyPathsForPrefetching = ["timeWindows"]
-        return request
-    }
+    /// The habits in order. SwiftData loads which time windows each habit has with them, in one query, and each
+    /// window the first time a row draws it. Prefetching the windows saves those at launch but adds queries each time
+    /// this query runs again after a save, as it does after a check-in from Current Focus.
+    @Query(sort: \Habit.order) private var habits: [Habit]
 
     let startDate: Date
     let endDate: Date
@@ -132,7 +126,7 @@ extension HabitListCheckInGridView {
     func loadReport() {
         report = GridReport(
             habits: Array(habits),
-            checkIns: CheckIn.forGrid(from: startDate, context: viewContext),
+            checkIns: CheckIn.forGrid(from: startDate, context: modelContext),
             startDate: startDate,
             dayCount: dateCount,
             calendar: .current
@@ -217,11 +211,11 @@ extension HabitListCheckInGridView {
         HStack(spacing: 0) {
             NavigationLink(value: habit) {
                 HStack(spacing: 0) {
-                    TimeWindowShortDisplayView(timeWindows: habit.timeWindows as? Set<TimeWindow>)
+                    TimeWindowShortDisplayView(timeWindows: habit.orderedTimeWindows)
                         .padding(.horizontal, 4)
                         .frame(width: 50)
 
-                    Text(habit.name ?? "")
+                    Text(habit.name)
                         .font(.system(size: 15))
                         .lineLimit(2)
                         .frame(height: Constants.minTappableDimension)
@@ -348,5 +342,5 @@ extension HabitListCheckInGridView {
     NavigationStack {
         HabitListCheckInGridView(startDate: startDate, endDate: endDate)
     }
-    .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .modelContainer(.preview)
 }

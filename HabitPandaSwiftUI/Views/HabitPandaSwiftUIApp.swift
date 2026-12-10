@@ -5,7 +5,7 @@
 //  Created by Tim Nance on 10/7/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 @main
@@ -29,7 +29,7 @@ struct HabitPandaSwiftUIApp: App {
                     CurrentFocusView()
                 }
             }
-            .environment(\.managedObjectContext, PersistenceController.shared.container.viewContext)
+            .modelContainer(.app)
             .environment(Router.shared)
         }
     }

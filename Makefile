@@ -73,8 +73,8 @@ run: build ## Build, install and launch on the simulator
 	xcrun simctl launch --terminate-running-process "$$udid" $(BUNDLE_ID); \
 	open -b com.apple.dt.Devices 2>/dev/null || open -a Simulator 2>/dev/null || true
 
-# Installs over the app on the phone and keeps its data, which the new build then opens. If the Core Data
-# model changed since the phone's build, run `make backup` first. The build number is the time of the build
+# Installs over the app on the phone and keeps its data, which the new build then opens. If the schema changed
+# since the phone's build, run `make backup` first. The build number is the time of the build
 # (20261210.1532), which About shows, so each install can be told apart.
 device: $(PROJECT)/project.pbxproj ## Build, install and launch on a connected iPhone
 	$(STRICT) dev=$(or $(DEVICE),$$(scripts/device-udid.sh)); \

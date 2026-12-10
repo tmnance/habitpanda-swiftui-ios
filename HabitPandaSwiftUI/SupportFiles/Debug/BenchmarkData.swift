@@ -1,7 +1,7 @@
 #if DEBUG
-    import CoreData
     import Foundation
     import OSLog
+    import SwiftData
 
     // The synthetic data `make bench` measures against (Benchmarks/, scripts/bench.sh): ten habits of every check-in
     // type over a given number of years, ending yesterday. The same seed gives the same data, so measurements taken
@@ -195,7 +195,7 @@
                 let today = calendar.startOfDay(for: Date())
                 let dataset = make(years: years, today: today, calendar: calendar)
                 do {
-                    try replaceStore(with: dataset, context: PersistenceController.shared.container.viewContext)
+                    try replaceStore(with: dataset, context: ModelContainer.app.mainContext)
                 } catch {
                     fatalError("Couldn't seed the benchmark data: \(error)")
                 }
@@ -215,14 +215,11 @@
                 )
             }
 
-            private static func replaceStore(with dataset: Dataset, context: NSManagedObjectContext) throws {
+            private static func replaceStore(with dataset: Dataset, context: ModelContext) throws {
                 // Check-ins and reminders go in bulk. The few habits and time windows go through the context, which
                 // also empties the table that joins them.
-                for entityName in ["CheckIn", "Reminder"] {
-                    let fetch = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
-                    try context.execute(NSBatchDeleteRequest(fetchRequest: fetch))
-                }
-                context.reset()
+                try context.delete(model: CheckIn.self)
+                try context.delete(model: Reminder.self)
                 for habit in Habit.getAll(context: context) {
                     context.delete(habit)
                 }
@@ -233,40 +230,31 @@
 
                 var timeWindowsByOrder: [Int: TimeWindow] = [:]
                 for spec in dataset.timeWindows {
-                    let timeWindow = TimeWindow(context: context)
-                    timeWindow.uuid = spec.uuid
-                    timeWindow.name = spec.name
-                    timeWindow.emoji = spec.emoji
+                    let timeWindow = TimeWindow(name: spec.name, emoji: spec.emoji, uuid: spec.uuid)
+                    context.insert(timeWindow)
                     timeWindow.order = Int32(spec.order)
                     timeWindow.applicableDayIndexes = Array(0...6)
                     timeWindowsByOrder[spec.order] = timeWindow
                 }
                 for spec in dataset.habits {
-                    let habit = Habit(context: context)
-                    habit.uuid = spec.uuid
-                    habit.name = spec.name
+                    let habit = Habit(name: spec.name, createdAt: spec.createdAt, uuid: spec.uuid)
+                    context.insert(habit)
                     habit.order = Int32(spec.order)
                     habit.frequencyPerWeek = Int32(spec.frequencyPerWeek)
                     habit.applicableDayIndexes = spec.activeDays
                     habit.checkInCooldownDays = Int32(spec.cooldownDays)
                     habit.checkInTypeRaw = spec.type.rawValue
-                    habit.createdAt = spec.createdAt
-                    habit.timeWindows = NSSet(array: spec.timeWindowOrders.compactMap { timeWindowsByOrder[$0] })
+                    habit.timeWindows = spec.timeWindowOrders.compactMap { timeWindowsByOrder[$0] }
                     for checkInSpec in spec.checkIns {
-                        let checkIn = CheckIn(context: context)
-                        checkIn.uuid = checkInSpec.uuid
-                        checkIn.habit = habit
-                        checkIn.checkInDate = checkInSpec.checkInDate
-                        checkIn.createdAt = checkInSpec.createdAt
-                        checkIn.typeRaw = checkInSpec.typeRaw
-                        checkIn.valueRaw = checkInSpec.valueRaw
+                        context.insert(
+                            CheckIn(
+                                checkInDate: checkInSpec.checkInDate, createdAt: checkInSpec.createdAt, habit: habit,
+                                typeRaw: checkInSpec.typeRaw, valueRaw: checkInSpec.valueRaw, uuid: checkInSpec.uuid))
                         habit.noteCheckIn(on: checkInSpec.checkInDate)
                     }
                     for reminderSpec in spec.reminders {
-                        let reminder = Reminder(context: context)
-                        reminder.uuid = reminderSpec.uuid
-                        reminder.habit = habit
-                        reminder.createdAt = spec.createdAt
+                        let reminder = Reminder(habit: habit, createdAt: spec.createdAt, uuid: reminderSpec.uuid)
+                        context.insert(reminder)
                         reminder.hour = Int32(reminderSpec.hour)
                         reminder.minute = Int32(reminderSpec.minute)
                         reminder.frequencyDays = reminderSpec.days

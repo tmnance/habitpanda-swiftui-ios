@@ -7,7 +7,8 @@
 
 import Foundation
 
-struct DayOfWeek {
+// Pure values, so nonisolated: the SwiftData models, which are nonisolated, use it.
+nonisolated struct DayOfWeek {
     // Enum representing days of the week, both as readable strings and bitmask values
     enum Day: Int, CaseIterable {
         // Values are the offset from Sunday (0 to 6)

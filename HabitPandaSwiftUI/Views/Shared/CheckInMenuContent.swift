@@ -1,9 +1,9 @@
-import CoreData
+import SwiftData
 import SwiftUI
 
 // Shared view for check-in menu content
 struct CheckInMenuContent: View {
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
 
     let habit: Habit
     let checkInDateOptions: [Date]
@@ -77,7 +77,7 @@ struct CheckInMenuContent: View {
 
     private func checkIn(on date: Date, value: String? = nil) {
         do {
-            try habit.addCheckIn(forDate: date, value: value, context: viewContext)
+            try habit.addCheckIn(forDate: date, value: value, context: modelContext)
         } catch {
             onErrorToast?(error.localizedDescription)
             return
@@ -90,7 +90,7 @@ struct CheckInMenuContent: View {
 
     private func snoozeForToday() {
         do {
-            try habit.addDayOffCheckIn(forDate: Date(), context: viewContext)
+            try habit.addDayOffCheckIn(forDate: Date(), context: modelContext)
         } catch {
             onErrorToast?(error.localizedDescription)
             return
@@ -105,7 +105,7 @@ struct CheckInMenuContent: View {
     VStack {
         Menu("Check In!") {
             CheckInMenuContent(
-                habit: Habit.example,
+                habit: PreviewData.habit,
                 checkInDateOptions: [Date().stripTime()],
                 showSnooze: true,
                 afterSuccess: {},
@@ -114,5 +114,5 @@ struct CheckInMenuContent: View {
             )
         }
     }
-    .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .modelContainer(.preview)
 }

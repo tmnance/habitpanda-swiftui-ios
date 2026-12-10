@@ -5,11 +5,11 @@
 //  Created by Tim Nance on 10/22/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct ReminderListCellView: View {
-    @ObservedObject var reminder: Reminder
+    let reminder: Reminder
     @State private var isEditReminderViewPresented = false
 
     let onEdit: (Reminder) -> Void
@@ -42,9 +42,9 @@ struct ReminderListCellView: View {
 
 #Preview {
     ReminderListCellView(
-        reminder: Reminder.example,
+        reminder: PreviewData.reminder,
         onEdit: { _ in },
         onRemove: { _ in }
     )
-    .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .modelContainer(.preview)
 }

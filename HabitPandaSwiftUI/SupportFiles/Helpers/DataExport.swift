@@ -1,16 +1,17 @@
-import CoreData
 import Foundation
+import SwiftData
 
 // Admin's export and import format: JSON of every habit, with its check-ins and reminders, and references to its time
 // windows.
 enum DataExport {
     /// Every habit in order, with its check-ins oldest first. The check-ins come from one fetch, not from each habit's
     /// relationship, which the SwiftData schema doesn't have.
-    static func habits(context: NSManagedObjectContext) -> [ExportHabit] {
-        let habits = Habit.getAll(sortedBy: [("order", .asc), ("createdAt", .asc)], context: context)
-        let checkIns = CheckIn.getAll(sortedBy: [("createdAt", .asc)], context: context)
-        let checkInsByHabit = Dictionary(grouping: checkIns) { $0.habit?.objectID }
-        return habits.map { ExportHabit(habit: $0, checkIns: checkInsByHabit[$0.objectID] ?? []) }
+    static func habits(context: ModelContext) throws -> [ExportHabit] {
+        let habits = Habit.getAll(context: context)
+        let checkInsByHabit = Dictionary(grouping: try CheckIn.forExport(context: context)) {
+            $0.habit.persistentModelID
+        }
+        return habits.map { ExportHabit(habit: $0, checkIns: checkInsByHabit[$0.persistentModelID] ?? []) }
     }
 }
 
@@ -29,21 +30,19 @@ struct ExportHabit: Codable {
     let timeWindows: [ExportTimeWindowRef]?
 
     init(habit: Habit, checkIns: [CheckIn]) {
-        self.uuid = habit.uuid?.uuidString ?? UUID().uuidString
-        self.createdAt = Int((habit.createdAt ?? Date()).timeIntervalSince1970)
-        self.name = habit.name ?? ""
-        self.order = Int(habit.order)
+        self.uuid = habit.uuid.uuidString
+        self.createdAt = Int(habit.createdAt.timeIntervalSince1970)
+        self.name = habit.name
+        self.order = Int(habit.order ?? 0)
         self.frequencyPerWeek = Int(habit.frequencyPerWeek)
         self.checkIns = checkIns.map { ExportCheckIn(checkIn: $0) }
-        self.reminders = (habit.reminders as? Set<Reminder> ?? [])
-            .sorted { ($0.createdAt ?? Date()) < ($1.createdAt ?? Date()) }
+        self.reminders = (habit.reminders ?? [])
+            .sorted { $0.createdAt < $1.createdAt }
             .map { ExportReminder(reminder: $0) }
         self.applicableDayIndexes = habit.applicableDayIndexes
-        self.checkInCooldownDays = Int(habit.checkInCooldownDays)
+        self.checkInCooldownDays = Int(habit.checkInCooldownDays ?? 0)
         self.checkInTypeRaw = habit.checkInTypeRaw
-        self.timeWindows = (habit.timeWindows as? Set<TimeWindow> ?? [])
-            .sorted { $0.order < $1.order }
-            .map { ExportTimeWindowRef(timeWindow: $0) }
+        self.timeWindows = habit.orderedTimeWindows.map { ExportTimeWindowRef(timeWindow: $0) }
     }
 }
 
@@ -68,8 +67,8 @@ struct ExportCheckIn: Codable {
 
     init(checkIn: CheckIn) {
         self.uuid = checkIn.uuid?.uuidString ?? UUID().uuidString
-        self.createdAt = Int((checkIn.createdAt ?? Date()).timeIntervalSince1970)
-        self.checkInDate = Int((checkIn.checkInDate ?? Date()).timeIntervalSince1970)
+        self.createdAt = Int(checkIn.createdAt.timeIntervalSince1970)
+        self.checkInDate = Int(checkIn.checkInDate.timeIntervalSince1970)
         self.typeRaw = checkIn.typeRaw
         self.valueRaw = checkIn.valueRaw
     }
@@ -85,7 +84,7 @@ struct ExportReminder: Codable {
 
     init(reminder: Reminder) {
         self.uuid = reminder.uuid?.uuidString ?? UUID().uuidString
-        self.createdAt = Int((reminder.createdAt ?? Date()).timeIntervalSince1970)
+        self.createdAt = Int(reminder.createdAt.timeIntervalSince1970)
         self.isEnabled = reminder.isEnabled
         self.hour = Int(reminder.hour)
         self.minute = Int(reminder.minute)

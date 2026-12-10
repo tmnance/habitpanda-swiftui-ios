@@ -26,7 +26,7 @@ import Testing
 
     func habit(_ name: String, in windows: [TimeWindow] = [], cooldown: Int = 0) -> Habit {
         let habit = store.makeHabit(name: name)
-        habit.timeWindows = NSSet(array: windows)
+        habit.timeWindows = windows
         habit.checkInCooldownDays = Int32(cooldown)
         return habit
     }
@@ -52,7 +52,7 @@ import Testing
     /// The plan in words: "Morning: A, B", "yesterday, finishing Evening: A", or "done".
     func shown(_ plan: CurrentFocusPlan) -> String {
         func names(_ habits: [Habit]) -> String {
-            habits.isEmpty ? "none" : habits.map { $0.name ?? "" }.joined(separator: ", ")
+            habits.isEmpty ? "none" : habits.map(\.name).joined(separator: ", ")
         }
         switch plan.focus {
         case .wrapUpYesterday(let finishing, let habits):
@@ -182,7 +182,7 @@ import Testing
 
     @Test func habitsCreatedLaterOrInactiveThatDayAreLeftOut() throws {
         let createdToday = habit("Created today")
-        createdToday.createdAt = calendar.date(byAdding: .hour, value: 9, to: today)
+        createdToday.createdAt = calendar.date(byAdding: .hour, value: 9, to: today)!
         let weekendsOnly = habit("Weekends only")
         weekendsOnly.applicableDayIndexes = [0, 6]
         let every = habit("Every day")

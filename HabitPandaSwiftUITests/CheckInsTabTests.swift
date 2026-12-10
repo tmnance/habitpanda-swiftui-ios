@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 
 @testable import HabitPandaSwiftUI
@@ -14,10 +15,13 @@ import Testing
         calendar.date(byAdding: .hour, value: hour, to: day)!
     }
 
-    /// The habit's check-ins, as the tab's live query lists them.
+    /// The habit's check-ins, as the tab's batched fetch lists them; it leaves out unsaved changes, so save first.
     func listed(_ habit: Habit) throws -> [CheckIn] {
         try store.save()
-        return CheckIn.getAll(sortedBy: [("checkInDate", .desc)], forHabitUUIDs: [habit.uuid!], context: store.context)
+        let list = try CheckIn.forCheckInsTab(habit: habit, context: store.context)
+        // The list tells its rows apart by these IDs, so they must be the check-ins', in order.
+        #expect(list.ids == list.checkIns.map(\.persistentModelID))
+        return Array(list.checkIns)
     }
 
     @Test func countsGoByCalendarDay() throws {

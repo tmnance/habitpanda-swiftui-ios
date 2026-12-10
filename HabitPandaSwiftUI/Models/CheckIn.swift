@@ -5,10 +5,11 @@
 //  Created by Tim Nance on 10/9/22.
 //
 
-import CoreData
 import Foundation
+import SwiftData
 
-enum CheckInType: String, Hashable {
+// Pure values, so nonisolated: the SwiftData models, which are nonisolated, use it.
+nonisolated enum CheckInType: String, Hashable {
     case success,  // only show positive indicators
         successOrFailure,  // used when caring about logging both positive and negative indicators,
         //   e.g. something maintaining a streak on or something you're trying not to do
@@ -61,27 +62,34 @@ extension CheckIn {
         return valueRaw == "" ? nil : valueRaw
     }
 
-    /// Matches check-ins that count toward a habit's target: excludes day-off overrides and "Missed ❌" success/failure check-ins.
-    /// The nil checks are spelled out so the SQLite store doesn't drop check-ins with no type or no value (SQL NULL comparisons).
-    static var countsTowardTargetPredicate: NSPredicate {
-        NSPredicate(
-            format:
-                "(typeRaw == nil OR typeRaw != %@) AND (typeRaw == nil OR typeRaw != %@ OR valueRaw == nil OR valueRaw != %@)",
-            CheckInType.dayOff.rawValue,
-            CheckInType.successOrFailure.rawValue,
-            "❌"
-        )
+    /// The habit's check-ins from `start` through `end` that count toward its target: not day-off overrides and not
+    /// "Missed ❌" success/failure check-ins. The nil checks are spelled out: without them, `!=` becomes SQL's `<>`,
+    /// which drops check-ins with no type or no value.
+    static func countingTowardTarget(
+        habitID: PersistentIdentifier, from start: Date = .distantPast, through end: Date = .distantFuture
+    ) -> Predicate<CheckIn> {
+        let dayOff = CheckInType.dayOff.rawValue
+        let successOrFailure = CheckInType.successOrFailure.rawValue
+        let miss = "❌"
+        let inRange = #Predicate<CheckIn> {
+            $0.habit.persistentModelID == habitID && $0.checkInDate >= start && $0.checkInDate <= end
+        }
+        let notDayOff = #Predicate<CheckIn> { $0.typeRaw == nil || $0.typeRaw != dayOff }
+        let notMiss = #Predicate<CheckIn> {
+            $0.typeRaw == nil || $0.typeRaw != successOrFailure || $0.valueRaw == nil || $0.valueRaw != miss
+        }
+        return #Predicate<CheckIn> { inRange.evaluate($0) && notDayOff.evaluate($0) && notMiss.evaluate($0) }
     }
 
     // MARK: - Named queries, each for one screen
 
     /// The All Habits grid's check-ins: every habit's, from the first day shown on, newest first.
-    static func forGrid(from startDate: Date, context: NSManagedObjectContext) -> [CheckIn] {
-        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-        request.predicate = NSPredicate(format: "checkInDate >= %@", startDate as NSDate)
-        request.sortDescriptors = [NSSortDescriptor(key: "checkInDate", ascending: false)]
+    static func forGrid(from startDate: Date, context: ModelContext) -> [CheckIn] {
+        let descriptor = FetchDescriptor<CheckIn>(
+            predicate: #Predicate { $0.checkInDate >= startDate },
+            sortBy: [SortDescriptor(\.checkInDate, order: .reverse)])
         do {
-            return try context.fetch(request)
+            return try context.fetch(descriptor)
         } catch {
             print("Error fetching the grid's check-ins: \(error)")
             return []
@@ -89,66 +97,31 @@ extension CheckIn {
     }
 
     /// Current Focus's check-ins: every habit's, from `startDate` on (yesterday, less the longest cooldown).
-    static func forCurrentFocus(from startDate: Date, context: NSManagedObjectContext) -> [CheckIn] {
-        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-        request.predicate = NSPredicate(format: "checkInDate >= %@", startDate as NSDate)
+    static func forCurrentFocus(from startDate: Date, context: ModelContext) -> [CheckIn] {
         do {
-            return try context.fetch(request)
+            return try context.fetch(FetchDescriptor<CheckIn>(predicate: #Predicate { $0.checkInDate >= startDate }))
         } catch {
             print("Error fetching Current Focus's check-ins: \(error)")
             return []
         }
     }
 
-    // MARK: - General queries
+    /// The Check-ins tab's list: the habit's whole history, newest first, fetched in batches of 50, so the rows not
+    /// yet shown are held only as keys. Load it after saving: a batched fetch leaves out unsaved changes.
+    static func forCheckInsTab(habit: Habit, context: ModelContext) throws -> CheckInsTabList {
+        let habitID = habit.persistentModelID
+        var descriptor = FetchDescriptor<CheckIn>(
+            predicate: #Predicate { $0.habit.persistentModelID == habitID },
+            sortBy: [SortDescriptor(\.checkInDate, order: .reverse), SortDescriptor(\.createdAt, order: .reverse)])
+        descriptor.includePendingChanges = false
+        return CheckInsTabList(
+            ids: try context.fetchIdentifiers(descriptor),
+            checkIns: try context.fetch(descriptor, batchSize: 50))
+    }
 
-    static func getAll(
-        sortedBy sortKeys: [(String, Constants.SortDir)] = [("checkInDate", .asc)],
-        forHabitUUIDs habitUUIDs: [UUID]? = nil,
-        fromStartDate startDate: Date? = nil,
-        toEndDate endDate: Date? = nil,
-        ofType types: [CheckInType]? = nil,
-        withLimit limit: Int? = nil,
-        context: NSManagedObjectContext
-    ) -> [CheckIn] {
-        var checkIns: [CheckIn] = []
-
-        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-        var predicates: [NSPredicate] = []
-
-        if let habitUUIDs, !habitUUIDs.isEmpty {
-            let uuidArgs = habitUUIDs.map { $0.uuidString as CVarArg }
-            predicates.append(NSPredicate(format: "habit.uuid IN %@", argumentArray: [uuidArgs]))
-        }
-
-        if let types, !types.isEmpty {
-            let typeArgs = types.map { $0.rawValue as CVarArg }
-            predicates.append(NSPredicate(format: "typeRaw IN %@", argumentArray: [typeArgs]))
-        }
-
-        if let startDate {
-            predicates.append(NSPredicate(format: "checkInDate >= %@", startDate as NSDate))
-        }
-        if let endDate {
-            predicates.append(NSPredicate(format: "checkInDate <= %@", endDate as NSDate))
-        }
-
-        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-        request.sortDescriptors = sortKeys.map {
-            NSSortDescriptor(key: $0.0, ascending: $0.1 == Constants.SortDir.asc)
-        }
-
-        if let limit {
-            request.fetchLimit = limit
-        }
-
-        do {
-            checkIns = try context.fetch(request)
-        } catch {
-            print("Error fetching data from context, \(error)")
-        }
-
-        return checkIns
+    /// Admin's export: every check-in, in the order they were added.
+    static func forExport(context: ModelContext) throws -> [CheckIn] {
+        try context.fetch(FetchDescriptor<CheckIn>(sortBy: [SortDescriptor(\.createdAt)]))
     }
 
     func wasAddedForPriorDate() -> Bool {
@@ -156,7 +129,6 @@ extension CheckIn {
     }
 
     func getAddedVsCheckInDateDayOffset() -> Int {
-        guard let checkInDate = checkInDate, let createdAt = createdAt else { return 0 }
         return Calendar.current.dateComponents(
             [.day],
             from: checkInDate.stripTime(),
@@ -169,33 +141,21 @@ extension CheckIn {
 extension Sequence where Element == CheckIn {
     /// How many fall on the given day.
     func count(onDay day: Date, calendar: Calendar) -> Int {
-        count { $0.checkInDate.map { calendar.isDate($0, inSameDayAs: day) } ?? false }
+        count { calendar.isDate($0.checkInDate, inSameDayAs: day) }
     }
 
     /// How many fall on the given day or before it.
     func count(throughDay day: Date, calendar: Calendar) -> Int {
         let lastDay = calendar.startOfDay(for: day)
-        return count { $0.checkInDate.map { calendar.startOfDay(for: $0) <= lastDay } ?? false }
+        return count { calendar.startOfDay(for: $0.checkInDate) <= lastDay }
     }
 }
 
-// MARK: - Xcode Preview Content
-extension CheckIn {
-    static var example: CheckIn {
-        let context = PersistenceController.preview.container.viewContext
-
-        let fetchRequest: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-        fetchRequest.fetchLimit = 1
-
-        let results = try? context.fetch(fetchRequest)
-        if let first = results?.first {
-            return first
-        }
-        let fallback = CheckIn(context: context)
-        fallback.uuid = UUID()
-        fallback.checkInDate = Date().stripTime()
-        fallback.createdAt = Date()
-        fallback.typeRaw = CheckInType.success.rawValue
-        return fallback
-    }
+/// The Check-ins tab's list, from `CheckIn.forCheckInsTab`. A list tells its rows apart by ID before drawing any, and
+/// reading a check-in's ID from a batched fetch loads its batch, so asking each check-in would load the whole
+/// history. `ids` comes from one query of IDs alone, in the same order, so a row reads its check-in only when drawn.
+/// Nonisolated because `CheckIn`'s extension, which is nonisolated, builds it.
+nonisolated struct CheckInsTabList {
+    let ids: [PersistentIdentifier]
+    let checkIns: FetchResultsCollection<CheckIn>
 }

@@ -17,7 +17,7 @@ import Testing
     func report(_ habits: [Habit], days: Int = 7, from start: Date? = nil) -> GridReport {
         let start = start ?? self.start
         // The grid's fetch: from the first shown day on, newest first.
-        let checkIns = CheckIn.getAll(sortedBy: [("checkInDate", .desc)], fromStartDate: start, context: store.context)
+        let checkIns = CheckIn.forGrid(from: start, context: store.context)
         return GridReport(habits: habits, checkIns: checkIns, startDate: start, dayCount: days, calendar: calendar)
     }
 

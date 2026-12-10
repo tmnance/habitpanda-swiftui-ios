@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copies the app's Core Data store and its settings from the iPhone into a new dated folder on the Mac. The copy is
+# Copies the app's store and its settings from the iPhone into a new dated folder on the Mac. The copy is
 # kept only when every file arrived at the size the phone gave, the store did not change while it was copied, the
 # store opens as a sound database and the settings read as a property list. Nothing on the phone is written or
 # removed.
@@ -14,7 +14,7 @@ store=HabitPandaSwiftUI.sqlite
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-# "name<TAB>size<TAB>modified" for the store and its two side files, sorted. Core Data keeps the latest saves
+# "name<TAB>size<TAB>modified" for the store and its two side files, sorted. SQLite keeps the latest saves
 # in the -wal file, so the store alone is not the data.
 listing() {
   xcrun devicectl device info files "${app[@]}" --subdirectory "$folder" --no-recurse \

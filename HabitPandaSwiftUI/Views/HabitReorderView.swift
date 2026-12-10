@@ -5,12 +5,12 @@
 //  Created by Tim Nance on 10/7/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct HabitReorderView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
 
     @State var habits: [Habit] = []
     @State var isHovering: Bool = false
@@ -26,10 +26,10 @@ struct HabitReorderView: View {
                     List {
                         ForEach(habits) { habit in
                             HStack(spacing: 8) {
-                                TimeWindowShortDisplayView(timeWindows: habit.timeWindows as? Set<TimeWindow>)
+                                TimeWindowShortDisplayView(timeWindows: habit.orderedTimeWindows)
                                     .frame(width: 36)
 
-                                Text(habit.name ?? "")
+                                Text(habit.name)
                                 Spacer()
                             }
                         }
@@ -46,10 +46,7 @@ struct HabitReorderView: View {
                 }
             }
             .onAppear {
-                habits = Habit.getAll(
-                    sortedBy: [("order", .asc)],
-                    context: viewContext
-                )
+                habits = Habit.getAll(sortBy: [SortDescriptor(\.order)], context: modelContext)
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -78,11 +75,11 @@ struct HabitReorderView: View {
         for (order, habit) in habits.enumerated() {
             habit.order = Int32(order)
         }
-        try PersistenceController.save(context: viewContext)
+        try modelContext.saveAction()
     }
 }
 
 #Preview {
     HabitReorderView()
-        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+        .modelContainer(.preview)
 }

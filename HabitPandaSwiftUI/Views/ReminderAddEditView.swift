@@ -5,12 +5,12 @@
 //  Created by Tim Nance on 10/23/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct ReminderAddEditView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
 
     @State private var time: Date = Date().rounded(
         minutes: TimeInterval(Constants.TimePicker.minuteInterval),
@@ -98,12 +98,9 @@ struct ReminderAddEditView: View {
 
     private func save() throws {
         let isNew = interactionMode == .add
-        guard let reminderToSave = isNew ? Reminder(context: viewContext) : reminderToEdit else { return }
-
+        guard let reminderToSave = isNew ? Reminder(habit: habit) : reminderToEdit else { return }
         if isNew {
-            reminderToSave.createdAt = Date()
-            reminderToSave.uuid = UUID()
-            reminderToSave.habit = habit
+            modelContext.insert(reminderToSave)
         }
 
         let components = Calendar.current.dateComponents([.hour, .minute], from: time)
@@ -115,12 +112,12 @@ struct ReminderAddEditView: View {
             .map { $0.rawValue }
             .sorted()
 
-        try PersistenceController.save(context: viewContext)
+        try modelContext.saveAction()
         ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 }
 
 #Preview {
-    ReminderAddEditView(habit: Habit.example, reminderToEdit: .constant(nil))
-        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    ReminderAddEditView(habit: PreviewData.habit, reminderToEdit: .constant(nil))
+        .modelContainer(.preview)
 }

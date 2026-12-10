@@ -5,7 +5,7 @@
 //  Created by Tim Nance on 11/5/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct AboutView: View {
@@ -72,5 +72,5 @@ struct AboutView: View {
     NavigationStack {
         AboutView()
     }
-    .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .modelContainer(.preview)
 }

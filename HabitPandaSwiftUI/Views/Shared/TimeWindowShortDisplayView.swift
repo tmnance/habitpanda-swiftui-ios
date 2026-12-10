@@ -5,16 +5,17 @@
 //  Created by Tim Nance on 8/6/25.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct TimeWindowShortDisplayView: View {
-    let timeWindows: Set<TimeWindow>?
+    /// In their order: `Habit.orderedTimeWindows`.
+    let timeWindows: [TimeWindow]
 
     var body: some View {
         Group {
-            if let timeWindows, !timeWindows.isEmpty {
-                Text(timeWindows.sorted { $0.order < $1.order }.map { $0.displayEmoji }.joined(separator: ""))
+            if !timeWindows.isEmpty {
+                Text(timeWindows.map(\.displayEmoji).joined(separator: ""))
                     .padding(.vertical, 4)
                     .font(.system(size: 16))
                     .minimumScaleFactor(0.2)
@@ -34,15 +35,15 @@ struct TimeWindowShortDisplayView: View {
 }
 
 #Preview {
-    let viewContext = PersistenceController.preview.container.viewContext
-    let timeWindows = TimeWindow.getAll(context: viewContext)
+    let modelContext = ModelContainer.preview.mainContext
+    let timeWindows = TimeWindow.getAll(context: modelContext)
 
     VStack(spacing: 20) {
         ForEach(0..<timeWindows.count, id: \.self) { i in
             TimeWindowShortDisplayView(
-                timeWindows: NSSet(array: Array(timeWindows[..<i])) as? Set<TimeWindow>
+                timeWindows: Array(timeWindows[..<i])
             )
         }
     }
-    .environment(\.managedObjectContext, viewContext)
+    .modelContainer(.preview)
 }

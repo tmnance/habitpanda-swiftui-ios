@@ -5,7 +5,7 @@
 //  Created by Tim Nance on 10/20/22.
 //
 
-import CoreData
+import SwiftData
 import UIKit
 import UserNotifications
 
@@ -67,12 +67,11 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         if let reminderUUID,
             let reminder = Reminder.get(
                 withUUID: reminderUUID,
-                context: PersistenceController.shared.container.viewContext
-            ),
-            let habit = reminder.habit
+                context: ModelContainer.app.mainContext
+            )
         {
             // TODO: find a way to do this without relying on a class singleton
-            Router.shared.navigateToHabit(habit)
+            Router.shared.navigateToHabit(reminder.habit)
         }
 
         if requestIdentifier == "testIdentifier" {

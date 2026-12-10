@@ -6,11 +6,11 @@
 //
 
 import Charts
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct HabitDetailsChartView: View {
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.calendar) private var calendar
 
     private static let maxYAxisGridLines = 7
@@ -22,23 +22,23 @@ struct HabitDetailsChartView: View {
         return df
     }()
     private struct ChartTaskKey: Equatable {
-        let habitID: NSManagedObjectID
+        let habitID: PersistentIdentifier
         let rangeStartDate: Date
         let rangeEndDate: Date
         let rollingWindowDayCount: Int
         let target: Int
         let checkInCount: Int
-        let lastCheckInID: NSManagedObjectID?
+        let lastCheckInID: PersistentIdentifier?
     }
 
     @State private var vm = HabitDetailsChartViewModel()
-    @ObservedObject private var habit: Habit
+    private var habit: Habit
     private var rangeStartDate: Date
     private var rangeEndDate: Date
     private var rollingWindowDayCount: Int
     private var earliestCheckInDate: Date?
 
-    @FetchRequest private var checkInsForRangeIncludingWindow: FetchedResults<CheckIn>
+    @Query private var checkInsForRangeIncludingWindow: [CheckIn]
 
     init(
         habit: Habit,
@@ -55,18 +55,10 @@ struct HabitDetailsChartView: View {
         self.rangeEndDate = rangeEndDate
         self.rollingWindowDayCount = rollingWindowDayCount
         self.earliestCheckInDate = earliestCheckInDate
-        _checkInsForRangeIncludingWindow = FetchRequest(
-            sortDescriptors: [NSSortDescriptor(keyPath: \CheckIn.checkInDate, ascending: true)],
-            predicate: NSCompoundPredicate(andPredicateWithSubpredicates: [
-                NSPredicate(
-                    format: "habit == %@ AND checkInDate >= %@ AND checkInDate <= %@",
-                    habit,
-                    lookbackStart as NSDate,
-                    lookaheadEnd as NSDate
-                ),
-                CheckIn.countsTowardTargetPredicate,
-            ]),
-            animation: .none
+        _checkInsForRangeIncludingWindow = Query(
+            filter: CheckIn.countingTowardTarget(
+                habitID: habit.persistentModelID, from: lookbackStart, through: lookaheadEnd),
+            sort: [SortDescriptor(\.checkInDate)]
         )
     }
 
@@ -143,16 +135,16 @@ struct HabitDetailsChartView: View {
             .chartXScale(domain: rangeStartDate...rangeEndDate)
             .task(
                 id: ChartTaskKey(
-                    habitID: habit.objectID,
+                    habitID: habit.persistentModelID,
                     rangeStartDate: rangeStartDate,
                     rangeEndDate: rangeEndDate,
                     rollingWindowDayCount: rollingWindowDayCount,
                     target: Int(habit.frequencyPerWeek),
                     checkInCount: checkInsForRangeIncludingWindow.count,
-                    lastCheckInID: checkInsForRangeIncludingWindow.last?.objectID
+                    lastCheckInID: checkInsForRangeIncludingWindow.last?.persistentModelID
                 )
             ) {
-                let checkInDates = checkInsForRangeIncludingWindow.compactMap { $0.checkInDate?.stripTime() }
+                let checkInDates = checkInsForRangeIncludingWindow.map { $0.checkInDate.stripTime() }
                 let hasCheckInsBeforeRange: Bool = {
                     // No check-ins yet.
                     guard let earliestCheckInDate else { return false }
@@ -215,11 +207,11 @@ struct HabitDetailsChartView: View {
     let targetRangeDayCount = 14
     let rollingWindowDayCount = 7
     HabitDetailsChartView(
-        habit: Habit.example,
+        habit: PreviewData.habit,
         rangeStartDate: Calendar.current.date(byAdding: .day, value: -(targetRangeDayCount - 1), to: today)!,
         rangeEndDate: today,
         rollingWindowDayCount: rollingWindowDayCount,
-        earliestCheckInDate: Habit.example.getFirstCheckInDate()
+        earliestCheckInDate: PreviewData.habit.firstCheckInDate
     )
-    .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .modelContainer(.preview)
 }

@@ -5,16 +5,16 @@
 //  Created by Tim Nance on 10/7/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct HabitDetailsView: View {
     enum TabOption: Hashable {
         case summary, checkIns, reminders
     }
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
 
-    @ObservedObject var habit: Habit
+    let habit: Habit
     @State var selectedTab: TabOption = .summary
     @State private var toast: FancyToast? = nil
     @State private var isEditHabitViewPresented = false
@@ -24,27 +24,27 @@ struct HabitDetailsView: View {
         let today = Date.today
         return Array(0...4).compactMap { Calendar.current.date(byAdding: .day, value: (-1 * $0), to: today) }
     }
-    @FetchRequest var mostRecentCheckIns: FetchedResults<CheckIn>
+    @Query var mostRecentCheckIns: [CheckIn]
 
     init(habit: Habit) {
         self.habit = habit
-        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-        request.sortDescriptors = [
-            NSSortDescriptor(keyPath: \CheckIn.checkInDate, ascending: false)
-        ]
-        request.predicate = NSPredicate(format: "habit == %@", habit)
-        request.fetchLimit = 1
-        _mostRecentCheckIns = FetchRequest(fetchRequest: request)
+        // The habit's latest check-in: one row.
+        let habitID = habit.persistentModelID
+        var latest = FetchDescriptor<CheckIn>(
+            predicate: #Predicate { $0.habit.persistentModelID == habitID },
+            sortBy: [SortDescriptor(\.checkInDate, order: .reverse)])
+        latest.fetchLimit = 1
+        _mostRecentCheckIns = Query(latest)
     }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 HStack(spacing: 0) {
-                    TimeWindowShortDisplayView(timeWindows: habit.timeWindows as? Set<TimeWindow>)
+                    TimeWindowShortDisplayView(timeWindows: habit.orderedTimeWindows)
                         .padding(.trailing, 4)
                         .frame(width: 40)
-                    Text(habit.name ?? "")
+                    Text(habit.name)
                         .font(.system(size: 20))
                         .lineLimit(3)
                 }
@@ -124,10 +124,12 @@ struct HabitDetailsView: View {
             if mostRecentCheckIn.checkInDate == currentDate {
                 return mostRecentCheckIn.type == .dayOff
             }
-            if habit.checkInCooldownDays > 0,
-                let lastDate = mostRecentCheckIn.checkInDate,
-                let dayDelta = Calendar.current.dateComponents([.day], from: lastDate, to: currentDate).day,
-                dayDelta <= habit.checkInCooldownDays
+            let cooldownDays = Int(habit.checkInCooldownDays ?? 0)
+            if cooldownDays > 0,
+                let dayDelta = Calendar.current.dateComponents(
+                    [.day], from: mostRecentCheckIn.checkInDate, to: currentDate
+                ).day,
+                dayDelta <= cooldownDays
             {
                 return true
             }
@@ -143,7 +145,7 @@ struct HabitDetailsView: View {
 
 #Preview {
     NavigationStack {
-        HabitDetailsView(habit: Habit.example)
+        HabitDetailsView(habit: PreviewData.habit)
     }
-    .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .modelContainer(.preview)
 }

@@ -5,12 +5,12 @@
 //  Created by Tim Nance on 10/7/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct HabitListView: View {
     typealias CheckInGridOffsetMap = [Int: Int]
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
     static let daysToDisplay = 30
 
     @Environment(Router.self) private var router
@@ -72,6 +72,6 @@ struct HabitListView: View {
     NavigationStack {
         HabitListView()
     }
-    .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .modelContainer(.preview)
     .environment(Router())
 }

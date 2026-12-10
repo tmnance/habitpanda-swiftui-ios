@@ -5,7 +5,7 @@
 //  Created by Tim Nance on 10/7/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct HabitAddEditView: View {
@@ -13,7 +13,7 @@ struct HabitAddEditView: View {
         case name, frequencyOverflow
     }
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
 
     @State private var name: String = ""
     @State private var frequencyPerWeek = Constants.Habit.defaultFrequencyPerWeek
@@ -222,7 +222,7 @@ struct HabitAddEditView: View {
                 break
             case .edit:
                 guard let habitToEdit else { return }
-                name = habitToEdit.name ?? ""
+                name = habitToEdit.name
                 frequencyPerWeek = Int(habitToEdit.frequencyPerWeek)
                 selectedCheckInType = habitToEdit.checkInType
                 if frequencyPerWeek >= frequencySliderOverflowThreshold {
@@ -244,7 +244,7 @@ struct HabitAddEditView: View {
 
             selectedTimeWindows = {
                 guard let habitToEdit else { return [] }
-                return habitToEdit.timeWindows as? Set<TimeWindow> ?? []
+                return Set(habitToEdit.timeWindows ?? [])
             }()
 
             isCheckInCooldownActive = (habitToEdit?.checkInCooldownDays ?? 0) > 0
@@ -286,12 +286,12 @@ struct HabitAddEditView: View {
 
     func save() throws {
         let isNew = interactionMode == .add
-        guard let habitToSave = isNew ? Habit(context: viewContext) : habitToEdit else { return }
+        guard let habitToSave = isNew ? Habit(name: name) : habitToEdit else { return }
 
         if isNew {
-            habitToSave.createdAt = Date()
-            habitToSave.uuid = UUID()
-            habitToSave.order = Int32(Habit.getCount(context: viewContext) - 1)
+            // Last in the order: counted before it's inserted.
+            habitToSave.order = Int32(Habit.getCount(context: modelContext))
+            modelContext.insert(habitToSave)
         }
 
         habitToSave.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -303,26 +303,14 @@ struct HabitAddEditView: View {
             .sorted()
         habitToSave.checkInCooldownDays = Int32(isCheckInCooldownActive ? checkInCooldownDays : 0)
 
-        let previousTimeWindows: Set<TimeWindow> = isNew ? [] : (habitToSave.timeWindows as? Set<TimeWindow> ?? [])
-        let timeWindowsToAdd: Set<TimeWindow> =
-            isNew || previousTimeWindows.isEmpty
-            ? selectedTimeWindows : selectedTimeWindows.subtracting(previousTimeWindows)
-        let timeWindowsToRemove: Set<TimeWindow> =
-            previousTimeWindows.isEmpty ? [] : previousTimeWindows.subtracting(selectedTimeWindows)
+        habitToSave.timeWindows = Array(selectedTimeWindows)
 
-        for timeWindow in timeWindowsToAdd {
-            habitToSave.addToTimeWindows(timeWindow)
-        }
-        for timeWindow in timeWindowsToRemove {
-            habitToSave.removeFromTimeWindows(timeWindow)
-        }
-
-        try PersistenceController.save(context: viewContext)
+        try modelContext.saveAction()
         ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 }
 
 #Preview {
     HabitAddEditView()
-        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+        .modelContainer(.preview)
 }

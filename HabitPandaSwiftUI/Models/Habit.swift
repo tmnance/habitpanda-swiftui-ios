@@ -5,43 +5,40 @@
 //  Created by Tim Nance on 10/7/22.
 //
 
-import CoreData
 import Foundation
+import SwiftData
 
 extension Habit {
+    /// The order the grid and Current Focus list habits in.
+    static let inOrder = [SortDescriptor(\Habit.order), SortDescriptor(\Habit.createdAt)]
+
     // MARK: - Computed Properties
     var applicableDayIndexes: [Int] {
         get {
-            DayOfWeek.convertBitmaskToOffsets(Int(self.applicableDaysOfWeekBitmask))
+            DayOfWeek.convertBitmaskToOffsets(Int(applicableDaysOfWeekBitmask ?? 0))
         }
         set {
-            self.applicableDaysOfWeekBitmask = Int32(DayOfWeek.convertOffsetsToBitmask(newValue))
+            applicableDaysOfWeekBitmask = Int32(DayOfWeek.convertOffsetsToBitmask(newValue))
         }
     }
 
     var hasInactiveDaysOfWeek: Bool {
-        return applicableDaysOfWeekBitmask != (1 << 7) - 1
+        return (applicableDaysOfWeekBitmask ?? 0) != (1 << 7) - 1
     }
 
     var checkInType: CheckInType {
         return CheckInType.getFromRawValue(checkInTypeRaw)
     }
 
+    /// The habit's time windows in their order.
+    var orderedTimeWindows: [TimeWindow] {
+        (timeWindows ?? []).sorted { ($0.order ?? 0) < ($1.order ?? 0) }
+    }
+
     // MARK: - Instance Methods
     func isActiveOnDay(_ dayIndex: Int) -> Bool {
         guard dayIndex >= 0 && dayIndex < 7 else { return false }
-        return (applicableDaysOfWeekBitmask & (1 << dayIndex)) != 0
-    }
-
-    func getFirstCheckInDate() -> Date? {
-        guard let context = managedObjectContext, let habitUUID = uuid else { return nil }
-        let checkIns = CheckIn.getAll(
-            sortedBy: [("checkInDate", .asc)],
-            forHabitUUIDs: [habitUUID],
-            withLimit: 1,
-            context: context
-        )
-        return checkIns.first?.checkInDate?.stripTime()
+        return ((applicableDaysOfWeekBitmask ?? 0) & (1 << dayIndex)) != 0
     }
 
     // MARK: - First check-in date
@@ -56,27 +53,34 @@ extension Habit {
         }
     }
 
-    /// The day of the habit's earliest check-in among those `remaining` matches, for after a delete. The predicate
-    /// leaves out the deleted check-ins itself, since they are still in the store until the save.
-    private func earliestCheckInDay(remaining: NSPredicate, context: NSManagedObjectContext) throws -> Date? {
-        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            NSPredicate(format: "habit == %@", self), remaining,
-        ])
-        request.sortDescriptors = [NSSortDescriptor(key: "checkInDate", ascending: true)]
-        request.fetchLimit = 1
-        return try context.fetch(request).first?.checkInDate
+    /// The day of the habit's earliest check-in from `day` on (from any day, with none), leaving out `deleted`: the
+    /// check-ins this action deletes, which a fetch may still return until the save.
+    private func earliestCheckInDay(
+        from day: Date? = nil, leavingOut deleted: Set<PersistentIdentifier> = [], context: ModelContext
+    ) throws -> Date? {
+        let habitID = persistentModelID
+        let start = day ?? .distantPast
+        var descriptor = FetchDescriptor<CheckIn>(
+            predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.checkInDate >= start },
+            sortBy: [SortDescriptor(\.checkInDate)])
+        descriptor.fetchLimit = deleted.count + 1
+        return try context.fetch(descriptor).first { !deleted.contains($0.persistentModelID) }?.checkInDate
     }
 
     /// Fills in the first check-in date of each habit that has none, from its check-ins: once for a store from
     /// before the date was stored, and then only for habits never checked in. Run at launch; saves if it changed any.
-    static func fillMissingFirstCheckInDates(context: NSManagedObjectContext) throws {
-        let request: NSFetchRequest<Habit> = Habit.fetchRequest()
-        request.predicate = NSPredicate(format: "firstCheckInDate == nil")
-        for habit in try context.fetch(request) {
-            habit.firstCheckInDate = try habit.earliestCheckInDay(remaining: NSPredicate(value: true), context: context)
+    static func fillMissingFirstCheckInDates(context: ModelContext) throws {
+        let habits = try context.fetch(FetchDescriptor<Habit>(predicate: #Predicate { $0.firstCheckInDate == nil }))
+        var changed = false
+        for habit in habits {
+            if let first = try habit.earliestCheckInDay(context: context) {
+                habit.firstCheckInDate = first
+                changed = true
+            }
         }
-        try PersistenceController.save(context: context)
+        if changed {
+            try context.saveAction()
+        }
     }
 
     // MARK: - Writes
@@ -88,39 +92,35 @@ extension Habit {
     func removeCheckIns(
         throughDate: Date? = nil,
         calendar: Calendar = .current,
-        context: NSManagedObjectContext
+        context: ModelContext
     ) throws {
-        let nextDay = throughDate.flatMap {
-            calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: $0))
-        }
-        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-        request.predicate =
-            nextDay.map { NSPredicate(format: "habit == %@ AND checkInDate < %@", self, $0 as NSDate) }
-            ?? NSPredicate(format: "habit == %@", self)
-        for checkIn in try context.fetch(request) {
-            context.delete(checkIn)
-        }
-        if let nextDay {
+        let habitID = persistentModelID
+        if let throughDate,
+            let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: throughDate))
+        {
+            try context.delete(
+                model: CheckIn.self,
+                where: #Predicate { $0.habit.persistentModelID == habitID && $0.checkInDate < nextDay })
             if let first = firstCheckInDate, first < nextDay {
-                firstCheckInDate = try earliestCheckInDay(
-                    remaining: NSPredicate(format: "checkInDate >= %@", nextDay as NSDate), context: context)
+                firstCheckInDate = try earliestCheckInDay(from: nextDay, context: context)
             }
         } else {
+            try context.delete(model: CheckIn.self, where: #Predicate { $0.habit.persistentModelID == habitID })
             firstCheckInDate = nil
         }
-        try PersistenceController.save(context: context)
+        try context.saveAction()
     }
 
     /// Deletes the given check-ins of this habit.
-    func deleteCheckIns(_ checkIns: [CheckIn], context: NSManagedObjectContext) throws {
+    func deleteCheckIns(_ checkIns: [CheckIn], context: ModelContext) throws {
         for checkIn in checkIns {
             context.delete(checkIn)
         }
-        if let first = firstCheckInDate, checkIns.contains(where: { ($0.checkInDate ?? .distantFuture) <= first }) {
+        if let first = firstCheckInDate, checkIns.contains(where: { $0.checkInDate <= first }) {
             firstCheckInDate = try earliestCheckInDay(
-                remaining: NSPredicate(format: "NOT (SELF IN %@)", argumentArray: [checkIns]), context: context)
+                leavingOut: Set(checkIns.map(\.persistentModelID)), context: context)
         }
-        try PersistenceController.save(context: context)
+        try context.saveAction()
     }
 
     /// Checks in for the day. Checking in ends that day's day off, so its day-off check-ins go in the same save.
@@ -128,109 +128,69 @@ extension Habit {
         forDate date: Date,
         value: String? = nil,
         calendar: Calendar = .current,
-        context: NSManagedObjectContext
+        context: ModelContext
     ) throws {
         let day = calendar.startOfDay(for: date)
         if checkInType != .dayOff, let nextDay = calendar.date(byAdding: .day, value: 1, to: day) {
-            let dayOffs: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-            dayOffs.predicate = NSPredicate(
-                format: "habit == %@ AND typeRaw == %@ AND checkInDate >= %@ AND checkInDate < %@",
-                self, CheckInType.dayOff.rawValue, day as NSDate, nextDay as NSDate)
-            for dayOff in try context.fetch(dayOffs) {
-                context.delete(dayOff)
+            let habitID = persistentModelID
+            let dayOff: String? = CheckInType.dayOff.rawValue
+            let dayOffs = FetchDescriptor<CheckIn>(
+                predicate: #Predicate {
+                    $0.habit.persistentModelID == habitID && $0.typeRaw == dayOff && $0.checkInDate >= day
+                        && $0.checkInDate < nextDay
+                })
+            for checkIn in try context.fetch(dayOffs) {
+                context.delete(checkIn)
             }
         }
         insertCheckIn(on: day, type: checkInType, value: value, context: context)
-        try PersistenceController.save(context: context)
+        try context.saveAction()
     }
 
     /// Snoozes the habit for the day.
     func addDayOffCheckIn(
         forDate date: Date,
         calendar: Calendar = .current,
-        context: NSManagedObjectContext
+        context: ModelContext
     ) throws {
         insertCheckIn(on: calendar.startOfDay(for: date), type: .dayOff, value: nil, context: context)
-        try PersistenceController.save(context: context)
+        try context.saveAction()
     }
 
-    private func insertCheckIn(on day: Date, type: CheckInType, value: String?, context: NSManagedObjectContext) {
-        let checkIn = CheckIn(context: context)
-        checkIn.createdAt = Date()
-        checkIn.uuid = UUID()
-        checkIn.habit = self
-        checkIn.checkInDate = day
-        checkIn.typeRaw = type.rawValue
-        checkIn.valueRaw = value
+    private func insertCheckIn(on day: Date, type: CheckInType, value: String?, context: ModelContext) {
+        context.insert(CheckIn(checkInDate: day, habit: self, typeRaw: type.rawValue, valueRaw: value))
         noteCheckIn(on: day)
     }
 
-    /// Deletes the habit, with its check-ins and reminders, and closes the gap it leaves in the order.
-    static func delete(_ habit: Habit, context: NSManagedObjectContext) throws {
+    /// Deletes the habit, with its check-ins and reminders, and closes the gap it leaves in the order. A habit
+    /// doesn't list its check-ins, so they are deleted here by query; its reminders go with it by cascade.
+    static func delete(_ habit: Habit, context: ModelContext) throws {
+        let habitID = habit.persistentModelID
+        try context.delete(model: CheckIn.self, where: #Predicate { $0.habit.persistentModelID == habitID })
         context.delete(habit)
-        // A fetch leaves out objects deleted in the context, so this is every habit but the one deleted.
-        let remaining = Habit.getAll(sortedBy: [("order", .asc), ("createdAt", .asc)], context: context)
+        let remaining = getAll(context: context).filter { $0.persistentModelID != habitID }
         for (order, habit) in remaining.enumerated() {
             habit.order = Int32(order)
         }
-        try PersistenceController.save(context: context)
+        try context.saveAction()
     }
 
     // MARK: - Static Methods
-    static func getAll(
-        sortedBy sortKeys: [(String, Constants.SortDir)] = [("name", .asc)],
-        context: NSManagedObjectContext
-    ) -> [Habit] {
-        var habits: [Habit] = []
-
-        let request: NSFetchRequest<Habit> = Habit.fetchRequest()
-        request.sortDescriptors = sortKeys.map {
-            NSSortDescriptor(key: $0.0, ascending: $0.1 == Constants.SortDir.asc)
-        }
-
+    static func getAll(sortBy: [SortDescriptor<Habit>] = inOrder, context: ModelContext) -> [Habit] {
         do {
-            habits = try context.fetch(request)
+            return try context.fetch(FetchDescriptor(sortBy: sortBy))
         } catch {
-            print("Error fetching data from context, \(error)")
+            print("Error fetching habits: \(error)")
+            return []
         }
-
-        return habits
     }
 
-    static func getCount(context: NSManagedObjectContext) -> Int {
-        let request: NSFetchRequest<Habit> = Habit.fetchRequest()
-        var count = 0
-
+    static func getCount(context: ModelContext) -> Int {
         do {
-            count = try context.count(for: request)
+            return try context.fetchCount(FetchDescriptor<Habit>())
         } catch {
-            print("Error fetching data from context, \(error)")
+            print("Error counting habits: \(error)")
+            return 0
         }
-
-        return count
-    }
-}
-
-// MARK: - Xcode Preview Content
-extension Habit {
-    static var example: Habit {
-        let context = PersistenceController.preview.container.viewContext
-
-        let request: NSFetchRequest<Habit> = Habit.fetchRequest()
-        request.sortDescriptors = [("order", Constants.SortDir.asc)].map {
-            NSSortDescriptor(key: $0.0, ascending: $0.1 == Constants.SortDir.asc)
-        }
-        request.fetchLimit = 1
-
-        let results = try? context.fetch(request)
-        if let first = results?.first {
-            return first
-        }
-        let fallback = Habit(context: context)
-        fallback.uuid = UUID()
-        fallback.name = "Sample Habit"
-        fallback.frequencyPerWeek = 3
-        fallback.createdAt = Date()
-        return fallback
     }
 }

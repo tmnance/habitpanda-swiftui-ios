@@ -22,7 +22,7 @@ import Testing
         let other = store.makeCheckIn(for: second, on: day, type: .dayOff, value: nil)
         try store.save()
 
-        let export = DataExport.habits(context: store.context)
+        let export = try DataExport.habits(context: store.context)
 
         #expect(export.map(\.name) == ["First", "Second", "Empty"])
         #expect(export[0].checkIns.map(\.uuid) == [early, late].map { $0.uuid!.uuidString })

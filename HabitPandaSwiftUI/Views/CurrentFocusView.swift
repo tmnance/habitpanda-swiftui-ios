@@ -5,27 +5,18 @@
 //  Created by Tim Nance on 2/11/25.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct CurrentFocusView: View {
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
 
     @State private var toast: FancyToast? = nil
     @State private var plan: CurrentFocusPlan? = nil
 
-    @FetchRequest(
-        sortDescriptors: [NSSortDescriptor(keyPath: \TimeWindow.order, ascending: true)],
-        animation: .none)
-    private var timeWindows: FetchedResults<TimeWindow>
+    @Query(sort: TimeWindow.inOrder) private var timeWindows: [TimeWindow]
 
-    @FetchRequest(
-        sortDescriptors: [
-            NSSortDescriptor(keyPath: \Habit.order, ascending: true),
-            NSSortDescriptor(keyPath: \Habit.createdAt, ascending: true),
-        ],
-        animation: .none)
-    private var habits: FetchedResults<Habit>
+    @Query(sort: Habit.inOrder) private var habits: [Habit]
 
     var body: some View {
         NavigationStack {
@@ -121,10 +112,10 @@ extension CurrentFocusView {
 
     @ViewBuilder private func habitRow(habit: Habit, on date: Date) -> some View {
         HStack(spacing: 10) {
-            TimeWindowShortDisplayView(timeWindows: habit.timeWindows as? Set<TimeWindow>)
+            TimeWindowShortDisplayView(timeWindows: habit.orderedTimeWindows)
                 .frame(width: 40)
             VStack(alignment: .leading, spacing: 4) {
-                Text(habit.name ?? "")
+                Text(habit.name)
                     .font(.system(size: 17))
                 Text("🎯 \(habit.frequencyPerWeek)x/wk")
                     .font(.footnote)
@@ -192,12 +183,11 @@ extension CurrentFocusView {
     /// new day. The time windows and habits come from the live queries.
     private func loadPlan() {
         let today = Date.today
-        let habits = Array(self.habits)
         let start = CurrentFocusPlan.checkInsStart(habits: habits, today: today, calendar: .current)
         plan = CurrentFocusPlan(
-            timeWindows: Array(timeWindows),
+            timeWindows: timeWindows,
             habits: habits,
-            checkIns: CheckIn.forCurrentFocus(from: start, context: viewContext),
+            checkIns: CheckIn.forCurrentFocus(from: start, context: modelContext),
             mostRecent: MostRecentTimeWindowStore.shared.getMostRecent(),
             today: today,
             calendar: .current
@@ -214,7 +204,7 @@ extension CurrentFocusView {
 
     private func undoLastFinish() {
         guard let entry = MostRecentTimeWindowStore.shared.getMostRecent(),
-            let undo = CurrentFocusPlan.undo(entry, timeWindows: Array(timeWindows), calendar: .current)
+            let undo = CurrentFocusPlan.undo(entry, timeWindows: timeWindows, calendar: .current)
         else { return }
 
         if case .backTo(let previous, let day) = undo, let previousID = previous.uuid {
@@ -235,5 +225,5 @@ extension CurrentFocusView {
     NavigationStack {
         CurrentFocusView()
     }
-    .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    .modelContainer(.preview)
 }

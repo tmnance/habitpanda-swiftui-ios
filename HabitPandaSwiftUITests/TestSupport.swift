@@ -1,5 +1,5 @@
-import CoreData
 import Foundation
+import SwiftData
 
 @testable import HabitPandaSwiftUI
 
@@ -22,43 +22,41 @@ extension Calendar {
     }
 }
 
-/// A Core Data stack on an in-memory SQLite store, one per test. Fetches run real SQL, so predicates meet SQL's NULL
+/// The app's schema on an in-memory SQLite store, one per test. Fetches run real SQL, so predicates meet SQL's NULL
 /// rules as they do on the phone.
 struct TestStore {
-    let controller = PersistenceController(inMemory: true)
+    let container: ModelContainer = {
+        do {
+            return try ModelContainer.habitPanda(isInMemory: true)
+        } catch {
+            fatalError("The test store didn't open: \(error)")
+        }
+    }()
 
-    var context: NSManagedObjectContext { controller.container.viewContext }
+    var context: ModelContext { container.mainContext }
 
     @discardableResult
     func makeHabit(name: String = "Habit", activeDays: [Int] = Array(0...6)) -> Habit {
-        let habit = Habit(context: context)
-        habit.uuid = UUID()
-        habit.name = name
-        habit.createdAt = Date(timeIntervalSinceReferenceDate: 0)
+        let habit = Habit(name: name, createdAt: Date(timeIntervalSinceReferenceDate: 0))
         habit.applicableDayIndexes = activeDays
+        context.insert(habit)
         return habit
     }
 
     @discardableResult
     func makeTimeWindow(name: String, order: Int, activeDays: [Int] = Array(0...6)) -> TimeWindow {
-        let timeWindow = TimeWindow(context: context)
-        timeWindow.uuid = UUID()
-        timeWindow.name = name
-        timeWindow.emoji = "🕐"
+        let timeWindow = TimeWindow(name: name, emoji: "🕐")
         timeWindow.order = Int32(order)
         timeWindow.applicableDayIndexes = activeDays
+        context.insert(timeWindow)
         return timeWindow
     }
 
     @discardableResult
     func makeCheckIn(for habit: Habit, on date: Date, type: CheckInType?, value: String?) -> CheckIn {
-        let checkIn = CheckIn(context: context)
-        checkIn.uuid = UUID()
-        checkIn.habit = habit
-        checkIn.createdAt = date
-        checkIn.checkInDate = date
-        checkIn.typeRaw = type?.rawValue
-        checkIn.valueRaw = value
+        let checkIn = CheckIn(
+            checkInDate: date, createdAt: date, habit: habit, typeRaw: type?.rawValue, valueRaw: value)
+        context.insert(checkIn)
         habit.noteCheckIn(on: date)
         return checkIn
     }
@@ -67,15 +65,26 @@ struct TestStore {
         try context.save()
     }
 
+    /// The store's check-ins, in the given order; only the habit's, with a habit.
+    func checkIns(of habit: Habit? = nil, sortBy: [SortDescriptor<CheckIn>] = [SortDescriptor(\.checkInDate)]) throws
+        -> [CheckIn]
+    {
+        guard let habitID = habit?.persistentModelID else {
+            return try context.fetch(FetchDescriptor(sortBy: sortBy))
+        }
+        return try context.fetch(
+            FetchDescriptor(predicate: #Predicate { $0.habit.persistentModelID == habitID }, sortBy: sortBy))
+    }
+
     /// How many times the context saved while `action` ran, to check that one user action saves once.
     func saveCount(during action: () throws -> Void) rethrows -> Int {
         let saves = SaveCount()
         let observer = NotificationCenter.default.addObserver(
-            forName: NSManagedObjectContext.didSaveObjectsNotification,
+            forName: ModelContext.didSave,
             object: context,
             queue: nil
         ) { _ in
-            // The view context saves on the main thread, and so posts there.
+            // The main context saves on the main thread, and so posts there.
             MainActor.assumeIsolated { saves.value += 1 }
         }
         defer { NotificationCenter.default.removeObserver(observer) }

@@ -1,5 +1,5 @@
-import CoreData
 import Foundation
+import SwiftData
 import Testing
 
 @testable import HabitPandaSwiftUI
@@ -17,13 +17,9 @@ import Testing
     }
 
     /// The habit's check-ins as the store holds them, by day.
-    func rows(of habit: Habit) -> [Row] {
-        CheckIn.getAll(
-            sortedBy: [("checkInDate", .asc), ("typeRaw", .asc)],
-            forHabitUUIDs: [habit.uuid!],
-            context: store.context
-        )
-        .map { Row(day: $0.checkInDate!, type: $0.typeRaw) }
+    func rows(of habit: Habit) throws -> [Row] {
+        try store.checkIns(of: habit, sortBy: [SortDescriptor(\.checkInDate), SortDescriptor(\.typeRaw)])
+            .map { Row(day: $0.checkInDate, type: $0.typeRaw) }
     }
 
     func morning(of day: Date) -> Date {
@@ -43,7 +39,7 @@ import Testing
 
         #expect(saves == 1)
         #expect(!store.context.hasChanges)
-        #expect(rows(of: habit) == [Row(day: yesterday, type: "dayOff"), Row(day: day, type: "success")])
+        #expect(try rows(of: habit) == [Row(day: yesterday, type: "dayOff"), Row(day: day, type: "success")])
     }
 
     @Test func checkingInEndsADayOffSavedAtAnotherHourThatDay() throws {
@@ -54,7 +50,7 @@ import Testing
 
         try habit.addCheckIn(forDate: morning(of: day), calendar: calendar, context: store.context)
 
-        #expect(rows(of: habit) == [Row(day: day, type: "success")])
+        #expect(try rows(of: habit) == [Row(day: day, type: "success")])
     }
 
     @Test func snoozingAddsADayOffBesideThatDaysCheckIns() throws {
@@ -67,7 +63,7 @@ import Testing
         }
 
         #expect(saves == 1)
-        #expect(rows(of: habit) == [Row(day: day, type: "dayOff"), Row(day: day, type: "success")])
+        #expect(try rows(of: habit) == [Row(day: day, type: "dayOff"), Row(day: day, type: "success")])
     }
 
     @Test func deletingCheckInsThroughADayKeepsLaterOnesAndOtherHabits() throws {
@@ -84,8 +80,8 @@ import Testing
         }
 
         #expect(saves == 1)
-        #expect(rows(of: habit) == [Row(day: calendar.adding(days: 1, to: day), type: "success")])
-        #expect(rows(of: other).count == 1)
+        #expect(try rows(of: habit) == [Row(day: calendar.adding(days: 1, to: day), type: "success")])
+        #expect(try rows(of: other).count == 1)
     }
 
     @Test func deletingAHabitClosesTheGapInTheOrder() throws {
@@ -101,36 +97,37 @@ import Testing
         }
 
         #expect(saves == 1)
-        let remaining = Habit.getAll(sortedBy: [("order", .asc)], context: store.context)
+        let remaining = Habit.getAll(context: store.context)
         #expect(remaining.map(\.name) == ["A", "C"])
         #expect(remaining.map(\.order) == [0, 1])
-        #expect(CheckIn.getAll(context: store.context).isEmpty)
+        #expect(try store.checkIns().isEmpty)
     }
 
-    /// A check-in with no habit and no dates fails validation, so the whole save fails.
+    /// A new check-in whose habit is deleted in the same save would point at nothing, so the whole save fails.
     @Test func aFailedSaveLeavesNothingBehind() throws {
         let habit = store.makeHabit()
+        let doomed = store.makeHabit(name: "Doomed")
         try store.save()
         habit.name = "Renamed"
-        _ = CheckIn(context: store.context)
+        store.makeCheckIn(for: doomed, on: day, type: .success, value: nil)
+        store.context.delete(doomed)
 
         #expect(throws: (any Error).self) {
-            try PersistenceController.save(context: store.context)
+            try store.context.saveAction()
         }
 
         #expect(!store.context.hasChanges)
         #expect(habit.name == "Habit")
-        #expect(CheckIn.getAll(context: store.context).isEmpty)
+        #expect(Habit.getAll(context: store.context).map(\.name).sorted() == ["Doomed", "Habit"])
+        #expect(try store.checkIns().isEmpty)
     }
 
-    /// History tracking stays on: once a store holds history, a build without it opens the store read-only.
+    /// The store records history, as the rollback build expects: a Core Data build opens a store holding history
+    /// read-only unless it tracks history too, as the last one does.
     @Test func theStoreRecordsHistory() throws {
         store.makeHabit()
         try store.save()
 
-        let result = try store.context.execute(NSPersistentHistoryChangeRequest.fetchHistory(after: .distantPast))
-        let transactions = (result as? NSPersistentHistoryResult)?.result as? [NSPersistentHistoryTransaction] ?? []
-
-        #expect(!transactions.isEmpty)
+        #expect(!(try store.context.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>())).isEmpty)
     }
 }

@@ -5,14 +5,14 @@
 //  Created by Tim Nance on 10/11/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct HabitDetailsSummaryView: View {
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
     @Environment(Router.self) private var router
 
-    @ObservedObject var habit: Habit
+    let habit: Habit
     @State private var showDeleteHabitAlert = false
     @State private var toast: FancyToast? = nil
 
@@ -41,7 +41,7 @@ struct HabitDetailsSummaryView: View {
                     Button("Cancel", role: .cancel) {}
                     Button("Confirm", role: .destructive, action: deleteHabit)
                 } message: {
-                    Text("Are you sure you want to delete your habit named \"\(habit.name ?? "")\"?")
+                    Text("Are you sure you want to delete your habit named \"\(habit.name)\"?")
                 }
             }
         }
@@ -50,7 +50,7 @@ struct HabitDetailsSummaryView: View {
 
     private func deleteHabit() {
         do {
-            try Habit.delete(habit, context: viewContext)
+            try Habit.delete(habit, context: modelContext)
         } catch {
             toast = FancyToast.errorMessage(error.localizedDescription)
             return
@@ -62,7 +62,7 @@ struct HabitDetailsSummaryView: View {
 }
 
 #Preview {
-    HabitDetailsSummaryView(habit: Habit.example)
-        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    HabitDetailsSummaryView(habit: PreviewData.habit)
+        .modelContainer(.preview)
         .environment(Router())
 }

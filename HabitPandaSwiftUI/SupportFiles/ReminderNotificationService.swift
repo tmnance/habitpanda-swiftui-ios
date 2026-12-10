@@ -5,8 +5,8 @@
 //  Created by Tim Nance on 10/19/22.
 //
 
-import CoreData
 import Foundation
+import SwiftData
 import UserNotifications
 
 struct ReminderNotificationService {
@@ -90,9 +90,8 @@ extension ReminderNotificationService {
                 }
                 let remindersForDayAndTime = remindersForDay.getForTime(time)
                 for reminder in remindersForDayAndTime {
-                    guard let habit = reminder.habit, let habitUUID = habit.uuid else { continue }
                     setupNotificationForReminder(reminder, forWeekdayIndex: weekdayIndex)
-                    habitUUIDs.insert(habitUUID)
+                    habitUUIDs.insert(reminder.habit.uuid)
                     notificationCount += 1
                     if notificationCount >= Constants.Reminder.maxReminderNotificationCount {
                         break outerLoop
@@ -112,7 +111,7 @@ extension ReminderNotificationService {
         let identifier = "\(reminderUUID.uuidString).\(weekdayIndex).\(time)"
         let content = getNotificationContentForReminder(reminder)
         let trigger = getNotificationTriggerForReminder(reminder, forWeekdayIndex: weekdayIndex)
-        let habitName = reminder.habit?.name ?? "Habit"
+        let habitName = reminder.habit.name
         let debugIdentifier = "(Habit: \"\(habitName)\", Time:\(weekdayIndex):\(time))"
 
         let request = UNNotificationRequest(
@@ -131,8 +130,8 @@ extension ReminderNotificationService {
     static func getNotificationContentForReminder(_ reminder: Reminder) -> UNNotificationContent {
         let content = UNMutableNotificationContent()
 
-        let habitName = reminder.habit?.name ?? "Habit"
-        let frequencyPerWeek = Int(reminder.habit?.frequencyPerWeek ?? 1)
+        let habitName = reminder.habit.name
+        let frequencyPerWeek = Int(reminder.habit.frequencyPerWeek)
 
         // setup title, subtitle, body, badge, userInfo
         content.title = "Habit check-in reminder!"
@@ -166,13 +165,13 @@ extension ReminderNotificationService {
         // TODO: may eventually have other non-reminder notifications that shouldn't be cleared
         NotificationHelper.removeAllPendingNotifications()
 
-        setupNotificationsForReminders(Reminder.getAll(context: PersistenceController.shared.container.viewContext))
+        setupNotificationsForReminders(Reminder.getAll(context: ModelContainer.app.mainContext))
     }
 
     static func removeOrphanedDeliveredNotifications() {
         Task {
             let center = UNUserNotificationCenter.current()
-            let viewContext = PersistenceController.shared.container.viewContext
+            let modelContext = ModelContainer.app.mainContext
             let identifiersToRemove = await center.deliveredNotifications()
                 .map(\.request)
                 .filter { request in
@@ -180,7 +179,7 @@ extension ReminderNotificationService {
                         let reminderUUIDString = request.content.userInfo["reminderUUID"] as? String,
                         let reminderUUID = UUID(uuidString: reminderUUIDString)
                     else { return true }
-                    return Reminder.get(withUUID: reminderUUID, context: viewContext) == nil
+                    return Reminder.get(withUUID: reminderUUID, context: modelContext) == nil
                 }
                 .map(\.identifier)
 
@@ -197,7 +196,7 @@ extension ReminderNotificationService {
         guard
             let reminder = Reminder.getAll(
                 withLimit: 1,
-                context: PersistenceController.shared.container.viewContext
+                context: ModelContainer.app.mainContext
             ).first
         else {
             return

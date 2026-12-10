@@ -1,5 +1,5 @@
-import CoreData
 import Foundation
+import SwiftData
 import Testing
 
 @testable import HabitPandaSwiftUI
@@ -8,7 +8,8 @@ import Testing
 /// other check-in does, whatever its grade, and so does one with no type or no value. Saved, the query runs in SQL,
 /// where a comparison with NULL is never true, so the check-ins with nil fields are the ones that would go missing.
 @Suite struct CheckInCountingTests {
-    /// Unsaved, Core Data matches the new check-ins in memory instead of in SQL: both must agree.
+    /// Unsaved, the store matches the new check-ins in memory instead of in SQL: both must agree. Another habit's
+    /// check-ins are left out either way.
     @Test(arguments: [true, false])
     func missesAndDaysOffAreLeftOut(saved: Bool) throws {
         let store = TestStore()
@@ -25,13 +26,13 @@ import Testing
         ]
         store.makeCheckIn(for: habit, on: day, type: .successOrFailure, value: "❌")
         store.makeCheckIn(for: habit, on: day, type: .dayOff, value: nil)
+        store.makeCheckIn(for: store.makeHabit(name: "Other"), on: day, type: .success, value: "✅")
         if saved {
             try store.save()
         }
 
-        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-        request.predicate = CheckIn.countsTowardTargetPredicate
-        let matched = try store.context.fetch(request)
+        let matched = try store.context.fetch(
+            FetchDescriptor(predicate: CheckIn.countingTowardTarget(habitID: habit.persistentModelID)))
 
         #expect(Set(matched.compactMap(\.uuid)) == Set(counted.compactMap(\.uuid)))
     }

@@ -5,11 +5,11 @@
 //  Created by Tim Nance on 3/12/25.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct TimeWindowPicker: View {
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
 
     @State private var isAllActive = true
     @State private var timeWindows: [TimeWindow] = []
@@ -75,7 +75,7 @@ struct TimeWindowPicker: View {
         }
         .onAppear {
             timeWindows = TimeWindow.getAll(
-                context: viewContext
+                context: modelContext
             )
             timeWindowOptionToggleStates = timeWindows.map {
                 TimeWindowToggleState(timeWindow: $0, isActive: false)
@@ -99,8 +99,8 @@ private struct TimeWindowPickerPreviewContainer: View {
 }
 
 #Preview {
-    let viewContext = PersistenceController.preview.container.viewContext
-    let timeWindows = TimeWindow.getAll(context: viewContext)
+    let modelContext = ModelContainer.preview.mainContext
+    let timeWindows = TimeWindow.getAll(context: modelContext)
 
     VStack(spacing: 20) {
         TimeWindowPickerPreviewContainer(
@@ -110,5 +110,5 @@ private struct TimeWindowPickerPreviewContainer: View {
         )
         TimeWindowPickerPreviewContainer(showAllButton: true).padding(.horizontal)
     }
-    .environment(\.managedObjectContext, viewContext)
+    .modelContainer(.preview)
 }

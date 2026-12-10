@@ -5,11 +5,11 @@
 //  Created by Tim Nance on 12/5/25.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 
 struct HabitDetailsChartWrapperView: View {
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.calendar) private var calendar
 
     private static let dateRangeLabelFormatter: DateFormatter = {
@@ -18,16 +18,16 @@ struct HabitDetailsChartWrapperView: View {
         return df
     }()
 
-    @ObservedObject private var habit: Habit
+    private var habit: Habit
     @State private var today: Date
     @State private var rangeStartDate: Date
     @State private var rangeEndDate: Date
     @State private var targetRangeDayCount: Int
     @State private var rollingWindowDayCount: Int
 
-    @FetchRequest private var earliestCheckIn: FetchedResults<CheckIn>
+    @Query private var earliestCheckIn: [CheckIn]
     private var earliestCheckInDate: Date? {
-        earliestCheckIn.first?.checkInDate?.stripTime()
+        earliestCheckIn.first?.checkInDate.stripTime()
     }
 
     init(habit: Habit, targetRangeDayCount: Int = 14, rollingWindowDayCount: Int = 7) {
@@ -39,16 +39,12 @@ struct HabitDetailsChartWrapperView: View {
             initialValue: Calendar.current.date(byAdding: .day, value: -(targetRangeDayCount - 1), to: today) ?? today)
         _rangeEndDate = State(initialValue: today)
         _today = State(initialValue: today)
-        _earliestCheckIn = {
-            let fetchRequest: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-            fetchRequest.sortDescriptors = [NSSortDescriptor(keyPath: \CheckIn.checkInDate, ascending: true)]
-            fetchRequest.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-                NSPredicate(format: "habit == %@", habit),
-                CheckIn.countsTowardTargetPredicate,
-            ])
-            fetchRequest.fetchLimit = 1
-            return FetchRequest(fetchRequest: fetchRequest, animation: .none)
-        }()
+        // The habit's earliest check-in that counts toward its target: one row.
+        var earliest = FetchDescriptor<CheckIn>(
+            predicate: CheckIn.countingTowardTarget(habitID: habit.persistentModelID),
+            sortBy: [SortDescriptor(\.checkInDate)])
+        earliest.fetchLimit = 1
+        _earliestCheckIn = Query(earliest)
     }
 
     var body: some View {
@@ -153,6 +149,6 @@ struct HabitDetailsChartWrapperView: View {
 }
 
 #Preview {
-    HabitDetailsChartWrapperView(habit: Habit.example)
-        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+    HabitDetailsChartWrapperView(habit: PreviewData.habit)
+        .modelContainer(.preview)
 }

@@ -7,11 +7,12 @@
 
 import Foundation
 
-enum DateRoundingType {
+nonisolated enum DateRoundingType {
     case round, ceil, floor
 }
 
-extension Date {
+// Pure values, so nonisolated: the SwiftData models, which are nonisolated, use it.
+nonisolated extension Date {
     static var today: Date {
         Date().stripTime()
     }

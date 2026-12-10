@@ -1,5 +1,5 @@
-import CoreData
 import Foundation
+import SwiftData
 import Testing
 
 @testable import HabitPandaSwiftUI
@@ -20,8 +20,8 @@ import Testing
     }
 
     /// The earliest check-in in the store, for comparing with what the habit stores.
-    func earliestCheckIn(of habit: Habit) -> Date? {
-        CheckIn.getAll(forHabitUUIDs: [habit.uuid!], withLimit: 1, context: store.context).first?.checkInDate
+    func earliestCheckIn(of habit: Habit) throws -> Date? {
+        try store.checkIns(of: habit).first?.checkInDate
     }
 
     @Test func checkingInEarlierMovesTheDateAndLaterDoesNot() throws {
@@ -34,7 +34,7 @@ import Testing
 
         try habit.addCheckIn(forDate: morning(of: day(1)), calendar: calendar, context: store.context)
         #expect(habit.firstCheckInDate == day(-1))
-        #expect(habit.firstCheckInDate == earliestCheckIn(of: habit))
+        #expect(try habit.firstCheckInDate == earliestCheckIn(of: habit))
     }
 
     @Test func aDayOffCountsAsACheckIn() throws {
@@ -48,7 +48,7 @@ import Testing
         // Checking in that day removes the day off, and the habit still starts that day.
         try habit.addCheckIn(forDate: morning(of: day(0)), calendar: calendar, context: store.context)
         #expect(habit.firstCheckInDate == day(0))
-        #expect(habit.firstCheckInDate == earliestCheckIn(of: habit))
+        #expect(try habit.firstCheckInDate == earliestCheckIn(of: habit))
     }
 
     @Test func deletingThroughADayMovesTheDateToTheNextCheckIn() throws {
@@ -63,7 +63,7 @@ import Testing
 
         try habit.removeCheckIns(throughDate: morning(of: day(0)), calendar: calendar, context: store.context)
         #expect(habit.firstCheckInDate == day(1))
-        #expect(habit.firstCheckInDate == earliestCheckIn(of: habit))
+        #expect(try habit.firstCheckInDate == earliestCheckIn(of: habit))
 
         try habit.removeCheckIns(context: store.context)
         #expect(habit.firstCheckInDate == nil)
@@ -82,7 +82,7 @@ import Testing
 
         try habit.deleteCheckIns([sameDay, later], context: store.context)
         #expect(habit.firstCheckInDate == day(5))
-        #expect(habit.firstCheckInDate == earliestCheckIn(of: habit))
+        #expect(try habit.firstCheckInDate == earliestCheckIn(of: habit))
     }
 
     @Test func deletingTheLastCheckInClearsTheDate() throws {

@@ -5,41 +5,41 @@
 //  Created by Tim Nance on 2/11/25.
 //
 
-import CoreData
 import Foundation
+import SwiftData
 
 extension TimeWindow {
+    static let inOrder = [SortDescriptor(\TimeWindow.order)]
+
     // MARK: - Computed Properties
     var applicableDayIndexes: [Int] {
         get {
-            DayOfWeek.convertBitmaskToOffsets(Int(self.applicableDaysOfWeekBitmask))
+            DayOfWeek.convertBitmaskToOffsets(Int(applicableDaysOfWeekBitmask ?? 0))
         }
         set {
-            self.applicableDaysOfWeekBitmask = Int32(DayOfWeek.convertOffsetsToBitmask(newValue))
+            applicableDaysOfWeekBitmask = Int32(DayOfWeek.convertOffsetsToBitmask(newValue))
         }
     }
 
     var displayName: String {
-        name ?? ""
+        name
     }
 
     var displayEmoji: String {
-        emoji ?? "❓"
+        emoji
     }
 
     // MARK: - Instance Methods
     func isActiveOnDay(_ dayIndex: Int) -> Bool {
-        return (applicableDaysOfWeekBitmask & (1 << dayIndex)) != 0
+        return ((applicableDaysOfWeekBitmask ?? 0) & (1 << dayIndex)) != 0
     }
 
     // MARK: - Static Methods
-    static func getAll(context: NSManagedObjectContext) -> [TimeWindow] {
-        let request: NSFetchRequest<TimeWindow> = TimeWindow.fetchRequest()
-        request.sortDescriptors = [NSSortDescriptor(key: "order", ascending: true)]
+    static func getAll(context: ModelContext) -> [TimeWindow] {
         do {
-            return try context.fetch(request)
+            return try context.fetch(FetchDescriptor(sortBy: inOrder))
         } catch {
-            print("Error fetching data from context, \(error)")
+            print("Error fetching time windows: \(error)")
             return []
         }
     }
@@ -52,19 +52,5 @@ extension TimeWindow {
     func isActive(on date: Date, calendar: Calendar = .current) -> Bool {
         let idx = Self.dayIndex(for: date, calendar: calendar)
         return self.isActiveOnDay(idx)
-    }
-}
-
-// MARK: - Xcode preview content
-extension TimeWindow {
-    static var example: TimeWindow {
-        let context = PersistenceController.preview.container.viewContext
-
-        let fetchRequest: NSFetchRequest<TimeWindow> = TimeWindow.fetchRequest()
-        fetchRequest.fetchLimit = 1
-
-        let results = try? context.fetch(fetchRequest)
-
-        return (results?.first!)!
     }
 }

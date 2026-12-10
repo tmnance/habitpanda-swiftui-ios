@@ -5,12 +5,12 @@
 //  Created by Tim Nance on 10/7/22.
 //
 
-import CoreData
+import SwiftData
 import SwiftUI
 import UserNotifications
 
 struct AdminView: View {
-    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.modelContext) private var modelContext
 
     @State private var toast: FancyToast? = nil
     @State private var showConfirmAlert = false
@@ -20,10 +20,7 @@ struct AdminView: View {
     @State private var pendingRequests: [UNNotificationRequest] = []
     @State private var deliveredNotifications: [UNNotification] = []
 
-    @FetchRequest(
-        sortDescriptors: [NSSortDescriptor(keyPath: \Reminder.createdAt, ascending: true)],
-        animation: .none)
-    private var reminders: FetchedResults<Reminder>
+    @Query(sort: \Reminder.createdAt) private var reminders: [Reminder]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -93,8 +90,8 @@ struct AdminView: View {
                             message: "Warning: this will clear all existing data",
                             confirmCallback: {
                                 perform("All habit data deleted") {
-                                    removeAllHabits()
-                                    try PersistenceController.save(context: viewContext)
+                                    try removeAllHabits()
+                                    try modelContext.saveAction()
                                 }
                             }
                         )
@@ -228,10 +225,8 @@ extension AdminView {
                 }
                 let remindersForDayAndTime = remindersForDay.getForTime(time)
                 for reminder in remindersForDayAndTime {
-                    if let habitUUID = reminder.habit?.uuid {
-                        notificationCount += 1
-                        habitUUIDs.insert(habitUUID)
-                    }
+                    notificationCount += 1
+                    habitUUIDs.insert(reminder.habit.uuid)
                 }
             }
         }
@@ -268,9 +263,9 @@ extension AdminView {
 // MARK: - Data Modification Methods
 extension AdminView {
     private func createSeedTestHabits(useLargeDataSet: Bool = false) throws {
-        removeAllHabits()
+        try removeAllHabits()
 
-        let timeWindows = TimeWindow.getAll(context: viewContext)
+        let timeWindows = TimeWindow.getAll(context: modelContext)
         let morningWindow = timeWindows.first(where: { $0.name == "Morning" })
         let afternoonWindow = timeWindows.first(where: { $0.name == "Afternoon" })
         let eveningWindow = timeWindows.first(where: { $0.name == "Evening" })
@@ -381,7 +376,7 @@ extension AdminView {
             if let timeWindows = (seedHabit["timeWindows"] as? [TimeWindow?] ?? [])?.compactMap({ $0 }),
                 timeWindows.count > 0
             {
-                newHabit.timeWindows = NSSet(array: timeWindows)
+                newHabit.timeWindows = timeWindows
             }
 
             let checkInHistory = Array(seedHabit["checkInHistory"] as? String ?? "")
@@ -426,7 +421,7 @@ extension AdminView {
             }
         }
 
-        try PersistenceController.save(context: viewContext)
+        try modelContext.saveAction()
     }
 
     private func createHabit(
@@ -439,10 +434,8 @@ extension AdminView {
         checkInCooldownDays: Int = 0,
         checkInTypeRaw: String? = nil
     ) -> Habit {
-        let habitToSave = Habit(context: viewContext)
-        habitToSave.createdAt = createdAt
-        habitToSave.uuid = uuid ?? UUID()
-        habitToSave.name = name
+        let habitToSave = Habit(name: name, createdAt: createdAt, uuid: uuid ?? UUID())
+        modelContext.insert(habitToSave)
         habitToSave.frequencyPerWeek = Int32(frequencyPerWeek)
         habitToSave.order = Int32(order)
         habitToSave.applicableDayIndexes = applicableDayIndexes
@@ -460,14 +453,11 @@ extension AdminView {
         typeRaw: String? = nil,
         valueRaw: String? = nil
     ) -> CheckIn {
-        let checkInToSave = CheckIn(context: viewContext)
-        checkInToSave.createdAt = createdAt
-        checkInToSave.uuid = uuid ?? UUID()
-        checkInToSave.habit = habit
-        checkInToSave.checkInDate = checkInDate ?? createdAt.stripTime()
-        checkInToSave.typeRaw = typeRaw
-        checkInToSave.valueRaw = valueRaw
-        habit.noteCheckIn(on: checkInToSave.checkInDate!)
+        let checkInToSave = CheckIn(
+            checkInDate: checkInDate ?? createdAt.stripTime(), createdAt: createdAt, habit: habit, typeRaw: typeRaw,
+            valueRaw: valueRaw, uuid: uuid ?? UUID())
+        modelContext.insert(checkInToSave)
+        habit.noteCheckIn(on: checkInToSave.checkInDate)
 
         return checkInToSave
     }
@@ -480,10 +470,8 @@ extension AdminView {
         minute: Int,
         frequencyDays: [Int]
     ) -> Reminder {
-        let reminderToSave = Reminder(context: viewContext)
-        reminderToSave.createdAt = createdAt ?? Date()
-        reminderToSave.uuid = uuid ?? UUID()
-        reminderToSave.habit = habit
+        let reminderToSave = Reminder(habit: habit, createdAt: createdAt ?? Date(), uuid: uuid ?? UUID())
+        modelContext.insert(reminderToSave)
         reminderToSave.hour = Int32(hour)
         reminderToSave.minute = Int32(minute)
         reminderToSave.frequencyDays = frequencyDays
@@ -491,10 +479,15 @@ extension AdminView {
         return reminderToSave
     }
 
-    // Deletes every habit, with its check-ins and reminders, in the context. The action that calls it saves.
-    private func removeAllHabits() {
-        for habit in Habit.getAll(context: viewContext) {
-            viewContext.delete(habit)
+    // Deletes every habit, with its check-ins and reminders, in the context. The action that calls it saves. A habit
+    // doesn't list its check-ins, so they are deleted here; one by one, not by predicate, since the import that
+    // follows inserts check-ins in the same save.
+    private func removeAllHabits() throws {
+        for checkIn in try modelContext.fetch(FetchDescriptor<CheckIn>()) {
+            modelContext.delete(checkIn)
+        }
+        for habit in Habit.getAll(context: modelContext) {
+            modelContext.delete(habit)
         }
     }
 
@@ -510,7 +503,7 @@ extension AdminView {
     }
 
     private func exportCurrentData() throws {
-        let jsonData = try JSONEncoder().encode(DataExport.habits(context: viewContext))
+        let jsonData = try JSONEncoder().encode(try DataExport.habits(context: modelContext))
         UIPasteboard.general.string = String(data: jsonData, encoding: .utf8) ?? ""
     }
 
@@ -522,9 +515,9 @@ extension AdminView {
             throw ImportError()
         }
 
-        removeAllHabits()
+        try removeAllHabits()
 
-        let existingTimeWindows = TimeWindow.getAll(context: viewContext)
+        let existingTimeWindows = TimeWindow.getAll(context: modelContext)
 
         for importedHabit in importedHabits {
             let newHabit = createHabit(
@@ -542,7 +535,7 @@ extension AdminView {
                     ?? existingTimeWindows.first(where: { ref.name != nil && $0.name == ref.name })
             }
             if !matchedTimeWindows.isEmpty {
-                newHabit.timeWindows = NSSet(array: matchedTimeWindows)
+                newHabit.timeWindows = matchedTimeWindows
             }
             for importedCheckIn in importedHabit.checkIns {
                 let _ = createCheckIn(
@@ -564,11 +557,11 @@ extension AdminView {
             }
         }
 
-        try PersistenceController.save(context: viewContext)
+        try modelContext.saveAction()
     }
 }
 
 #Preview {
     AdminView()
-        .environment(\.managedObjectContext, PersistenceController.preview.container.viewContext)
+        .modelContainer(.preview)
 }

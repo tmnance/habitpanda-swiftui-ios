@@ -1,5 +1,5 @@
-import CoreData
 import Foundation
+import SwiftData
 
 /// What Current Focus shows, built from rows already loaded: the time windows and habits in order, the check-ins from
 /// `checkInsStart` on, and the last window finished. It doesn't fetch.
@@ -73,7 +73,7 @@ struct CurrentFocusPlan {
     /// The first day whose check-ins the plan reads: yesterday, less the longest cooldown, so a cooldown that started
     /// before yesterday still counts.
     static func checkInsStart(habits: [Habit], today: Date, calendar: Calendar) -> Date {
-        let longestCooldown = habits.map { Int($0.checkInCooldownDays) }.max() ?? 0
+        let longestCooldown = habits.map { Int($0.checkInCooldownDays ?? 0) }.max() ?? 0
         let today = calendar.startOfDay(for: today)
         return calendar.date(byAdding: .day, value: -1 - longestCooldown, to: today) ?? today
     }
@@ -85,7 +85,9 @@ struct CurrentFocusPlan {
     ) -> Undo? {
         guard let finished = timeWindows.first(where: { $0.uuid == entry.timeWindowID }) else { return nil }
         let day = calendar.startOfDay(for: entry.date)
-        if let previous = active(timeWindows, on: day, calendar: calendar).last(where: { $0.order < finished.order }) {
+        if let previous = active(timeWindows, on: day, calendar: calendar).last(where: {
+            ($0.order ?? 0) < (finished.order ?? 0)
+        }) {
             return .backTo(previous, on: day)
         }
         if let dayBefore = calendar.date(byAdding: .day, value: -1, to: day),
@@ -100,7 +102,7 @@ struct CurrentFocusPlan {
 
     /// The windows active on `day`, in order.
     private static func active(_ timeWindows: [TimeWindow], on day: Date, calendar: Calendar) -> [TimeWindow] {
-        timeWindows.filter { $0.isActive(on: day, calendar: calendar) }.sorted { $0.order < $1.order }
+        timeWindows.filter { $0.isActive(on: day, calendar: calendar) }.sorted { ($0.order ?? 0) < ($1.order ?? 0) }
     }
 
     /// The windows active on `day` that come after `finished`, or all of them when nothing active that day was
@@ -109,8 +111,10 @@ struct CurrentFocusPlan {
         _ timeWindows: [TimeWindow], on day: Date, after finished: TimeWindow?, calendar: Calendar
     ) -> [TimeWindow] {
         let active = active(timeWindows, on: day, calendar: calendar)
-        guard let finished, active.contains(where: { $0.objectID == finished.objectID }) else { return active }
-        return active.filter { $0.order > finished.order }
+        guard let finished, active.contains(where: { $0.persistentModelID == finished.persistentModelID }) else {
+            return active
+        }
+        return active.filter { ($0.order ?? 0) > (finished.order ?? 0) }
     }
 
     /// The habits still to do on `day` in these windows, in the habits' order: active that weekday, created by then,
@@ -119,11 +123,11 @@ struct CurrentFocusPlan {
         _ habits: [Habit], in windows: [TimeWindow], on day: Date, checkIns: [CheckIn], calendar: Calendar
     ) -> [Habit] {
         guard !windows.isEmpty else { return [] }
-        var checkedInOnDay: Set<NSManagedObjectID> = []
-        var lastBeforeDay: [NSManagedObjectID: Date] = [:]
+        var checkedInOnDay: Set<PersistentIdentifier> = []
+        var lastBeforeDay: [PersistentIdentifier: Date] = [:]
         for checkIn in checkIns {
-            guard let habitID = checkIn.habit?.objectID, let date = checkIn.checkInDate else { continue }
-            let checkInDay = calendar.startOfDay(for: date)
+            let habitID = checkIn.habit.persistentModelID
+            let checkInDay = calendar.startOfDay(for: checkIn.checkInDate)
             if checkInDay == day {
                 checkedInOnDay.insert(habitID)
             } else if checkInDay < day, checkIn.type != .dayOff {
@@ -133,20 +137,21 @@ struct CurrentFocusPlan {
         }
 
         let dayIndex = TimeWindow.dayIndex(for: day, calendar: calendar)
-        let windowIDs = Set(windows.map(\.objectID))
+        let windowIDs = Set(windows.map(\.persistentModelID))
         return habits.filter { habit in
-            if let created = habit.createdAt, calendar.startOfDay(for: created) > day { return false }
-            guard habit.isActiveOnDay(dayIndex), !checkedInOnDay.contains(habit.objectID) else { return false }
-            if habit.checkInCooldownDays > 0, let last = lastBeforeDay[habit.objectID],
+            if calendar.startOfDay(for: habit.createdAt) > day { return false }
+            guard habit.isActiveOnDay(dayIndex), !checkedInOnDay.contains(habit.persistentModelID) else { return false }
+            let cooldownDays = Int(habit.checkInCooldownDays ?? 0)
+            if cooldownDays > 0, let last = lastBeforeDay[habit.persistentModelID],
                 let daysSince = calendar.dateComponents([.day], from: last, to: day).day,
-                daysSince <= habit.checkInCooldownDays
+                daysSince <= cooldownDays
             {
                 return false
             }
-            guard let habitWindows = habit.timeWindows as? Set<TimeWindow>, !habitWindows.isEmpty else {
+            guard let habitWindows = habit.timeWindows, !habitWindows.isEmpty else {
                 return true  // a habit with no window is due all day
             }
-            return habitWindows.contains { windowIDs.contains($0.objectID) }
+            return habitWindows.contains { windowIDs.contains($0.persistentModelID) }
         }
     }
 }
