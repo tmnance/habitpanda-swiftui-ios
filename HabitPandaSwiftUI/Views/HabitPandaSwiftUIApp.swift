@@ -31,6 +31,8 @@ struct HabitPandaSwiftUIApp: App {
             }
             .modelContainer(.app)
             .environment(Router.shared)
+            // A two-finger hold on any screen captures it with a comment (SupportFiles/Feedback).
+            .onAppear { FeedbackCapture.attach(container: .app) }
         }
     }
 }

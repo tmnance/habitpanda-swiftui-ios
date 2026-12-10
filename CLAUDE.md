@@ -12,6 +12,7 @@ Status, open decisions and ideas are in the backlog: the HabitPanda hub in the o
 | `make run` | Build, install and launch on that simulator. Its store is its own; fill it from About > Admin (DEBUG builds). |
 | `make device` | Build, sign, install and launch on the connected iPhone, over the real store. The build number is the time of the build, shown in About. |
 | `make backup` | Copy the iPhone's store and settings into `Backups/` and check the copy against the phone. Only reads the phone. |
+| `make feedback` | Copy the feedback captured on the iPhone (a two-finger hold on any screen) into `Feedback/`, check every file, then let the app remove them from the phone. |
 | `make project` | Regenerate `HabitPandaSwiftUI.xcodeproj` from `project.yml`. The targets above do it when it's stale. |
 | `make open` | Open the generated project in Xcode. |
 | `make lsp` | Write `buildServer.json` for VS Code's Swift extension (build once first). |
@@ -27,7 +28,7 @@ Warnings are errors. Fix the cause; do not silence it.
 ## Structure
 
 * `project.yml` (XcodeGen) is the project's source of truth. `HabitPandaSwiftUI.xcodeproj` is generated and gitignored: never edit it or change settings in Xcode's GUI; change `project.yml` and run `make project`.
-* `HabitPandaSwiftUI/` and `HabitPandaSwiftUITests/` are synchronized folders: adding, moving or deleting a file there needs no regenerate. `Models/` (the SwiftData schema, the models' extensions, and the tested values the grid and Current Focus draw from: `GridReport`, `CurrentFocusPlan`), `SupportFiles/` (persistence, notifications, routing, helpers), `Views/`.
+* `HabitPandaSwiftUI/` and `HabitPandaSwiftUITests/` are synchronized folders: adding, moving or deleting a file there needs no regenerate. `Models/` (the SwiftData schema, the models' extensions, and the tested values the grid and Current Focus draw from: `GridReport`, `CurrentFocusPlan`), `SupportFiles/` (persistence, notifications, routing, helpers, and `Feedback/`, the two-finger feedback capture taken from WorkoutPanda), `Views/`.
 * The schema is `Models/Schema.swift`. `SchemaV1` mirrors the Core Data model the phone's store was written with, `SchemaV2` is the current one, and `HabitPandaMigrationPlan` goes from one to the other. `Habit`, `CheckIn`, `Reminder` and `TimeWindow` are typealiases for the current version's models. A schema change adds a version and a stage: never change a version a store on the phone has been at, since the store is matched to it by its hashes. Never put an `#Index` inside `#if`: `@Model` drops it without a word.
 * `ModelContainer.habitPanda(isInMemory:url:)` (`Models/Schema.swift`) is the one place a store opens, for the app, previews and tests. The app's is `ModelContainer.app` (`SupportFiles/Persistence.swift`), which `AppDelegate` and `ReminderNotificationService` use too; it seeds the time windows when there are none and fills in missing first check-in dates. Autosave is off: a user action saves once, through `ModelContext.saveAction()`, which rolls back on failure.
 * A check-in's habit is one-way: `Habit` has no `checkIns`, because SwiftData loads every key of a to-many relationship whenever its owner is fetched or a row joins it. Fetch a habit's check-ins by `habit.persistentModelID` (the named queries in `Models/CheckIn.swift`). Deleting a habit deletes its check-ins first, in the same save (`Habit.delete`).
@@ -76,6 +77,8 @@ What a unit test can't reach, check in the simulator. UI flows can be driven fro
 ## Personal data
 
 `Backups/` holds copies of the phone's store and settings (`nyc.tmn.HabitPandaSwiftUI.plist`) made by `make backup`: gitignored, never committed, never opened in place (work on a copy), and never deleted without the owner asking. To test on real data, copy a backup's three `HabitPandaSwiftUI.sqlite*` files into the simulator app's `Library/Application Support` (and its plist into `Library/Preferences`, for Current Focus's state), and uninstall the app afterwards so no copy is left behind.
+
+`Feedback/` holds captures copied from the owner's phone by `make feedback`: a screenshot and a note with the app's data, habit names included. Gitignored, never committed, and read to follow up on.
 
 ## Working agreement
 

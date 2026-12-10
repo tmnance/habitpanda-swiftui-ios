@@ -75,6 +75,9 @@ Benchmarks/HabitPandaBenchmarks.xcodeproj/
 # Copies of the iPhone's store made by `make backup`. They are the owner's habit history.
 /Backups/
 
+# Feedback captures copied from the iPhone by `make feedback`. They show the owner's habits.
+/Feedback/
+
 # Reports written by `make bench`. Each is one run on one Mac, so a comparison reruns both builds; the numbers that
 # matter go in the backlog.
 /Benchmarks/Results/

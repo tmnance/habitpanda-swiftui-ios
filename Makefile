@@ -30,7 +30,7 @@ BACKUPS ?= Backups
 BENCH_YEARS ?= 1 10
 BENCH_LABEL ?= $(shell git rev-parse --short HEAD)
 
-.PHONY: help project open lsp build test bench run device backup format lint check clean
+.PHONY: help project open lsp build test bench run device backup feedback format lint check clean
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-10s %s\n", $$1, $$2}'
@@ -89,6 +89,11 @@ device: $(PROJECT)/project.pbxproj ## Build, install and launch on a connected i
 # Reads the phone and writes nothing to it.
 backup: ## Copy the iPhone's store and settings into Backups/, checked against the phone
 	$(STRICT) scripts/backup-store.sh "$(or $(DEVICE),$$(scripts/device-udid.sh))" $(BUNDLE_ID) "$(BACKUPS)"
+
+# Captures from the two-finger hold (SupportFiles/Feedback). The app deletes them from the phone once the copy here
+# is checked; a capture made during the copy stays for the next one.
+feedback: ## Copy the feedback captured on the iPhone into Feedback/
+	$(STRICT) scripts/pull-feedback.sh "$(or $(DEVICE),$$(scripts/device-udid.sh))" $(BUNDLE_ID) Feedback
 
 format: ## Format Swift sources in place (swift-format, .swift-format config)
 	swift format format --in-place --recursive --parallel $(SWIFT_PATHS)
