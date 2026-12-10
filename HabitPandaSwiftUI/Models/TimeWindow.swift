@@ -33,13 +33,6 @@ extension TimeWindow {
     }
 
     // MARK: - Static Methods
-    static func getForDayIndex(
-        _ dayIndex: Int,
-        context: NSManagedObjectContext
-    ) -> [TimeWindow] {
-        return getAll(forDayIndex: dayIndex, context: context)
-    }
-
     static func getAll(
         forDayIndex dayIndex: Int? = nil,
         context: NSManagedObjectContext
@@ -100,15 +93,11 @@ extension TimeWindow {
         return getAll(forDayIndex: idx, context: context)
     }
 
-    static func firstActiveWindow(on date: Date, context: NSManagedObjectContext) -> TimeWindow? {
-        return activeWindows(on: date, context: context).sorted { $0.order < $1.order }.first
-    }
-
     static func lastActiveWindow(on date: Date, context: NSManagedObjectContext) -> TimeWindow? {
         return activeWindows(on: date, context: context).sorted { $0.order < $1.order }.last
     }
 
-    // MARK: - Previous / Next Helpers
+    // MARK: - Previous Window
     func getPreviousTimeWindow(
         on date: Date, allowDayWrap: Bool, context: NSManagedObjectContext, calendar: Calendar = .current
     ) -> TimeWindow? {
@@ -120,28 +109,6 @@ extension TimeWindow {
         // If none and wrapping allowed, choose the last active window from yesterday
         guard allowDayWrap, let y = calendar.date(byAdding: .day, value: -1, to: date) else { return nil }
         return Self.lastActiveWindow(on: y, context: context)
-    }
-
-    func getNextTimeWindow(
-        on date: Date, allowDayWrap: Bool, context: NSManagedObjectContext, calendar: Calendar = .current
-    ) -> TimeWindow? {
-        let todays = Self.activeWindows(on: date, context: context).sorted { $0.order < $1.order }
-        // Prefer next by order on the same day
-        if let next = todays.first(where: { $0.order > self.order }) {
-            return next
-        }
-        // If none and wrapping allowed, choose the first active window from tomorrow
-        guard allowDayWrap, let t = calendar.date(byAdding: .day, value: 1, to: date) else { return nil }
-        return Self.firstActiveWindow(on: t, context: context)
-    }
-
-    // Convenience overloads defaulting to today
-    func getPreviousTimeWindow(allowDayWrap: Bool, context: NSManagedObjectContext) -> TimeWindow? {
-        return getPreviousTimeWindow(on: Date().today(), allowDayWrap: allowDayWrap, context: context)
-    }
-
-    func getNextTimeWindow(allowDayWrap: Bool, context: NSManagedObjectContext) -> TimeWindow? {
-        return getNextTimeWindow(on: Date().today(), allowDayWrap: allowDayWrap, context: context)
     }
 }
 

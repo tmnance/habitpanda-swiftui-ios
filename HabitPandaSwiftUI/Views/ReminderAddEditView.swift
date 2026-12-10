@@ -18,6 +18,7 @@ struct ReminderAddEditView: View {
     )
     @State private var selectedFrequencyDays: Set<DayOfWeek.Day> = []
     @State private var interactionMode: Constants.ViewInteractionMode = .add
+    @State private var toast: FancyToast? = nil
 
     let habit: Habit
     @Binding var reminderToEdit: Reminder?
@@ -62,14 +63,19 @@ struct ReminderAddEditView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark", role: .confirm) {
-                        save()
-                        dismiss()
+                        do {
+                            try save()
+                            dismiss()
+                        } catch {
+                            toast = FancyToast.errorMessage(error.localizedDescription)
+                        }
                     }
                     .disabled(selectedFrequencyDays.count == 0)
                 }
             }
             .navigationTitle("\(interactionMode == .add ? "Add" : "Edit") Reminder")
             .navigationBarTitleDisplayMode(.inline)
+            .toastView(toast: $toast)
         }
         .onAppear {
             interactionMode = reminderToEdit == nil ? .add : .edit
@@ -90,7 +96,7 @@ struct ReminderAddEditView: View {
         }
     }
 
-    private func save() {
+    private func save() throws {
         let isNew = interactionMode == .add
         guard let reminderToSave = isNew ? Reminder(context: viewContext) : reminderToEdit else { return }
 
@@ -109,12 +115,8 @@ struct ReminderAddEditView: View {
             .map { $0.rawValue }
             .sorted()
 
-        do {
-            try PersistenceController.save(context: viewContext)
-            ReminderNotificationService.refreshNotificationsForAllReminders()
-        } catch {
-            print(error.localizedDescription)
-        }
+        try PersistenceController.save(context: viewContext)
+        ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 }
 

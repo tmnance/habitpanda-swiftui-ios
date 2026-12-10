@@ -191,12 +191,12 @@ struct HabitDetailsCheckInsView: View {
     private func delete(offsets: IndexSet) {
         withAnimation {
             for offset in offsets {
-                let checkIn = checkIns[offset]
-                do {
-                    try PersistenceController.delete(checkIn, context: viewContext)
-                } catch {
-                    print(error.localizedDescription)
-                }
+                viewContext.delete(checkIns[offset])
+            }
+            do {
+                try PersistenceController.save(context: viewContext)
+            } catch {
+                toast = FancyToast.errorMessage(error.localizedDescription)
             }
         }
     }
@@ -217,21 +217,18 @@ struct HabitDetailsCheckInsView: View {
             throughDate: throughDate,
             context: viewContext
         )
-        habit.removeCheckIns(
-            throughDate: throughDate,
-            context: viewContext
-        ) { error in
-            if let error {
-                toast = FancyToast.errorMessage(error.localizedDescription)
-                return
-            }
-            toast = FancyToast(
-                type: .success,
-                message: "\(checkInCount) check-in\(checkInCount == 1 ? "" : "s") deleted",
-                duration: 2,
-                tapToDismiss: true
-            )
+        do {
+            try habit.removeCheckIns(throughDate: throughDate, context: viewContext)
+        } catch {
+            toast = FancyToast.errorMessage(error.localizedDescription)
+            return
         }
+        toast = FancyToast(
+            type: .success,
+            message: "\(checkInCount) check-in\(checkInCount == 1 ? "" : "s") deleted",
+            duration: 2,
+            tapToDismiss: true
+        )
     }
 }
 

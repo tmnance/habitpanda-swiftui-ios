@@ -14,6 +14,7 @@ struct HabitDetailsSummaryView: View {
 
     @ObservedObject var habit: Habit
     @State private var showDeleteHabitAlert = false
+    @State private var toast: FancyToast? = nil
 
     var body: some View {
         ScrollView(.vertical) {
@@ -44,18 +45,19 @@ struct HabitDetailsSummaryView: View {
                 }
             }
         }
+        .toastView(toast: $toast)
     }
 
     private func deleteHabit() {
         do {
-            try PersistenceController.delete(habit, context: viewContext)
-            Habit.fixHabitOrder(context: viewContext)
-            ReminderNotificationService.refreshNotificationsForAllReminders()
-            ReminderNotificationService.removeOrphanedDeliveredNotifications()
-            router.reset()
+            try Habit.delete(habit, context: viewContext)
         } catch {
-            print(error.localizedDescription)
+            toast = FancyToast.errorMessage(error.localizedDescription)
+            return
         }
+        ReminderNotificationService.refreshNotificationsForAllReminders()
+        ReminderNotificationService.removeOrphanedDeliveredNotifications()
+        router.reset()
     }
 }
 

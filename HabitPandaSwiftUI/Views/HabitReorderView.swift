@@ -14,6 +14,7 @@ struct HabitReorderView: View {
 
     @State var habits: [Habit] = []
     @State var isHovering: Bool = false
+    @State private var toast: FancyToast? = nil
 
     var body: some View {
         NavigationStack {
@@ -58,27 +59,26 @@ struct HabitReorderView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark", role: .confirm) {
-                        updateHabitOrder()
-                        dismiss()
+                        do {
+                            try updateHabitOrder()
+                            dismiss()
+                        } catch {
+                            toast = FancyToast.errorMessage(error.localizedDescription)
+                        }
                     }
                 }
             }
             .navigationTitle("Reorder Habits")
             .navigationBarTitleDisplayMode(.inline)
+            .toastView(toast: $toast)
         }
     }
 
-    func updateHabitOrder() {
-        guard habits.count > 0 else { return }
+    func updateHabitOrder() throws {
         for (order, habit) in habits.enumerated() {
             habit.order = Int32(order)
         }
-
-        do {
-            try PersistenceController.save(context: viewContext)
-        } catch {
-            print(error.localizedDescription)
-        }
+        try PersistenceController.save(context: viewContext)
     }
 }
 

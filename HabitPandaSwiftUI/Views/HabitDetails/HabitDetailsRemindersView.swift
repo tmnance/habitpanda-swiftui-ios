@@ -15,6 +15,7 @@ struct HabitDetailsRemindersView: View {
     @FetchRequest var reminders: FetchedResults<Reminder>
     @State private var isAddEditReminderViewPresented = false
     @State private var reminderToEdit: Reminder? = nil
+    @State private var toast: FancyToast? = nil
 
     init(habit: Habit) {
         self.habit = habit
@@ -66,15 +67,18 @@ struct HabitDetailsRemindersView: View {
         .onAppear {
             reminderToEdit = nil
         }
+        .toastView(toast: $toast)
     }
 
     private func deleteReminder(_ reminder: Reminder) {
+        viewContext.delete(reminder)
         do {
-            try PersistenceController.delete(reminder, context: viewContext)
-            ReminderNotificationService.refreshNotificationsForAllReminders()
+            try PersistenceController.save(context: viewContext)
         } catch {
-            print(error.localizedDescription)
+            toast = FancyToast.errorMessage(error.localizedDescription)
+            return
         }
+        ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 }
 

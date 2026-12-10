@@ -174,21 +174,6 @@ extension CheckIn {
         )
     }
 
-    static func getHabitLastCheckInMap(
-        forHabitUUIDs habitUUIDs: [UUID]? = nil,
-        fromStartDate startDate: Date? = nil,
-        toEndDate endDate: Date? = nil,
-        context: NSManagedObjectContext
-    ) -> [UUID: Date] {
-        return self.getHabitFirstOrLastCheckInMap(
-            forHabitUUIDs: habitUUIDs,
-            fromStartDate: startDate,
-            toEndDate: endDate,
-            firstOrLast: .last,
-            context: context
-        )
-    }
-
     private static func getHabitFirstOrLastCheckInMap(
         forHabitUUIDs habitUUIDs: [UUID]? = nil,
         fromStartDate startDate: Date? = nil,

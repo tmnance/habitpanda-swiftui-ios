@@ -72,10 +72,7 @@ struct AdminView: View {
                             text: "Confirm Seed Data",
                             message: "Warning: seeding test data will clear all existing data",
                             confirmCallback: {
-                                createSeedTestHabits()
-                                ReminderNotificationService.refreshNotificationsForAllReminders()
-                                self.loadNotificationData()
-                                showToast("Test data seeded")
+                                perform("Test data seeded") { try createSeedTestHabits() }
                             }
                         )
                     }
@@ -85,10 +82,7 @@ struct AdminView: View {
                             text: "Confirm Seed Data (large dataset)",
                             message: "Warning: seeding test data will clear all existing data",
                             confirmCallback: {
-                                createSeedTestHabits(useLargeDataSet: true)
-                                ReminderNotificationService.refreshNotificationsForAllReminders()
-                                self.loadNotificationData()
-                                showToast("Test data seeded")
+                                perform("Test data seeded") { try createSeedTestHabits(useLargeDataSet: true) }
                             }
                         )
                     }
@@ -98,10 +92,10 @@ struct AdminView: View {
                             text: "Delete All Data",
                             message: "Warning: this will clear all existing data",
                             confirmCallback: {
-                                deleteAllHabits()
-                                ReminderNotificationService.refreshNotificationsForAllReminders()
-                                self.loadNotificationData()
-                                showToast("All habit data deleted")
+                                perform("All habit data deleted") {
+                                    removeAllHabits()
+                                    try PersistenceController.save(context: viewContext)
+                                }
                             }
                         )
                     }
@@ -109,8 +103,12 @@ struct AdminView: View {
 
                 Section {
                     Button("Export current data") {
-                        self.exportCurrentData()
-                        showToast("Current data exported to clipboard")
+                        do {
+                            try exportCurrentData()
+                            showToast("Current data exported to clipboard")
+                        } catch {
+                            toast = FancyToast.errorMessage(error.localizedDescription)
+                        }
                     }
 
                     Button("Import data") {
@@ -118,13 +116,7 @@ struct AdminView: View {
                             text: "Import data from clipboard",
                             message: "Warning: this will clear all existing data",
                             confirmCallback: {
-                                if self.importData() {
-                                    showToast("Data imported from clipboard")
-                                    ReminderNotificationService.refreshNotificationsForAllReminders()
-                                    self.loadNotificationData()
-                                } else {
-                                    showToast("Unable to import data from clipboard")
-                                }
+                                perform("Data imported from clipboard") { try importData() }
                             }
                         )
                     }
@@ -167,6 +159,20 @@ struct AdminView: View {
 
     private func showToast(_ text: String) {
         toast = FancyToast(type: .success, message: text, tapToDismiss: true)
+    }
+
+    /// Runs one of the data actions below, each of which saves once. After it, the notifications are scheduled again
+    /// from the reminders now in the store; if it fails, nothing was saved and the error shows.
+    private func perform(_ successMessage: String, _ action: () throws -> Void) {
+        do {
+            try action()
+        } catch {
+            toast = FancyToast.errorMessage(error.localizedDescription)
+            return
+        }
+        ReminderNotificationService.refreshNotificationsForAllReminders()
+        loadNotificationData()
+        showToast(successMessage)
     }
 
     private func loadNotificationData() {
@@ -261,8 +267,8 @@ extension AdminView {
 
 // MARK: - Data Modification Methods
 extension AdminView {
-    private func createSeedTestHabits(useLargeDataSet: Bool = false) {
-        deleteAllHabits()
+    private func createSeedTestHabits(useLargeDataSet: Bool = false) throws {
+        removeAllHabits()
 
         let timeWindows = TimeWindow.getAll(context: viewContext)
         let morningWindow = timeWindows.first(where: { $0.name == "Morning" })
@@ -420,11 +426,7 @@ extension AdminView {
             }
         }
 
-        do {
-            try PersistenceController.save(context: viewContext)
-        } catch {
-            print(error.localizedDescription)
-        }
+        try PersistenceController.save(context: viewContext)
     }
 
     private func createHabit(
@@ -488,14 +490,10 @@ extension AdminView {
         return reminderToSave
     }
 
-    private func deleteAllHabits() {
+    // Deletes every habit, with its check-ins and reminders, in the context. The action that calls it saves.
+    private func removeAllHabits() {
         for habit in Habit.getAll(context: viewContext) {
             viewContext.delete(habit)
-        }
-        do {
-            try PersistenceController.save(context: viewContext)
-        } catch {
-            print(error.localizedDescription)
         }
     }
 
@@ -506,119 +504,24 @@ extension AdminView {
 
 // MARK: - Data Export Methods
 extension AdminView {
-    private struct ExportHabit: Codable {
-        let uuid: String
-        let createdAt: Int
-        let name: String
-        let order: Int
-        let frequencyPerWeek: Int
-        let checkIns: [ExportCheckIn]
-        let reminders: [ExportReminder]
-        let applicableDayIndexes: [Int]
-        let checkInCooldownDays: Int
-        // optional so exports made before these were added still import
-        let checkInTypeRaw: String?
-        let timeWindows: [ExportTimeWindowRef]?
-
-        init(habit: Habit) {
-            self.uuid = habit.uuid?.uuidString ?? UUID().uuidString
-            self.createdAt = Int((habit.createdAt ?? Date()).timeIntervalSince1970)
-            self.name = habit.name ?? ""
-            self.order = Int(habit.order)
-            self.frequencyPerWeek = Int(habit.frequencyPerWeek)
-            self.checkIns = (habit.checkIns as? Set<CheckIn> ?? [])
-                .sorted { ($0.createdAt ?? Date()) < ($1.createdAt ?? Date()) }
-                .map { ExportCheckIn(checkIn: $0) }
-            self.reminders = (habit.reminders as? Set<Reminder> ?? [])
-                .sorted { ($0.createdAt ?? Date()) < ($1.createdAt ?? Date()) }
-                .map { ExportReminder(reminder: $0) }
-            self.applicableDayIndexes = habit.applicableDayIndexes
-            self.checkInCooldownDays = Int(habit.checkInCooldownDays)
-            self.checkInTypeRaw = habit.checkInTypeRaw
-            self.timeWindows = (habit.timeWindows as? Set<TimeWindow> ?? [])
-                .sorted { $0.order < $1.order }
-                .map { ExportTimeWindowRef(timeWindow: $0) }
-        }
+    private struct ImportError: LocalizedError {
+        var errorDescription: String? { "Unable to import data from clipboard" }
     }
 
-    // Time windows aren't exported themselves, only referenced: each install seeds its own (with its own UUIDs),
-    // so import matches by UUID first, then by name
-    private struct ExportTimeWindowRef: Codable {
-        let uuid: String?
-        let name: String?
-
-        init(timeWindow: TimeWindow) {
-            self.uuid = timeWindow.uuid?.uuidString
-            self.name = timeWindow.name
-        }
+    private func exportCurrentData() throws {
+        let jsonData = try JSONEncoder().encode(DataExport.habits(context: viewContext))
+        UIPasteboard.general.string = String(data: jsonData, encoding: .utf8) ?? ""
     }
 
-    private struct ExportCheckIn: Codable {
-        let uuid: String
-        let createdAt: Int
-        let checkInDate: Int
-        let typeRaw: String?
-        let valueRaw: String?
-
-        init(checkIn: CheckIn) {
-            self.uuid = checkIn.uuid?.uuidString ?? UUID().uuidString
-            self.createdAt = Int((checkIn.createdAt ?? Date()).timeIntervalSince1970)
-            self.checkInDate = Int((checkIn.checkInDate ?? Date()).timeIntervalSince1970)
-            self.typeRaw = checkIn.typeRaw
-            self.valueRaw = checkIn.valueRaw
+    private func importData() throws {
+        guard let jsonData = UIPasteboard.general.string?.data(using: .utf8),
+            let importedHabits = try? JSONDecoder().decode([ExportHabit].self, from: jsonData),
+            !importedHabits.isEmpty
+        else {
+            throw ImportError()
         }
-    }
 
-    private struct ExportReminder: Codable {
-        let uuid: String
-        let createdAt: Int
-        let isEnabled: Bool
-        let hour: Int
-        let minute: Int
-        let frequencyDays: [Int]
-
-        init(reminder: Reminder) {
-            self.uuid = reminder.uuid?.uuidString ?? UUID().uuidString
-            self.createdAt = Int((reminder.createdAt ?? Date()).timeIntervalSince1970)
-            self.isEnabled = reminder.isEnabled
-            self.hour = Int(reminder.hour)
-            self.minute = Int(reminder.minute)
-            self.frequencyDays = reminder.frequencyDays
-        }
-    }
-
-    private func exportCurrentData() {
-        let exportData: [ExportHabit] = Habit.getAll(
-            sortedBy: [("order", .asc), ("createdAt", .asc)],
-            context: viewContext
-        )
-        .map { ExportHabit(habit: $0) }
-        let jsonEncoder = JSONEncoder()
-
-        do {
-            let jsonData = try jsonEncoder.encode(exportData)
-            let jsonString = String(data: jsonData, encoding: .utf8) ?? ""
-            let pasteboard = UIPasteboard.general
-            pasteboard.string = jsonString
-        } catch {
-            print(error.localizedDescription)
-        }
-    }
-
-    private func importData() -> Bool {
-        let pasteboard = UIPasteboard.general
-        guard let importString = pasteboard.string else { return false }
-        guard let jsonString = importString.data(using: .utf8) else { return false }
-        let importedHabits: [ExportHabit] = {
-            do {
-                return try JSONDecoder().decode([ExportHabit].self, from: jsonString)
-            } catch {
-                return []
-            }
-        }()
-        guard importedHabits.count > 0 else { return false }
-
-        deleteAllHabits()
+        removeAllHabits()
 
         let existingTimeWindows = TimeWindow.getAll(context: viewContext)
 
@@ -660,13 +563,7 @@ extension AdminView {
             }
         }
 
-        do {
-            try PersistenceController.save(context: viewContext)
-        } catch {
-            print(error.localizedDescription)
-        }
-
-        return true
+        try PersistenceController.save(context: viewContext)
     }
 }
 

@@ -195,9 +195,14 @@ struct PersistenceController {
     init(inMemory: Bool = false) {
         // Same name as before, so the store is still HabitPandaSwiftUI.sqlite.
         container = NSPersistentContainer(name: "HabitPandaSwiftUI", managedObjectModel: Self.model)
+        let description = container.persistentStoreDescriptions.first!
         if inMemory {
-            container.persistentStoreDescriptions.first!.url = URL(fileURLWithPath: "/dev/null")
+            description.url = URL(fileURLWithPath: "/dev/null")
         }
+        // On for good. Once a store holds history, a Core Data build without this key opens it read-only and every
+        // save fails. SwiftData records history on every save, so this is also what lets a Core Data build open the
+        // store after a SwiftData build has (the port's rollback).
+        description.setOption(true as NSNumber, forKey: NSPersistentHistoryTrackingKey)
         container.viewContext.automaticallyMergesChangesFromParent = true
         container.loadPersistentStores { _, error in
             if let error {
@@ -220,15 +225,16 @@ struct PersistenceController {
         }
     }
 
+    /// Saves a user action's changes, once, at its end. If the save fails, the changes are rolled back, so the context
+    /// holds nothing the store doesn't and the action can be tried again.
     static func save(context: NSManagedObjectContext) throws {
-        if context.hasChanges {
+        guard context.hasChanges else { return }
+        do {
             try context.save()
+        } catch {
+            context.rollback()
+            throw error
         }
-    }
-
-    static func delete(_ object: NSManagedObject, context: NSManagedObjectContext) throws {
-        context.delete(object)
-        try PersistenceController.save(context: context)
     }
 
     // On the view context: the model classes are main-actor isolated, and three rows need no background work.

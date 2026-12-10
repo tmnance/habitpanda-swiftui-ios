@@ -27,6 +27,7 @@ struct HabitAddEditView: View {
     @State private var checkInCooldownDays: Int = 1
     @FocusState private var focusedField: Field?
     @State private var interactionMode: Constants.ViewInteractionMode = .add
+    @State private var toast: FancyToast? = nil
 
     let frequencySliderOverflowThreshold = 8
     var habitToEdit: Habit? = nil
@@ -200,14 +201,19 @@ struct HabitAddEditView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark", role: .confirm) {
-                        save()
-                        dismiss()
+                        do {
+                            try save()
+                            dismiss()
+                        } catch {
+                            toast = FancyToast.errorMessage(error.localizedDescription)
+                        }
                     }
                     .disabled(!isValidInput())
                 }
             }
             .navigationTitle("\(interactionMode == .add ? "Add" : "Edit") Habit")
             .navigationBarTitleDisplayMode(.inline)
+            .toastView(toast: $toast)
         }
         .onAppear {
             interactionMode = habitToEdit == nil ? .add : .edit
@@ -278,7 +284,7 @@ struct HabitAddEditView: View {
         return "\(checkInCooldownDays) day\(isPlural ? "s" : "")"
     }
 
-    func save() {
+    func save() throws {
         let isNew = interactionMode == .add
         guard let habitToSave = isNew ? Habit(context: viewContext) : habitToEdit else { return }
 
@@ -311,12 +317,8 @@ struct HabitAddEditView: View {
             habitToSave.removeFromTimeWindows(timeWindow)
         }
 
-        do {
-            try PersistenceController.save(context: viewContext)
-            ReminderNotificationService.refreshNotificationsForAllReminders()
-        } catch {
-            print(error.localizedDescription)
-        }
+        try PersistenceController.save(context: viewContext)
+        ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 }
 

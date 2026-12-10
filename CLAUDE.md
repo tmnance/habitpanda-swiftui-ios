@@ -56,6 +56,7 @@ The schema may change (nothing shipped), but the owner's iPhone holds real histo
 6. **`Router.shared` is the only way in from a notification.** There is no URL scheme.
 7. **Seeded time windows are user data.** Morning, Afternoon and Evening are inserted only when there are none; after that the owner edits them. Never re-seed or match them by name.
 8. No entitlements file and no privacy manifest yet (backlog: "Privacy manifest").
+9. **Persistent history tracking stays on** (`NSPersistentHistoryTrackingKey` in `PersistenceController`). Once the store holds history, a build without it opens the store read-only and every save fails, so a build from before it was turned on can't write to the phone's store either. It is also what lets the last Core Data build reopen a store SwiftData has written to.
 
 ## Testing
 

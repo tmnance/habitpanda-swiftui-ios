@@ -54,4 +54,24 @@ struct TestStore {
     func save() throws {
         try context.save()
     }
+
+    /// How many times the context saved while `action` ran, to check that one user action saves once.
+    func saveCount(during action: () throws -> Void) rethrows -> Int {
+        let saves = SaveCount()
+        let observer = NotificationCenter.default.addObserver(
+            forName: NSManagedObjectContext.didSaveObjectsNotification,
+            object: context,
+            queue: nil
+        ) { _ in
+            // The view context saves on the main thread, and so posts there.
+            MainActor.assumeIsolated { saves.value += 1 }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        try action()
+        return saves.value
+    }
+}
+
+private final class SaveCount {
+    var value = 0
 }

@@ -44,17 +44,6 @@ extension Habit {
         return checkIns.first?.checkInDate?.stripTime()
     }
 
-    func getLastCheckInDate() -> Date? {
-        guard let context = managedObjectContext, let habitUUID = uuid else { return nil }
-        let checkIns = CheckIn.getAll(
-            sortedBy: [("checkInDate", .desc)],
-            forHabitUUIDs: [habitUUID],
-            withLimit: 1,
-            context: context
-        )
-        return checkIns.first?.checkInDate?.stripTime()
-    }
-
     func getCheckInCount(
         throughDate: Date? = nil,
         context: NSManagedObjectContext
@@ -65,30 +54,6 @@ extension Habit {
             toEndDate: throughDate?.stripTime(),
             context: context
         )
-    }
-
-    func removeCheckIns(
-        throughDate: Date? = nil,
-        context: NSManagedObjectContext,
-        completionHandler: ((Error?) -> Void)? = nil
-    ) {
-        guard let habitUUID = uuid else {
-            completionHandler?(nil)
-            return
-        }
-        let checkInsToDelete = CheckIn.getAll(
-            forHabitUUIDs: [habitUUID],
-            toEndDate: throughDate?.stripTime(),
-            context: context
-        )
-        do {
-            for checkInToDelete in checkInsToDelete {
-                try PersistenceController.delete(checkInToDelete, context: context)
-            }
-            completionHandler?(nil)
-        } catch {
-            completionHandler?(error)
-        }
     }
 
     func getCheckInsForDate(
@@ -106,67 +71,74 @@ extension Habit {
         )
     }
 
+    // MARK: - Writes
+    // Each is one user action: it changes its rows and saves once. The caller shows the error and, after a check-in
+    // or a deleted habit, refreshes the reminders' notifications.
+
+    /// Deletes the habit's check-ins through the given day, or all of them with no day.
+    func removeCheckIns(
+        throughDate: Date? = nil,
+        calendar: Calendar = .current,
+        context: NSManagedObjectContext
+    ) throws {
+        guard let habitUUID = uuid else { return }
+        let checkInsToDelete = CheckIn.getAll(
+            forHabitUUIDs: [habitUUID],
+            toEndDate: throughDate.map { calendar.startOfDay(for: $0) },
+            context: context
+        )
+        for checkIn in checkInsToDelete {
+            context.delete(checkIn)
+        }
+        try PersistenceController.save(context: context)
+    }
+
+    /// Checks in for the day. Checking in ends that day's day off, so its day-off check-ins go in the same save.
     func addCheckIn(
         forDate date: Date,
         value: String? = nil,
-        context: NSManagedObjectContext,
-        completionHandler: ((Error?) -> Void)? = nil
-    ) {
-        let checkInToSave = CheckIn(context: context)
-
-        checkInToSave.createdAt = Date()
-        checkInToSave.uuid = UUID()
-        checkInToSave.habit = self
-        checkInToSave.checkInDate = date.stripTime()
-        checkInToSave.typeRaw = checkInType.rawValue
-        checkInToSave.valueRaw = value
-
-        do {
-            try PersistenceController.save(context: context)
-            // remove any "day off" check ins for this day if we are doing anything
-            if checkInType != .dayOff {
-                removeDayOffCheckIns(forDate: date, context: context)
+        calendar: Calendar = .current,
+        context: NSManagedObjectContext
+    ) throws {
+        let day = calendar.startOfDay(for: date)
+        if checkInType != .dayOff {
+            for dayOff in getCheckInsForDate(day, ofType: [.dayOff], context: context) {
+                context.delete(dayOff)
             }
-            ReminderNotificationService.refreshNotificationsForAllReminders()
-            completionHandler?(nil)
-        } catch {
-            completionHandler?(error)
         }
+        insertCheckIn(on: day, type: checkInType, value: value, context: context)
+        try PersistenceController.save(context: context)
     }
 
+    /// Snoozes the habit for the day.
     func addDayOffCheckIn(
         forDate date: Date,
-        context: NSManagedObjectContext,
-        completionHandler: ((Error?) -> Void)? = nil
-    ) {
-        let checkInToSave = CheckIn(context: context)
-
-        checkInToSave.createdAt = Date()
-        checkInToSave.uuid = UUID()
-        checkInToSave.habit = self
-        checkInToSave.checkInDate = date.stripTime()
-        checkInToSave.typeRaw = CheckInType.dayOff.rawValue
-
-        do {
-            try PersistenceController.save(context: context)
-            ReminderNotificationService.refreshNotificationsForAllReminders()
-            completionHandler?(nil)
-        } catch {
-            completionHandler?(error)
-        }
+        calendar: Calendar = .current,
+        context: NSManagedObjectContext
+    ) throws {
+        insertCheckIn(on: calendar.startOfDay(for: date), type: .dayOff, value: nil, context: context)
+        try PersistenceController.save(context: context)
     }
 
-    func removeDayOffCheckIns(
-        forDate date: Date,
-        context: NSManagedObjectContext
-    ) {
-        for checkInToDelete in getCheckInsForDate(date, ofType: [.dayOff], context: context) {
-            do {
-                try PersistenceController.delete(checkInToDelete, context: context)
-            } catch {
-                print(error.localizedDescription)
-            }
+    private func insertCheckIn(on day: Date, type: CheckInType, value: String?, context: NSManagedObjectContext) {
+        let checkIn = CheckIn(context: context)
+        checkIn.createdAt = Date()
+        checkIn.uuid = UUID()
+        checkIn.habit = self
+        checkIn.checkInDate = day
+        checkIn.typeRaw = type.rawValue
+        checkIn.valueRaw = value
+    }
+
+    /// Deletes the habit, with its check-ins and reminders, and closes the gap it leaves in the order.
+    static func delete(_ habit: Habit, context: NSManagedObjectContext) throws {
+        context.delete(habit)
+        // A fetch leaves out objects deleted in the context, so this is every habit but the one deleted.
+        let remaining = Habit.getAll(sortedBy: [("order", .asc), ("createdAt", .asc)], context: context)
+        for (order, habit) in remaining.enumerated() {
+            habit.order = Int32(order)
         }
+        try PersistenceController.save(context: context)
     }
 
     // MARK: - Static Methods
@@ -201,24 +173,6 @@ extension Habit {
         }
 
         return count
-    }
-
-    static func fixHabitOrder(context: NSManagedObjectContext) {
-        let habits = Habit.getAll(
-            sortedBy: [("order", .asc), ("createdAt", .asc)],
-            context: context
-        )
-        guard habits.count > 0 else { return }
-
-        for (order, habit) in habits.enumerated() {
-            habit.order = Int32(order)
-        }
-
-        do {
-            try PersistenceController.save(context: context)
-        } catch {
-            print(error.localizedDescription)
-        }
     }
 }
 

@@ -22,14 +22,7 @@ struct CheckInMenuContent: View {
                     ForEach(Array(checkInDateOptions.enumerated()), id: \.element) { i, date in
                         Button(action: {
                             withAnimation {
-                                habit.addCheckIn(forDate: date, context: viewContext) { error in
-                                    if let error {
-                                        onErrorToast?(error.localizedDescription)
-                                        return
-                                    }
-                                    afterSuccess?()
-                                    onSuccessToast?("Check-in added")
-                                }
+                                checkIn(on: date)
                             }
                         }) {
                             Label(
@@ -49,15 +42,7 @@ struct CheckInMenuContent: View {
                                 ForEach(habit.checkInType.options, id: \.self) { option in
                                     Button(action: {
                                         withAnimation {
-                                            habit.addCheckIn(forDate: date, value: option, context: viewContext) {
-                                                error in
-                                                if let error {
-                                                    onErrorToast?(error.localizedDescription)
-                                                    return
-                                                }
-                                                afterSuccess?()
-                                                onSuccessToast?("Check-in added")
-                                            }
+                                            checkIn(on: date, value: option)
                                         }
                                     }) {
                                         Text(option)
@@ -81,20 +66,38 @@ struct CheckInMenuContent: View {
             if showSnooze {
                 Button(action: {
                     withAnimation {
-                        habit.addDayOffCheckIn(forDate: Date().stripTime(), context: viewContext) { error in
-                            if let error {
-                                onErrorToast?(error.localizedDescription)
-                                return
-                            }
-                            afterSuccess?()
-                            onSuccessToast?("Snoozed habit for today")
-                        }
+                        snoozeForToday()
                     }
                 }) {
                     Label("Snooze for today", systemImage: "zzz")
                 }
             }
         }
+    }
+
+    private func checkIn(on date: Date, value: String? = nil) {
+        do {
+            try habit.addCheckIn(forDate: date, value: value, context: viewContext)
+        } catch {
+            onErrorToast?(error.localizedDescription)
+            return
+        }
+        // Re-arms the reminders' notifications for the week ahead.
+        ReminderNotificationService.refreshNotificationsForAllReminders()
+        afterSuccess?()
+        onSuccessToast?("Check-in added")
+    }
+
+    private func snoozeForToday() {
+        do {
+            try habit.addDayOffCheckIn(forDate: Date(), context: viewContext)
+        } catch {
+            onErrorToast?(error.localizedDescription)
+            return
+        }
+        ReminderNotificationService.refreshNotificationsForAllReminders()
+        afterSuccess?()
+        onSuccessToast?("Snoozed habit for today")
     }
 }
 

@@ -20,10 +20,6 @@ extension Reminder {
     }
 
     // MARK: - Instance Methods
-    func getTimeOfDay() -> TimeOfDay {
-        return TimeOfDay(hour: Int(hour), minute: Int(minute))
-    }
-
     func getTimeInMinutes() -> Int {
         return Int(hour * 60) + Int(minute)
     }
