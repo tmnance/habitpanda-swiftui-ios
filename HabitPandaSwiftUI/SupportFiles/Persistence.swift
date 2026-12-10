@@ -193,12 +193,15 @@ struct PersistenceController {
         return model
     }()
 
-    init(inMemory: Bool = false) {
+    /// Opens the app's store, or with `url` a store file elsewhere (the tests' fixture).
+    init(inMemory: Bool = false, url: URL? = nil) {
         // Same name as before, so the store is still HabitPandaSwiftUI.sqlite.
         container = NSPersistentContainer(name: "HabitPandaSwiftUI", managedObjectModel: Self.model)
         let description = container.persistentStoreDescriptions.first!
         if inMemory {
             description.url = URL(fileURLWithPath: "/dev/null")
+        } else if let url {
+            description.url = url
         }
         // On for good. Once a store holds history, a Core Data build without this key opens it read-only and every
         // save fails. SwiftData records history on every save, so this is also what lets a Core Data build open the

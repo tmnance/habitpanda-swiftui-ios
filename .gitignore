@@ -75,5 +75,9 @@ Benchmarks/HabitPandaBenchmarks.xcodeproj/
 # Copies of the iPhone's store made by `make backup`. They are the owner's habit history.
 /Backups/
 
+# Reports written by `make bench`. Each is one run on one Mac, so a comparison reruns both builds; the numbers that
+# matter go in the backlog.
+/Benchmarks/Results/
+
 # Machine-local VS Code language-server config, written by `make lsp`.
 buildServer.json

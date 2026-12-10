@@ -16,7 +16,7 @@ Status, open decisions and ideas are in the backlog: the HabitPanda hub in the o
 | `make open` | Open the generated project in Xcode. |
 | `make lsp` | Write `buildServer.json` for VS Code's Swift extension (build once first). |
 | `make test` | Build and run the tests on that simulator, hosted by the app. |
-| `make bench` | Measure the SQL, CPU time and memory of each main action on 1 and 10 years of synthetic data in that simulator (about 15 minutes). The report goes to `Benchmarks/Results/`. |
+| `make bench` | Measure the SQL, CPU time and memory of each main action on 1 and 10 years of synthetic data in that simulator (about 15 minutes). The report goes to `Benchmarks/Results/`, which is gitignored: a comparison reruns both builds the same day on the same Mac, and the numbers that matter go in the backlog. |
 | `make lint` / `make format` | `swift-format` with `.swift-format`. Run `make format` after editing Swift. |
 | `make check` | Lint, then build and test. Run it before calling a change done. |
 | `make clean` | Remove build products. |
@@ -67,6 +67,7 @@ The schema may change (nothing shipped), but the owner's iPhone holds real histo
 2. **Dates come from `Calendar.newYork` and fixed days**, never `Date()` or `Calendar.current`, so a result doesn't depend on the simulator's clock or time zone. Logic that needs a calendar takes it as a parameter, as `HabitDetailsChartViewModel.computeRollingSumPoints` does.
 3. **Logic in a view can't be tested.** Move it into a model or helper first, as the grid's day offset is (`DayOfWeek.offset(addingDays:to:)`).
 4. **A bug fix ships with a test that fails without the fix.** Check by putting the bug back for one run.
+5. **`Fixtures/store-v1.sqlite` is a store file the last Core Data build wrote**, with synthetic data covering the awkward rows. It is what a migration test opens to stand in for the phone's store. `StoreFixtureTests` pins what it holds and that it matches the model; tests work on a copy. Write it again (`WriteStoreFixture`) only for a model change made before the SwiftData port's pass 2, never after.
 
 What a unit test can't reach, check in the simulator. UI flows can be driven from a throwaway XCUITest project in the scratchpad (generated with XcodeGen) that launches `nyc.tmn.HabitPandaSwiftUI` by bundle ID. About > Admin (DEBUG builds) seeds test data, exports and imports, and manages notifications; its `NavigationLink` is transparent, so UI tests tap the row by coordinate. `xcrun simctl push` with a top-level `reminderUUID` exercises a notification tap. To check data, read the simulator's store with `sqlite3`.
 

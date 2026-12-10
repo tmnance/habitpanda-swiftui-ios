@@ -21,6 +21,13 @@ TIMING_TESTS = [
     ("testDetailsCheckInsTabAndBack()", "Details: Check-ins tab and back"),
 ]
 WRITES = {"INSERT", "UPDATE", "DELETE"}
+# The store's own tables: its schema, primary-key counters and model cache, and persistent history. Statements on them
+# are Core Data's bookkeeping, not queries the app asks for, so they are counted apart. Each save adds 3 or 4 history
+# writes once history tracking is on.
+BOOKKEEPING = {"SQLITE_MASTER", "Z_PRIMARYKEY", "Z_METADATA", "Z_MODELCACHE", "ATRANSACTION", "ACHANGE",
+               "ATRANSACTIONSTRING"}
+TABLE = {"SELECT": r"\bFROM (\w+)", "INSERT": r"\bINTO (\w+)", "UPDATE": r"^UPDATE\s+(?:OR\s+\w+\s+)?(\w+)",
+         "DELETE": r"\bFROM (\w+)"}
 
 
 def read_log(path):
@@ -42,18 +49,21 @@ def read_log(path):
         if message.startswith("BENCH SEEDED"):
             seeded = dict(pair.split("=") for pair in message.split()[2:])
         elif message.startswith("BENCH BEGIN "):
-            current = {"name": message[len("BENCH BEGIN "):], "reads": 0, "writes": 0, "other": 0,
-                       "rows": 0, "seconds": 0.0, "tables": collections.Counter()}
+            current = {"name": message[len("BENCH BEGIN "):], "reads": 0, "writes": 0, "bookkeeping": 0,
+                       "other": 0, "rows": 0, "seconds": 0.0, "tables": collections.Counter()}
         elif message.startswith("BENCH END ") and current:
             steps.append(current)
             current = None
         elif current and message.startswith("CoreData: sql: "):
             statement = message[len("CoreData: sql: "):].strip()
             verb = statement.split(" ", 1)[0].upper()
-            if verb == "SELECT":
+            found = re.search(TABLE[verb], statement, re.IGNORECASE) if verb in TABLE else None
+            table = found.group(1).upper() if found else "?"
+            if verb in TABLE and table in BOOKKEEPING:
+                current["bookkeeping"] += 1
+            elif verb == "SELECT":
                 current["reads"] += 1
-                table = re.search(r"\bFROM (\w+)", statement)
-                current["tables"][table.group(1) if table else "?"] += 1
+                current["tables"][table] += 1
             elif verb in WRITES:
                 current["writes"] += 1
             else:
@@ -115,20 +125,23 @@ def main():
             f"{seeded.get('timeWindows', '?')} time windows.")
     out += ["", "## SQL per action", ""]
     out.append("Each action once, counted from Core Data's SQL log. Reads are SELECTs; writes are INSERTs, UPDATEs "
-               "and DELETEs. Rows and fetch time are what Core Data reports for its fetches.")
+               "and DELETEs. Both leave out the store's bookkeeping (its schema, primary-key counters, model cache "
+               "and persistent history), which has its own column; reports from before 2026-12-10's pass 1 counted "
+               "it in. Rows and fetch time are what Core Data reports for its fetches.")
     out.append("")
-    header = "| Action |" + "".join(f" Reads, {size_name[y]} | Writes | Rows read | Fetch ms |" for y in sizes)
-    out += [header, "| :-- |" + " --: | --: | --: | --: |" * len(sizes)]
+    header = "| Action |" + "".join(
+        f" Reads, {size_name[y]} | Writes | Bookkeeping | Rows read | Fetch ms |" for y in sizes)
+    out += [header, "| :-- |" + " --: | --: | --: | --: | --: |" * len(sizes)]
     names = [step["name"] for step in logs[sizes[0]][0]]
     for index, name in enumerate(names):
         row = f"| {name} |"
         for years in sizes:
             steps = logs[years][0]
             step = steps[index] if index < len(steps) else None
-            row += (f" {step['reads']} | {step['writes']} | {step['rows']:,} | {step['seconds'] * 1000:,.1f} |"
-                    if step else " – | – | – | – |")
+            row += (f" {step['reads']} | {step['writes']} | {step['bookkeeping']} | {step['rows']:,} | "
+                    f"{step['seconds'] * 1000:,.1f} |" if step else " – | – | – | – | – |")
         out.append(row)
-    out += ["", "Reads by table:", ""]
+    out += ["", "The app's reads by table:", ""]
     out += ["| Action |" + "".join(f" {size_name[y]} |" for y in sizes), "| :-- |" + " :-- |" * len(sizes)]
     for index, name in enumerate(names):
         row = f"| {name} |"
