@@ -74,8 +74,8 @@ struct HabitDetailsCheckInsView: View {
                     isPresented: $showBulkDeleteDialog,
                     titleVisibility: .visible
                 ) {
-                    Button("Delete All (\(habit.getCheckInCount(context: viewContext)))", role: .destructive) {
-                        deleteAllCheckIns()
+                    Button("Delete All (\(checkIns.count))", role: .destructive) {
+                        deleteCheckIns(throughDay: nil)
                     }
                     Button("Delete Through Date") {
                         selectedDate = Date.today
@@ -126,7 +126,7 @@ struct HabitDetailsCheckInsView: View {
                     Spacer()
 
                     Button(action: {
-                        deleteCheckIns(throughDate: selectedDate, includeDate: includeSelectedDate)
+                        deleteCheckIns(throughDay: lastDayToDelete)
                         showDatePicker = false
                     }) {
                         Text("Confirm")
@@ -162,29 +162,25 @@ struct HabitDetailsCheckInsView: View {
         return subTitleText
     }
 
+    // The counts come from the list already loaded, by calendar day, as `Habit.removeCheckIns` deletes.
+
     private func getIncludeCheckInsFromSelectedDateText() -> String {
-        let checkInCount = habit.getCheckInsForDate(
-            selectedDate.stripTime(),
-            context: viewContext
-        ).count
+        let checkInCount = checkIns.count(onDay: selectedDate, calendar: .current)
         return "Also delete the \(checkInCount) check-in\(checkInCount == 1 ? "" : "s") from this date?"
     }
 
     private func hasCheckInsOnSelectedDate() -> Bool {
-        return habit.getCheckInsForDate(
-            selectedDate.stripTime(),
-            context: viewContext
-        ).count > 0
+        checkIns.count(onDay: selectedDate, calendar: .current) > 0
+    }
+
+    /// The selected day, or the day before it when the selected day's check-ins stay.
+    private var lastDayToDelete: Date {
+        includeSelectedDate
+            ? selectedDate : (Calendar.current.date(byAdding: .day, value: -1, to: selectedDate) ?? selectedDate)
     }
 
     private func getCheckInsDeletedThroughDateText() -> String {
-        let throughDate: Date =
-            !includeSelectedDate
-            ? (Calendar.current.date(byAdding: .day, value: -1, to: selectedDate) ?? selectedDate) : selectedDate
-        let checkInCount = habit.getCheckInCount(
-            throughDate: throughDate,
-            context: viewContext
-        )
+        let checkInCount = checkIns.count(throughDay: lastDayToDelete, calendar: .current)
         return "\(checkInCount) check-in\(checkInCount == 1 ? "" : "s") will be deleted"
     }
 
@@ -198,24 +194,11 @@ struct HabitDetailsCheckInsView: View {
         }
     }
 
-    private func deleteAllCheckIns() {
-        deleteCheckIns(throughDate: Date.today, includeDate: true)
-    }
-
-    private func deleteCheckIns(throughDate: Date, includeDate: Bool) {
-        let adjustedThroughDate: Date =
-            !includeDate
-            ? (Calendar.current.date(byAdding: .day, value: -1, to: throughDate) ?? throughDate) : throughDate
-        deleteCheckIns(throughDate: adjustedThroughDate)
-    }
-
-    private func deleteCheckIns(throughDate: Date) {
-        let checkInCount = habit.getCheckInCount(
-            throughDate: throughDate,
-            context: viewContext
-        )
+    /// Deletes the check-ins through the given day, or all of them with no day.
+    private func deleteCheckIns(throughDay lastDay: Date?) {
+        let checkInCount = lastDay.map { checkIns.count(throughDay: $0, calendar: .current) } ?? checkIns.count
         do {
-            try habit.removeCheckIns(throughDate: throughDate, context: viewContext)
+            try habit.removeCheckIns(throughDate: lastDay, context: viewContext)
         } catch {
             toast = FancyToast.errorMessage(error.localizedDescription)
             return

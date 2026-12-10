@@ -46,6 +46,17 @@ import Testing
         #expect(rows(of: habit) == [Row(day: yesterday, type: "dayOff"), Row(day: day, type: "success")])
     }
 
+    @Test func checkingInEndsADayOffSavedAtAnotherHourThatDay() throws {
+        let habit = store.makeHabit()
+        // A day off saved while in another time zone starts at that zone's midnight.
+        store.makeCheckIn(for: habit, on: calendar.date(byAdding: .hour, value: 1, to: day)!, type: .dayOff, value: nil)
+        try store.save()
+
+        try habit.addCheckIn(forDate: morning(of: day), calendar: calendar, context: store.context)
+
+        #expect(rows(of: habit) == [Row(day: day, type: "success")])
+    }
+
     @Test func snoozingAddsADayOffBesideThatDaysCheckIns() throws {
         let habit = store.makeHabit()
         store.makeCheckIn(for: habit, on: day, type: .success, value: nil)

@@ -102,43 +102,6 @@ extension CheckIn {
 
     // MARK: - General queries
 
-    static func getCount(
-        forHabitUUIDs habitUUIDs: [UUID]? = nil,
-        fromStartDate startDate: Date? = nil,
-        toEndDate endDate: Date? = nil,
-        ofType types: [CheckInType]? = nil,
-        context: NSManagedObjectContext
-    ) -> Int {
-        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
-        var predicates: [NSPredicate] = []
-
-        if let habitUUIDs, !habitUUIDs.isEmpty {
-            let uuidArgs = habitUUIDs.map { $0.uuidString as CVarArg }
-            predicates.append(NSPredicate(format: "habit.uuid IN %@", argumentArray: [uuidArgs]))
-        }
-
-        if let types, !types.isEmpty {
-            let typeArgs = types.map { $0.rawValue as CVarArg }
-            predicates.append(NSPredicate(format: "typeRaw IN %@", argumentArray: [typeArgs]))
-        }
-
-        if let startDate {
-            predicates.append(NSPredicate(format: "checkInDate >= %@", startDate as NSDate))
-        }
-        if let endDate {
-            predicates.append(NSPredicate(format: "checkInDate <= %@", endDate as NSDate))
-        }
-
-        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-
-        do {
-            return try context.count(for: request)
-        } catch {
-            print("Error counting check-ins: \(error)")
-            return 0
-        }
-    }
-
     static func getAll(
         sortedBy sortKeys: [(String, Constants.SortDir)] = [("checkInDate", .asc)],
         forHabitUUIDs habitUUIDs: [UUID]? = nil,
@@ -199,6 +162,20 @@ extension CheckIn {
             from: checkInDate.stripTime(),
             to: createdAt.stripTime()
         ).day ?? 0
+    }
+}
+
+/// Counts by calendar day, for the Check-ins tab's bulk delete: from the list it already holds, not a query.
+extension Sequence where Element == CheckIn {
+    /// How many fall on the given day.
+    func count(onDay day: Date, calendar: Calendar) -> Int {
+        count { $0.checkInDate.map { calendar.isDate($0, inSameDayAs: day) } ?? false }
+    }
+
+    /// How many fall on the given day or before it.
+    func count(throughDay day: Date, calendar: Calendar) -> Int {
+        let lastDay = calendar.startOfDay(for: day)
+        return count { $0.checkInDate.map { calendar.startOfDay(for: $0) <= lastDay } ?? false }
     }
 }
 

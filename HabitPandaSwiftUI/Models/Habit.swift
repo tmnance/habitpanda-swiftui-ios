@@ -44,33 +44,6 @@ extension Habit {
         return checkIns.first?.checkInDate?.stripTime()
     }
 
-    func getCheckInCount(
-        throughDate: Date? = nil,
-        context: NSManagedObjectContext
-    ) -> Int {
-        guard let habitUUID = uuid else { return 0 }
-        return CheckIn.getCount(
-            forHabitUUIDs: [habitUUID],
-            toEndDate: throughDate?.stripTime(),
-            context: context
-        )
-    }
-
-    func getCheckInsForDate(
-        _ date: Date,
-        ofType types: [CheckInType]? = nil,
-        context: NSManagedObjectContext
-    ) -> [CheckIn] {
-        guard let habitUUID = uuid else { return [] }
-        return CheckIn.getAll(
-            forHabitUUIDs: [habitUUID],
-            fromStartDate: date,
-            toEndDate: date,
-            ofType: types,
-            context: context
-        )
-    }
-
     // MARK: - First check-in date
     // `firstCheckInDate` is the stored day of the habit's earliest check-in, of any type, so the grid knows where the
     // habit starts without a query. Check-ins are only ever added or deleted, and only through the writes below,
@@ -110,22 +83,27 @@ extension Habit {
     // Each is one user action: it changes its rows and saves once. The caller shows the error and, after a check-in
     // or a deleted habit, refreshes the reminders' notifications.
 
-    /// Deletes the habit's check-ins through the given day, or all of them with no day.
+    /// Deletes the habit's check-ins through the given day, or all of them with no day. Through a day means before
+    /// the next one starts, so a check-in saved at another hour of that day goes too, as the Check-ins tab counts it.
     func removeCheckIns(
         throughDate: Date? = nil,
         calendar: Calendar = .current,
         context: NSManagedObjectContext
     ) throws {
-        guard let habitUUID = uuid else { return }
-        let lastDay = throughDate.map { calendar.startOfDay(for: $0) }
-        let checkInsToDelete = CheckIn.getAll(forHabitUUIDs: [habitUUID], toEndDate: lastDay, context: context)
-        for checkIn in checkInsToDelete {
+        let nextDay = throughDate.flatMap {
+            calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: $0))
+        }
+        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
+        request.predicate =
+            nextDay.map { NSPredicate(format: "habit == %@ AND checkInDate < %@", self, $0 as NSDate) }
+            ?? NSPredicate(format: "habit == %@", self)
+        for checkIn in try context.fetch(request) {
             context.delete(checkIn)
         }
-        if let lastDay {
-            if let first = firstCheckInDate, first <= lastDay {
+        if let nextDay {
+            if let first = firstCheckInDate, first < nextDay {
                 firstCheckInDate = try earliestCheckInDay(
-                    remaining: NSPredicate(format: "checkInDate > %@", lastDay as NSDate), context: context)
+                    remaining: NSPredicate(format: "checkInDate >= %@", nextDay as NSDate), context: context)
             }
         } else {
             firstCheckInDate = nil
@@ -153,8 +131,12 @@ extension Habit {
         context: NSManagedObjectContext
     ) throws {
         let day = calendar.startOfDay(for: date)
-        if checkInType != .dayOff {
-            for dayOff in getCheckInsForDate(day, ofType: [.dayOff], context: context) {
+        if checkInType != .dayOff, let nextDay = calendar.date(byAdding: .day, value: 1, to: day) {
+            let dayOffs: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
+            dayOffs.predicate = NSPredicate(
+                format: "habit == %@ AND typeRaw == %@ AND checkInDate >= %@ AND checkInDate < %@",
+                self, CheckInType.dayOff.rawValue, day as NSDate, nextDay as NSDate)
+            for dayOff in try context.fetch(dayOffs) {
                 context.delete(dayOff)
             }
         }
