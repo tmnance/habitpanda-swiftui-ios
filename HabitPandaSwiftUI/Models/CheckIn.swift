@@ -73,6 +73,23 @@ extension CheckIn {
         )
     }
 
+    // MARK: - Named queries, each for one screen
+
+    /// The All Habits grid's check-ins: every habit's, from the first day shown on, newest first.
+    static func forGrid(from startDate: Date, context: NSManagedObjectContext) -> [CheckIn] {
+        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
+        request.predicate = NSPredicate(format: "checkInDate >= %@", startDate as NSDate)
+        request.sortDescriptors = [NSSortDescriptor(key: "checkInDate", ascending: false)]
+        do {
+            return try context.fetch(request)
+        } catch {
+            print("Error fetching the grid's check-ins: \(error)")
+            return []
+        }
+    }
+
+    // MARK: - General queries
+
     static func getCount(
         forHabitUUIDs habitUUIDs: [UUID]? = nil,
         fromStartDate startDate: Date? = nil,
@@ -157,78 +174,6 @@ extension CheckIn {
         }
 
         return checkIns
-    }
-
-    static func getHabitFirstCheckInMap(
-        forHabitUUIDs habitUUIDs: [UUID]? = nil,
-        fromStartDate startDate: Date? = nil,
-        toEndDate endDate: Date? = nil,
-        context: NSManagedObjectContext
-    ) -> [UUID: Date] {
-        return self.getHabitFirstOrLastCheckInMap(
-            forHabitUUIDs: habitUUIDs,
-            fromStartDate: startDate,
-            toEndDate: endDate,
-            firstOrLast: .first,
-            context: context
-        )
-    }
-
-    private static func getHabitFirstOrLastCheckInMap(
-        forHabitUUIDs habitUUIDs: [UUID]? = nil,
-        fromStartDate startDate: Date? = nil,
-        toEndDate endDate: Date? = nil,
-        firstOrLast: Constants.FirstOrLast = .first,
-        context: NSManagedObjectContext
-    ) -> [UUID: Date] {
-        let request = NSFetchRequest<NSDictionary>(entityName: "CheckIn")
-        var predicates: [NSPredicate] = []
-
-        if let habitUUIDs, !habitUUIDs.isEmpty {
-            let uuidArgs = habitUUIDs.map { $0.uuidString as CVarArg }
-            predicates.append(NSPredicate(format: "habit.uuid IN %@", argumentArray: [uuidArgs]))
-        }
-
-        if let startDate {
-            predicates.append(NSPredicate(format: "checkInDate >= %@", startDate as NSDate))
-        }
-        if let endDate {
-            predicates.append(NSPredicate(format: "checkInDate <= %@", endDate as NSDate))
-        }
-
-        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: predicates)
-
-        let minOrMaxExpression =
-            firstOrLast == .first
-            ? NSExpression(format: "min:(checkInDate)") : NSExpression(format: "max:(checkInDate)")
-        let minOrMaxED = NSExpressionDescription()
-        minOrMaxED.expression = minOrMaxExpression
-        minOrMaxED.name = "minOrMaxCheckInDate"
-        minOrMaxED.expressionResultType = .dateAttributeType
-        request.propertiesToFetch = ["habit", minOrMaxED]
-        request.propertiesToGroupBy = ["habit"]
-        request.resultType = .dictionaryResultType
-        request.returnsObjectsAsFaults = false
-
-        do {
-            let fetched = try context.fetch(request)
-            var resultMap: [UUID: Date] = [:]
-            for dict in fetched {
-                guard let date = dict["minOrMaxCheckInDate"] as? Date else { continue }
-                if let habit = dict["habit"] as? Habit, let uuid = habit.uuid {
-                    resultMap[uuid] = date
-                } else if let objectID = dict["habit"] as? NSManagedObjectID,
-                    let habit = (try? context.existingObject(with: objectID)) as? Habit,
-                    let uuid = habit.uuid
-                {
-                    resultMap[uuid] = date
-                }
-            }
-            return resultMap
-        } catch {
-            print("Error fetching data from context, \(error)")
-        }
-        return [:]
     }
 
     func wasAddedForPriorDate() -> Bool {

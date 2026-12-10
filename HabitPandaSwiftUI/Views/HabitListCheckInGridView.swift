@@ -17,34 +17,35 @@ struct HabitListCheckInGridView: View {
     }()
 
     typealias DateOffset = Int
-    typealias HabitDayReport = [CheckInType: [String?]]
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var toast: FancyToast? = nil
-    @State private var habitDailyReportMap: [UUID: [DateOffset: HabitDayReport]] = [:]
-    @State private var habitFirstCheckInOffsetMap: [UUID: Int] = [:]
+    @State private var report = GridReport.empty
     @State private var isFirstLoad = true
 
-    @FetchRequest(
-        sortDescriptors: [NSSortDescriptor(keyPath: \Habit.order, ascending: true)],
-        animation: .none)
+    @FetchRequest(fetchRequest: HabitListCheckInGridView.habitsRequest, animation: .none)
     private var habits: FetchedResults<Habit>
+
+    /// The habits in order, with the time windows each row shows in the same fetch, not one fetch per habit.
+    private static var habitsRequest: NSFetchRequest<Habit> {
+        let request: NSFetchRequest<Habit> = Habit.fetchRequest()
+        request.sortDescriptors = [NSSortDescriptor(keyPath: \Habit.order, ascending: true)]
+        request.relationshipKeyPathsForPrefetching = ["timeWindows"]
+        return request
+    }
 
     let startDate: Date
     let endDate: Date
     let dateCount: Int
     let dateListSaturdayOffset: Int
-    let startDayOffset: Int  // startDate's offset from Sunday
     let checkInDateOptions: [Date]
 
     init(startDate: Date, endDate: Date) {
         self.startDate = startDate
         self.endDate = endDate
         self.dateCount = DateHelper.getDaysBetween(startDate: startDate, endDate: endDate) + 1
-        let startWeekday = Calendar.current.component(.weekday, from: startDate)
-        self.dateListSaturdayOffset = startWeekday % 7
-        self.startDayOffset = DayOfWeek.convertWeekdayToOffset(startWeekday)
+        self.dateListSaturdayOffset = Calendar.current.component(.weekday, from: startDate) % 7
         let today = Date.today
         self.checkInDateOptions = Array(0...1).compactMap {
             Calendar.current.date(byAdding: .day, value: (-1 * $0), to: today)
@@ -102,7 +103,7 @@ struct HabitListCheckInGridView: View {
                     HabitDetailsView(habit: habit)
                 }
                 .onAppear {
-                    buildHabitCheckInMaps()
+                    loadReport()
                 }
 
                 // mask out any content showing above the frozen header when scrolling
@@ -126,100 +127,20 @@ extension HabitListCheckInGridView {
             .background(Constants.Colors.listBorder)
     }
 
-    func addCheckInToHabitDayReport(
-        type: CheckInType,
-        value: String? = nil,
-        habitDayReport: inout HabitDayReport  // pass by reference
-    ) {
-        habitDayReport[type, default: []].append(value)
-    }
-
-    func buildHabitCheckInMaps() {
-        habitDailyReportMap = [:]
-        habitFirstCheckInOffsetMap = [:]
-        var habitLastCheckInOffsetMap: [UUID: Int] = [:]
-
-        let validUUIDs = habits.compactMap { $0.uuid }
-        guard !validUUIDs.isEmpty else { return }
-
-        let checkIns = CheckIn.getAll(
-            sortedBy: [("checkInDate", .desc)],
-            forHabitUUIDs: validUUIDs,
-            fromStartDate: startDate,
-            context: viewContext
+    /// Loads the check-ins from the first day shown on and builds the report from them: on appear, after a check-in,
+    /// and on a new day, when the list gives the grid a new identity. Where each habit starts comes with the habit.
+    func loadReport() {
+        report = GridReport(
+            habits: Array(habits),
+            checkIns: CheckIn.forGrid(from: startDate, context: viewContext),
+            startDate: startDate,
+            dayCount: dateCount,
+            calendar: .current
         )
-
-        for checkIn in checkIns {
-            guard let habitUUID = checkIn.habit?.uuid, let checkInDate = checkIn.checkInDate?.stripTime() else {
-                continue
-            }
-            let checkInDateOffset = Calendar.current.dateComponents([.day], from: startDate, to: checkInDate).day ?? 0
-            // works because we are looping in descending checkInDate order
-            if checkIn.type != .dayOff && habitLastCheckInOffsetMap[habitUUID] == nil {
-                habitLastCheckInOffsetMap[habitUUID] = checkInDateOffset
-            }
-            addCheckInToHabitDayReport(
-                type: checkIn.type,
-                value: checkIn.value,
-                habitDayReport: &habitDailyReportMap[habitUUID, default: [:]][checkInDateOffset, default: [:]]
-            )
-        }
-
-        habitFirstCheckInOffsetMap = CheckIn.getHabitFirstCheckInMap(context: viewContext).mapValues {
-            firstCheckInDate in
-            Calendar.current.dateComponents(
-                [.day],
-                from: startDate,
-                to: firstCheckInDate
-            ).day ?? 0
-        }
-
-        for habit in habits {
-            if let habitUUID = habit.uuid, let firstCheckInOffset = getHabitFirstCheckIn(habit: habit) {
-                // add inactive days (after first check in) to daily report
-                if habit.hasInactiveDaysOfWeek {
-                    for dateOffset in ((firstCheckInOffset + 1)..<dateCount) {
-                        let dayOffset = DayOfWeek.offset(addingDays: dateOffset, to: startDayOffset)
-                        if !habit.isActiveOnDay(dayOffset) {
-                            addCheckInToHabitDayReport(
-                                type: .dayOff,
-                                habitDayReport: &habitDailyReportMap[habitUUID, default: [:]][dateOffset, default: [:]]
-                            )
-                        }
-                    }
-                }
-                // add cooldown days after most recent check in to daily report
-                if habit.checkInCooldownDays > 0, let lastCheckInOffset = habitLastCheckInOffsetMap[habitUUID] {
-                    let firstCooldownOffset = lastCheckInOffset + 1
-                    let lastCooldownOffset = min(lastCheckInOffset + 1 + Int(habit.checkInCooldownDays), dateCount)
-                    for dateOffset in (firstCooldownOffset..<lastCooldownOffset) {
-                        addCheckInToHabitDayReport(
-                            type: .dayOff,
-                            habitDayReport: &habitDailyReportMap[habitUUID, default: [:]][dateOffset, default: [:]]
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    func getHabitFirstCheckIn(habit: Habit) -> Int? {
-        guard let habitUUID = habit.uuid else { return nil }
-        return habitFirstCheckInOffsetMap[habitUUID]
-    }
-
-    func getHabitDayReport(habit: Habit, dateOffset: DateOffset) -> HabitDayReport {
-        guard let habitUUID = habit.uuid else { return [:] }
-        return habitDailyReportMap[habitUUID]?[dateOffset] ?? [:]
-    }
-
-    func getIsBeforeHabitFirstCheckIn(habit: Habit, dateOffset: DateOffset) -> Bool {
-        guard let firstCheckInOffset = getHabitFirstCheckIn(habit: habit) else { return true }
-        return dateOffset < firstCheckInOffset
     }
 
     func anyCheckInsToday(habit: Habit) -> Bool {
-        return getHabitDayReport(habit: habit, dateOffset: dateCount - 1).count > 0
+        return !report.row(for: habit).day(dateCount - 1).isEmpty
     }
 
     func getCellBgColor(forIndex index: Int) -> Color {
@@ -266,11 +187,12 @@ extension HabitListCheckInGridView {
 // MARK: - Grid Content
 extension HabitListCheckInGridView {
     @ViewBuilder func habitRow(habit: Habit, scrollWindowWidth: CGFloat) -> some View {
+        let row = report.row(for: habit)
         HStack(spacing: 0) {
             ForEach(0..<dateCount, id: \.self) { dateOffset in
                 habitDayContentCell(
-                    habitDayReport: getHabitDayReport(habit: habit, dateOffset: dateOffset),
-                    isBeforeHabitFirstCheckIn: getIsBeforeHabitFirstCheckIn(habit: habit, dateOffset: dateOffset),
+                    habitDayReport: row.day(dateOffset),
+                    isBeforeHabitFirstCheckIn: row.isBeforeFirstCheckIn(dateOffset),
                     dateOffset: dateOffset
                 )
             }
@@ -312,7 +234,7 @@ extension HabitListCheckInGridView {
                     habit: habit,
                     checkInDateOptions: checkInDateOptions,
                     showSnooze: !anyCheckInsToday(habit: habit),
-                    afterSuccess: { buildHabitCheckInMaps() },
+                    afterSuccess: { loadReport() },
                     onSuccessToast: { message in
                         toast = FancyToast(type: .success, message: message, duration: 2, tapToDismiss: true)
                     },
@@ -330,7 +252,7 @@ extension HabitListCheckInGridView {
     }
 
     @ViewBuilder func habitDayContentCell(
-        habitDayReport: HabitDayReport,
+        habitDayReport: GridReport.Day,
         isBeforeHabitFirstCheckIn: Bool,
         dateOffset: DateOffset
     ) -> some View {

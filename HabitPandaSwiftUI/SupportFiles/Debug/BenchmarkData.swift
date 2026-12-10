@@ -260,6 +260,7 @@
                         checkIn.createdAt = checkInSpec.createdAt
                         checkIn.typeRaw = checkInSpec.typeRaw
                         checkIn.valueRaw = checkInSpec.valueRaw
+                        habit.noteCheckIn(on: checkInSpec.checkInDate)
                     }
                     for reminderSpec in spec.reminders {
                         let reminder = Reminder(context: context)

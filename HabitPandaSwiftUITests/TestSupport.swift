@@ -48,6 +48,7 @@ struct TestStore {
         checkIn.checkInDate = date
         checkIn.typeRaw = type?.rawValue
         checkIn.valueRaw = value
+        habit.noteCheckIn(on: date)
         return checkIn
     }
 

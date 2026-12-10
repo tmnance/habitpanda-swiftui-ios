@@ -71,6 +71,41 @@ extension Habit {
         )
     }
 
+    // MARK: - First check-in date
+    // `firstCheckInDate` is the stored day of the habit's earliest check-in, of any type, so the grid knows where the
+    // habit starts without a query. Check-ins are only ever added or deleted, and only through the writes below,
+    // which keep it right; code that inserts check-ins another way (Admin, the seeders) calls `noteCheckIn(on:)`.
+
+    /// Keeps `firstCheckInDate` the earliest day: call it for each check-in inserted.
+    func noteCheckIn(on day: Date) {
+        if firstCheckInDate.map({ day < $0 }) ?? true {
+            firstCheckInDate = day
+        }
+    }
+
+    /// The day of the habit's earliest check-in among those `remaining` matches, for after a delete. The predicate
+    /// leaves out the deleted check-ins itself, since they are still in the store until the save.
+    private func earliestCheckInDay(remaining: NSPredicate, context: NSManagedObjectContext) throws -> Date? {
+        let request: NSFetchRequest<CheckIn> = CheckIn.fetchRequest()
+        request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            NSPredicate(format: "habit == %@", self), remaining,
+        ])
+        request.sortDescriptors = [NSSortDescriptor(key: "checkInDate", ascending: true)]
+        request.fetchLimit = 1
+        return try context.fetch(request).first?.checkInDate
+    }
+
+    /// Fills in the first check-in date of each habit that has none, from its check-ins: once for a store from
+    /// before the date was stored, and then only for habits never checked in. Run at launch; saves if it changed any.
+    static func fillMissingFirstCheckInDates(context: NSManagedObjectContext) throws {
+        let request: NSFetchRequest<Habit> = Habit.fetchRequest()
+        request.predicate = NSPredicate(format: "firstCheckInDate == nil")
+        for habit in try context.fetch(request) {
+            habit.firstCheckInDate = try habit.earliestCheckInDay(remaining: NSPredicate(value: true), context: context)
+        }
+        try PersistenceController.save(context: context)
+    }
+
     // MARK: - Writes
     // Each is one user action: it changes its rows and saves once. The caller shows the error and, after a check-in
     // or a deleted habit, refreshes the reminders' notifications.
@@ -82,13 +117,30 @@ extension Habit {
         context: NSManagedObjectContext
     ) throws {
         guard let habitUUID = uuid else { return }
-        let checkInsToDelete = CheckIn.getAll(
-            forHabitUUIDs: [habitUUID],
-            toEndDate: throughDate.map { calendar.startOfDay(for: $0) },
-            context: context
-        )
+        let lastDay = throughDate.map { calendar.startOfDay(for: $0) }
+        let checkInsToDelete = CheckIn.getAll(forHabitUUIDs: [habitUUID], toEndDate: lastDay, context: context)
         for checkIn in checkInsToDelete {
             context.delete(checkIn)
+        }
+        if let lastDay {
+            if let first = firstCheckInDate, first <= lastDay {
+                firstCheckInDate = try earliestCheckInDay(
+                    remaining: NSPredicate(format: "checkInDate > %@", lastDay as NSDate), context: context)
+            }
+        } else {
+            firstCheckInDate = nil
+        }
+        try PersistenceController.save(context: context)
+    }
+
+    /// Deletes the given check-ins of this habit.
+    func deleteCheckIns(_ checkIns: [CheckIn], context: NSManagedObjectContext) throws {
+        for checkIn in checkIns {
+            context.delete(checkIn)
+        }
+        if let first = firstCheckInDate, checkIns.contains(where: { ($0.checkInDate ?? .distantFuture) <= first }) {
+            firstCheckInDate = try earliestCheckInDay(
+                remaining: NSPredicate(format: "NOT (SELF IN %@)", argumentArray: [checkIns]), context: context)
         }
         try PersistenceController.save(context: context)
     }
@@ -128,6 +180,7 @@ extension Habit {
         checkIn.checkInDate = day
         checkIn.typeRaw = type.rawValue
         checkIn.valueRaw = value
+        noteCheckIn(on: day)
     }
 
     /// Deletes the habit, with its check-ins and reminders, and closes the gap it leaves in the order.

@@ -168,6 +168,7 @@ struct PersistenceController {
 
         do {
             try PersistenceController.save(context: viewContext)
+            try Habit.fillMissingFirstCheckInDates(context: viewContext)
         } catch {
             print(error.localizedDescription)
             // Replace this implementation with code to handle the error appropriately.
@@ -222,6 +223,11 @@ struct PersistenceController {
         }
         if !inMemory {
             seedInitialDataIfNeeded()
+            do {
+                try Habit.fillMissingFirstCheckInDates(context: container.viewContext)
+            } catch {
+                print("Error filling in first check-in dates: \(error)")
+            }
         }
     }
 

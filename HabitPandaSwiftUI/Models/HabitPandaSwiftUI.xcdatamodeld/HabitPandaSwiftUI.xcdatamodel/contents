@@ -13,6 +13,7 @@
         <attribute name="checkInCooldownDays" optional="YES" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>
         <attribute name="checkInTypeRaw" optional="YES" attributeType="String"/>
         <attribute name="createdAt" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="firstCheckInDate" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
         <attribute name="frequencyPerWeek" attributeType="Integer 32" defaultValueString="1" usesScalarValueType="YES"/>
         <attribute name="name" attributeType="String"/>
         <attribute name="order" optional="YES" attributeType="Integer 32" defaultValueString="0" usesScalarValueType="YES"/>

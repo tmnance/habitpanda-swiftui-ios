@@ -190,11 +190,8 @@ struct HabitDetailsCheckInsView: View {
 
     private func delete(offsets: IndexSet) {
         withAnimation {
-            for offset in offsets {
-                viewContext.delete(checkIns[offset])
-            }
             do {
-                try PersistenceController.save(context: viewContext)
+                try habit.deleteCheckIns(offsets.map { checkIns[$0] }, context: viewContext)
             } catch {
                 toast = FancyToast.errorMessage(error.localizedDescription)
             }

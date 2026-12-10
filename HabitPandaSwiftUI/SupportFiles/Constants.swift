@@ -67,10 +67,6 @@ struct Constants {
         case asc, desc
     }
 
-    enum FirstOrLast: String {
-        case first, last
-    }
-
     enum ViewInteractionMode {
         case add, edit
     }

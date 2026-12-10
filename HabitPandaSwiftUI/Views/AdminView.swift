@@ -467,6 +467,7 @@ extension AdminView {
         checkInToSave.checkInDate = checkInDate ?? createdAt.stripTime()
         checkInToSave.typeRaw = typeRaw
         checkInToSave.valueRaw = valueRaw
+        habit.noteCheckIn(on: checkInToSave.checkInDate!)
 
         return checkInToSave
     }
