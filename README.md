@@ -4,8 +4,9 @@ HabitPanda is a simple iOS app built using SwiftUI that helps you track your dai
 
 ## Requirements
 
-- Xcode 14.0+
-- iOS 15.0 or later
+- Xcode 27 or later
+- iOS 27 or later, on iPhone
+- [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`)
 
 ## Getting Started
 
@@ -15,8 +16,8 @@ To install and run the app, follow these steps:
 
 	git clone https://github.com/tmnance/habitpanda-swiftui-ios.git
 
-2. Open `HabitPandaSwiftUI.xcodeproj` in Xcode.
-3. Build and run the app.
+2. Run `make open`. It generates `HabitPandaSwiftUI.xcodeproj` from `project.yml` and opens it in Xcode. The project file isn't checked in: change `project.yml` and run `make project` instead of editing it.
+3. Build and run the app, or run `make run` to build and launch it in the simulator. `make help` lists the other commands.
 
 ## Features
 

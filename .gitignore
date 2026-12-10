@@ -68,6 +68,9 @@ fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
 
+# Generated from project.yml by XcodeGen (`make project`).
+HabitPandaSwiftUI.xcodeproj/
+
 # Copies of the iPhone's store made by `make backup`. They are the owner's habit history.
 /Backups/
 

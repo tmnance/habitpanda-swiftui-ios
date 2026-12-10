@@ -1,4 +1,5 @@
 # HabitPanda command-line workflow. `make help` lists the targets.
+# The Xcode project is generated from project.yml; targets that need it regenerate it when stale.
 #
 # Written for the GNU Make 3.81 that ships with macOS: no .ONESHELL or .SHELLFLAGS, so every
 # multi-step recipe is one shell line that starts with $(STRICT). Without pipefail, a failed
@@ -25,22 +26,26 @@ PRETTY := $(if $(shell command -v xcbeautify),| xcbeautify --quiet,)
 # Where `make backup` keeps its copies of the phone's store. Gitignored: it is the owner's habit history.
 BACKUPS ?= Backups
 
-.PHONY: help open lsp build run device backup format lint clean
+.PHONY: help project open lsp build run device backup format lint clean
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-10s %s\n", $$1, $$2}'
 
-open: ## Open the project in Xcode
+$(PROJECT)/project.pbxproj: project.yml
+	xcodegen generate --quiet
+	touch $@
+
+project: ## Regenerate HabitPandaSwiftUI.xcodeproj from project.yml
+	xcodegen generate --quiet
+	touch $(PROJECT)/project.pbxproj
+
+open: $(PROJECT)/project.pbxproj ## Open the project in Xcode
 	open $(PROJECT)
 
-# With no destination, xcodebuild picks "My Mac (Designed for iPhone)" for this project and reports no settings,
-# which xcode-build-server cannot read. The recipe finds the DerivedData folder itself.
-lsp: ## Write buildServer.json so VS Code's Swift extension indexes the app (build once first)
-	$(STRICT) symroot=$$($(XCODEBUILD) -showBuildSettings -json -destination "generic/platform=iOS Simulator" 2>/dev/null \
-	  | jq -r '.[0].buildSettings.SYMROOT'); \
-	xcode-build-server config -workspace "$(CURDIR)/$(PROJECT)/project.xcworkspace" -scheme $(SCHEME) --build_root "$${symroot%/Build/Products}"
+lsp: $(PROJECT)/project.pbxproj ## Write buildServer.json so VS Code's Swift extension indexes the app (build once first)
+	xcode-build-server config -project $(PROJECT) -scheme $(SCHEME)
 
-build: ## Build the app for the simulator
+build: $(PROJECT)/project.pbxproj ## Build the app for the simulator
 	$(STRICT) udid=$$(scripts/sim-udid.sh "$(SIM)"); \
 	$(XCODEBUILD) -destination "id=$$udid" build $(PRETTY)
 
@@ -56,7 +61,7 @@ run: build ## Build, install and launch on the simulator
 
 # Installs over the app on the phone and keeps its data, which the new build then opens. If the Core Data
 # model changed since the phone's build, run `make backup` first.
-device: ## Build, install and launch on a connected iPhone
+device: $(PROJECT)/project.pbxproj ## Build, install and launch on a connected iPhone
 	$(STRICT) dev=$(or $(DEVICE),$$(scripts/device-udid.sh)); \
 	$(XCODEBUILD) -destination "platform=iOS,id=$$dev" -allowProvisioningUpdates build $(PRETTY); \
 	app=$$(scripts/app-path.sh $(PROJECT) $(SCHEME) "platform=iOS,id=$$dev"); \
@@ -73,5 +78,5 @@ format: ## Format Swift sources in place (swift-format, .swift-format config)
 lint: ## Check formatting and lint rules without changing files
 	swift format lint --strict --recursive --parallel $(SWIFT_PATHS)
 
-clean: ## Remove build products
+clean: $(PROJECT)/project.pbxproj ## Remove build products
 	$(STRICT) $(XCODEBUILD) clean $(PRETTY)

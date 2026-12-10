@@ -1,0 +1,79 @@
+# XcodeGen spec. This file is the source of truth for the Xcode project.
+# HabitPandaSwiftUI.xcodeproj is generated from it and gitignored: run `make project` after editing.
+# Don't change settings in Xcode's GUI; they are lost on the next generate.
+# Adding, moving or deleting files under HabitPandaSwiftUI/ needs no regenerate (synchronized folder).
+name: HabitPandaSwiftUI
+
+options:
+  bundleIdPrefix: nyc.tmn
+  deploymentTarget:
+    iOS: "27.0"
+  developmentLanguage: en
+  xcodeVersion: "27.2"
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: 4B74LG3RTF
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    # Zero warnings is a gate (CLAUDE.md): a warning fails the build.
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    # Matches the Xcode 27 new-project template.
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CLANG_CXX_LANGUAGE_STANDARD: gnu++20
+  configs:
+    Release:
+      VALIDATE_PRODUCT: YES
+
+targets:
+  HabitPandaSwiftUI:
+    type: application
+    platform: iOS
+    sources:
+      - path: HabitPandaSwiftUI
+        type: syncedFolder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nyc.tmn.HabitPandaSwiftUI
+        # XcodeGen's app preset sets the legacy "iPhone Developer" name here.
+        CODE_SIGN_IDENTITY: Apple Development
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UILaunchStoryboardName: LaunchScreen.storyboard
+        INFOPLIST_KEY_UIStatusBarStyle: ""
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: NO
+        # Preview-only assets, left out of archives.
+        DEVELOPMENT_ASSET_PATHS: "\"HabitPandaSwiftUI/Preview Content\""
+        ENABLE_PREVIEWS: YES
+
+schemes:
+  HabitPandaSwiftUI:
+    build:
+      targets:
+        HabitPandaSwiftUI: all
+    run:
+      config: Debug
+      environmentVariables:
+        IDEPreferLogStreaming: "YES"
+    test:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
