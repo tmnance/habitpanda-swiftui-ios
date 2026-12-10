@@ -16,6 +16,7 @@ Status, open decisions and ideas are in the backlog: the HabitPanda hub in the o
 | `make open` | Open the generated project in Xcode. |
 | `make lsp` | Write `buildServer.json` for VS Code's Swift extension (build once first). |
 | `make test` | Build and run the tests on that simulator, hosted by the app. |
+| `make bench` | Measure the SQL, CPU time and memory of each main action on 1 and 10 years of synthetic data in that simulator (about 15 minutes). The report goes to `Benchmarks/Results/`. |
 | `make lint` / `make format` | `swift-format` with `.swift-format`. Run `make format` after editing Swift. |
 | `make check` | Lint, then build and test. Run it before calling a change done. |
 | `make clean` | Remove build products. |
@@ -28,6 +29,7 @@ Warnings are errors. Fix the cause; do not silence it.
 * `project.yml` (XcodeGen) is the project's source of truth. `HabitPandaSwiftUI.xcodeproj` is generated and gitignored: never edit it or change settings in Xcode's GUI; change `project.yml` and run `make project`.
 * `HabitPandaSwiftUI/` and `HabitPandaSwiftUITests/` are synchronized folders: adding, moving or deleting a file there needs no regenerate. `Models/` (Core Data classes and the model), `SupportFiles/` (persistence, notifications, routing, helpers), `Views/`.
 * The Core Data model is `Models/HabitPandaSwiftUI.xcdatamodeld`: one unversioned model with class codegen. Entities: `Habit`, `CheckIn`, `Reminder`, `TimeWindow`. `PersistenceController` loads it once and shares it with every container; two copies of the model leave `Habit(context:)` unable to find its entity.
+* `Benchmarks/` is the benchmark harness: its own XcodeGen project of UI tests that drive the installed app, with XCTest because UI automation and `measure(metrics:)` exist only there. Its data is `BenchmarkData` (`SupportFiles/Debug/`, DEBUG only), which replaces the store only in the simulator and only at a launch with `-benchmarkSeedYears`.
 * Bundle ID `nyc.tmn.HabitPandaSwiftUI`, team `4B74LG3RTF`, automatic signing. The phone shows the app as HabitPanda (`CFBundleDisplayName` in `project.yml`); the target, module and bundle ID keep the HabitPandaSwiftUI name, and changing the bundle ID would leave the phone's data behind.
 * Version 0.x until release (`MARKETING_VERSION`), apart from the older App Store app's versions.
 * Refer to code by file and symbol, not line number.

@@ -12,6 +12,13 @@ import SwiftUI
 struct HabitPandaSwiftUIApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
+    init() {
+        // `make bench` launches the simulator's app with -benchmarkSeedYears to replace its data (BenchmarkData).
+        #if DEBUG && targetEnvironment(simulator)
+            BenchmarkData.seedIfRequested()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             TabView {

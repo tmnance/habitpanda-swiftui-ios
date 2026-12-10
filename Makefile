@@ -11,7 +11,7 @@ SHELL := /bin/bash
 PROJECT   := HabitPandaSwiftUI.xcodeproj
 SCHEME    := HabitPandaSwiftUI
 BUNDLE_ID := nyc.tmn.HabitPandaSwiftUI
-SWIFT_PATHS := HabitPandaSwiftUI HabitPandaSwiftUITests
+SWIFT_PATHS := HabitPandaSwiftUI HabitPandaSwiftUITests Benchmarks
 
 # Simulator model, created on the newest iOS runtime if missing. Same 402 x 874 pt screen as the owner's
 # iPhone 16 Pro, but a simulator of its own, so it stays free while WorkoutPanda uses the iPhone 16 Pro one.
@@ -26,7 +26,11 @@ PRETTY := $(if $(shell command -v xcbeautify),| xcbeautify --quiet,)
 # Where `make backup` keeps its copies of the phone's store. Gitignored: it is the owner's habit history.
 BACKUPS ?= Backups
 
-.PHONY: help project open lsp build test run device backup format lint check clean
+# Years of synthetic data `make bench` measures, and the name its report gets in Benchmarks/Results.
+BENCH_YEARS ?= 1 10
+BENCH_LABEL ?= $(shell git rev-parse --short HEAD)
+
+.PHONY: help project open lsp build test bench run device backup format lint check clean
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-10s %s\n", $$1, $$2}'
@@ -53,6 +57,11 @@ build: $(PROJECT)/project.pbxproj ## Build the app for the simulator
 test: $(PROJECT)/project.pbxproj ## Run the tests on the simulator
 	$(STRICT) udid=$$(scripts/sim-udid.sh "$(SIM)"); \
 	$(XCODEBUILD) -destination "id=$$udid" test $(PRETTY)
+
+# Replaces the simulator app's data with synthetic data and measures it; the phone is never touched. Takes about
+# 15 minutes. Compare runs made on the same Mac, ideally the same day (Benchmarks/Results).
+bench: $(PROJECT)/project.pbxproj ## Measure SQL, CPU time and memory per action on 1 and 10 years of synthetic data
+	$(STRICT) scripts/bench.sh "$(SIM)" "$(BENCH_YEARS)" "$(BENCH_LABEL)"
 
 # The simulator keeps its own store, apart from the phone's. To fill it, use About > Admin (DEBUG builds).
 # Xcode 27 shows simulators in DeviceHub; older Xcodes in Simulator.app. Showing the window is optional.

@@ -1,0 +1,314 @@
+#if DEBUG
+    import CoreData
+    import Foundation
+    import OSLog
+
+    // The synthetic data `make bench` measures against (Benchmarks/, scripts/bench.sh): ten habits of every check-in
+    // type over a given number of years, ending yesterday. The same seed gives the same data, so measurements taken
+    // before and after a change compare like with like. Making the data touches no store; only the simulator
+    // replaces its store with it, and only when launched with `-benchmarkSeedYears <n>`.
+    enum BenchmarkData {
+        struct Dataset: Equatable {
+            var timeWindows: [TimeWindowSpec]
+            var habits: [HabitSpec]
+
+            var checkInCount: Int { habits.reduce(0) { $0 + $1.checkIns.count } }
+            var reminderCount: Int { habits.reduce(0) { $0 + $1.reminders.count } }
+        }
+
+        struct TimeWindowSpec: Equatable {
+            let uuid: UUID
+            let name: String
+            let emoji: String
+            let order: Int
+        }
+
+        struct HabitSpec: Equatable {
+            let uuid: UUID
+            let name: String
+            let order: Int
+            let frequencyPerWeek: Int
+            let activeDays: [Int]
+            let cooldownDays: Int
+            let type: CheckInType
+            let timeWindowOrders: [Int]
+            let createdAt: Date
+            var checkIns: [CheckInSpec]
+            var reminders: [ReminderSpec]
+        }
+
+        struct CheckInSpec: Equatable {
+            let uuid: UUID
+            let checkInDate: Date
+            let createdAt: Date
+            let typeRaw: String
+            let valueRaw: String?
+        }
+
+        struct ReminderSpec: Equatable {
+            let uuid: UUID
+            let hour: Int
+            let minute: Int
+            let days: [Int]
+        }
+
+        private struct Template {
+            let name: String
+            let type: CheckInType
+            let frequencyPerWeek: Int
+            let activeDays: [Int]
+            let cooldownDays: Int
+            let timeWindowOrders: [Int]
+            // The chance of a check-in on an active day out of cooldown.
+            let rate: Double
+            let reminderTimes: [(hour: Int, minute: Int)]
+        }
+
+        private static let everyDay = Array(0...6)
+        private static let weekdays = Array(1...5)
+
+        // Five Morning habits are due every day, so Current Focus always has check-ins to offer.
+        private static let templates: [Template] = [
+            Template(
+                name: "Make the bed", type: .success, frequencyPerWeek: 7, activeDays: everyDay, cooldownDays: 0,
+                timeWindowOrders: [0], rate: 0.9, reminderTimes: [(7, 30)]),
+            Template(
+                name: "Take vitamins", type: .success, frequencyPerWeek: 7, activeDays: everyDay, cooldownDays: 0,
+                timeWindowOrders: [0], rate: 0.85, reminderTimes: []),
+            Template(
+                name: "Meditate", type: .success, frequencyPerWeek: 5, activeDays: everyDay, cooldownDays: 0,
+                timeWindowOrders: [0, 2], rate: 0.7, reminderTimes: [(7, 0), (21, 0)]),
+            Template(
+                name: "Stretch", type: .success, frequencyPerWeek: 4, activeDays: everyDay, cooldownDays: 0,
+                timeWindowOrders: [0], rate: 0.6, reminderTimes: []),
+            Template(
+                name: "Journal", type: .sentimentEmoji, frequencyPerWeek: 7, activeDays: everyDay, cooldownDays: 0,
+                timeWindowOrders: [0, 2], rate: 0.75, reminderTimes: []),
+            Template(
+                name: "Run", type: .successOrFailure, frequencyPerWeek: 3, activeDays: [1, 3, 5], cooldownDays: 1,
+                timeWindowOrders: [0], rate: 0.8, reminderTimes: [(6, 30)]),
+            Template(
+                name: "Deep work block", type: .letterGrade, frequencyPerWeek: 5, activeDays: weekdays,
+                cooldownDays: 0, timeWindowOrders: [1], rate: 0.85, reminderTimes: []),
+            Template(
+                name: "Call family", type: .success, frequencyPerWeek: 1, activeDays: everyDay, cooldownDays: 3,
+                timeWindowOrders: [1], rate: 0.3, reminderTimes: []),
+            Template(
+                name: "No-TV night", type: .successOrFailure, frequencyPerWeek: 2, activeDays: weekdays,
+                cooldownDays: 0, timeWindowOrders: [2], rate: 0.5, reminderTimes: []),
+            Template(
+                name: "Read", type: .success, frequencyPerWeek: 6, activeDays: everyDay, cooldownDays: 0,
+                timeWindowOrders: [2], rate: 0.7, reminderTimes: [(21, 30)]),
+        ]
+
+        // `years` of check-ins up to the day before `today`. The seed is fixed: only `today` moves the data, by
+        // shifting which weekdays fall where.
+        static func make(years: Int, today: Date, calendar: Calendar) -> Dataset {
+            var random = SplitMix64(seed: 20_261_210)
+            let today = calendar.startOfDay(for: today)
+            let start = calendar.date(byAdding: .year, value: -years, to: today) ?? today
+            var days: [Date] = []
+            var day = start
+            while day < today {
+                days.append(day)
+                day = calendar.date(byAdding: .day, value: 1, to: day) ?? today
+            }
+
+            let timeWindows = [("Morning", "🌅"), ("Afternoon", "🌤️"), ("Evening", "🌙")].enumerated().map {
+                TimeWindowSpec(uuid: random.uuid(), name: $1.0, emoji: $1.1, order: $0)
+            }
+
+            let habits = templates.enumerated().map { order, template in
+                var habit = HabitSpec(
+                    uuid: random.uuid(),
+                    name: template.name,
+                    order: order,
+                    frequencyPerWeek: template.frequencyPerWeek,
+                    activeDays: template.activeDays,
+                    cooldownDays: template.cooldownDays,
+                    type: template.type,
+                    timeWindowOrders: template.timeWindowOrders,
+                    createdAt: calendar.date(byAdding: .hour, value: 8, to: start) ?? start,
+                    checkIns: [],
+                    reminders: template.reminderTimes.map {
+                        ReminderSpec(uuid: random.uuid(), hour: $0.hour, minute: $0.minute, days: template.activeDays)
+                    }
+                )
+                var lastCheckInDayIndex: Int?
+                for (dayIndex, day) in days.enumerated() {
+                    let dayOffset = DayOfWeek.convertWeekdayToOffset(calendar.component(.weekday, from: day))
+                    guard template.activeDays.contains(dayOffset) else { continue }
+                    if let last = lastCheckInDayIndex, dayIndex - last <= template.cooldownDays { continue }
+                    let roll = random.unit()
+                    if roll < 0.02 {
+                        habit.checkIns.append(checkIn(on: day, type: .dayOff, value: nil, calendar, &random))
+                        continue
+                    }
+                    guard roll < 0.02 + template.rate else { continue }
+                    // Now and then a second check-in on the same day, which the app allows.
+                    let count = random.unit() < 0.05 ? 2 : 1
+                    for _ in 0..<count {
+                        let value = checkInValue(for: template.type, &random)
+                        habit.checkIns.append(checkIn(on: day, type: template.type, value: value, calendar, &random))
+                    }
+                    lastCheckInDayIndex = dayIndex
+                }
+                return habit
+            }
+
+            return Dataset(timeWindows: timeWindows, habits: habits)
+        }
+
+        private static func checkInValue(for type: CheckInType, _ random: inout SplitMix64) -> String? {
+            switch type {
+            case .successOrFailure: return random.unit() < 0.25 ? "❌" : "✅"
+            case .letterGrade, .sentimentEmoji: return random.pick(type.options)
+            case .success, .dayOff: return nil
+            }
+        }
+
+        // Most check-ins are logged on the day, between 7:00 and 21:00; one in ten the next morning.
+        private static func checkIn(
+            on day: Date,
+            type: CheckInType,
+            value: String?,
+            _ calendar: Calendar,
+            _ random: inout SplitMix64
+        ) -> CheckInSpec {
+            let minutes = random.unit() < 0.1 ? 33 * 60 : 7 * 60 + Int(random.next() % (14 * 60))
+            return CheckInSpec(
+                uuid: random.uuid(),
+                checkInDate: day,
+                createdAt: calendar.date(byAdding: .minute, value: minutes, to: day) ?? day,
+                typeRaw: type.rawValue,
+                valueRaw: value
+            )
+        }
+
+        #if targetEnvironment(simulator)
+            // Called at launch. Replaces everything in the store, so it runs only in the simulator and only when
+            // asked: the phone's store is never touched, even by a DEBUG build.
+            static func seedIfRequested() {
+                let years = UserDefaults.standard.integer(forKey: "benchmarkSeedYears")
+                guard years > 0 else { return }
+                let calendar = Calendar.current
+                let today = calendar.startOfDay(for: Date())
+                let dataset = make(years: years, today: today, calendar: calendar)
+                do {
+                    try replaceStore(with: dataset, context: PersistenceController.shared.container.viewContext)
+                } catch {
+                    fatalError("Couldn't seed the benchmark data: \(error)")
+                }
+                // Yesterday's windows are all finished, so Current Focus opens on today's first window.
+                MostRecentTimeWindowStore.shared.reset()
+                if let lastWindow = dataset.timeWindows.last,
+                    let yesterday = calendar.date(byAdding: .day, value: -1, to: today)
+                {
+                    MostRecentTimeWindowStore.shared.markCompleted(timeWindowID: lastWindow.uuid, on: yesterday)
+                }
+                Logger(subsystem: "nyc.tmn.HabitPandaSwiftUI", category: "benchmark").notice(
+                    """
+                    BENCH SEEDED years=\(years) habits=\(dataset.habits.count) \
+                    checkIns=\(dataset.checkInCount) reminders=\(dataset.reminderCount) \
+                    timeWindows=\(dataset.timeWindows.count)
+                    """
+                )
+            }
+
+            private static func replaceStore(with dataset: Dataset, context: NSManagedObjectContext) throws {
+                // Check-ins and reminders go in bulk. The few habits and time windows go through the context, which
+                // also empties the table that joins them.
+                for entityName in ["CheckIn", "Reminder"] {
+                    let fetch = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
+                    try context.execute(NSBatchDeleteRequest(fetchRequest: fetch))
+                }
+                context.reset()
+                for habit in Habit.getAll(context: context) {
+                    context.delete(habit)
+                }
+                for timeWindow in TimeWindow.getAll(context: context) {
+                    context.delete(timeWindow)
+                }
+                try context.save()
+
+                var timeWindowsByOrder: [Int: TimeWindow] = [:]
+                for spec in dataset.timeWindows {
+                    let timeWindow = TimeWindow(context: context)
+                    timeWindow.uuid = spec.uuid
+                    timeWindow.name = spec.name
+                    timeWindow.emoji = spec.emoji
+                    timeWindow.order = Int32(spec.order)
+                    timeWindow.applicableDayIndexes = Array(0...6)
+                    timeWindowsByOrder[spec.order] = timeWindow
+                }
+                for spec in dataset.habits {
+                    let habit = Habit(context: context)
+                    habit.uuid = spec.uuid
+                    habit.name = spec.name
+                    habit.order = Int32(spec.order)
+                    habit.frequencyPerWeek = Int32(spec.frequencyPerWeek)
+                    habit.applicableDayIndexes = spec.activeDays
+                    habit.checkInCooldownDays = Int32(spec.cooldownDays)
+                    habit.checkInTypeRaw = spec.type.rawValue
+                    habit.createdAt = spec.createdAt
+                    habit.timeWindows = NSSet(array: spec.timeWindowOrders.compactMap { timeWindowsByOrder[$0] })
+                    for checkInSpec in spec.checkIns {
+                        let checkIn = CheckIn(context: context)
+                        checkIn.uuid = checkInSpec.uuid
+                        checkIn.habit = habit
+                        checkIn.checkInDate = checkInSpec.checkInDate
+                        checkIn.createdAt = checkInSpec.createdAt
+                        checkIn.typeRaw = checkInSpec.typeRaw
+                        checkIn.valueRaw = checkInSpec.valueRaw
+                    }
+                    for reminderSpec in spec.reminders {
+                        let reminder = Reminder(context: context)
+                        reminder.uuid = reminderSpec.uuid
+                        reminder.habit = habit
+                        reminder.createdAt = spec.createdAt
+                        reminder.hour = Int32(reminderSpec.hour)
+                        reminder.minute = Int32(reminderSpec.minute)
+                        reminder.frequencyDays = reminderSpec.days
+                        reminder.isEnabled = true
+                    }
+                }
+                try context.save()
+            }
+        #endif
+    }
+
+    // A small, fast generator with a fixed seed (SplitMix64), so the data is the same on every run.
+    struct SplitMix64 {
+        private var state: UInt64
+
+        init(seed: UInt64) {
+            state = seed
+        }
+
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+
+        // A number in 0 ..< 1.
+        mutating func unit() -> Double {
+            Double(next() >> 11) / Double(UInt64(1) << 53)
+        }
+
+        mutating func pick<Element>(_ elements: [Element]) -> Element {
+            elements[Int(next() % UInt64(elements.count))]
+        }
+
+        mutating func uuid() -> UUID {
+            let high = next()
+            let low = next()
+            let bytes = (0..<16).map { index in
+                UInt8(truncatingIfNeeded: (index < 8 ? high : low) >> (8 * UInt64(index % 8)))
+            }
+            return bytes.withUnsafeBufferPointer { NSUUID(uuidBytes: $0.baseAddress) as UUID }
+        }
+    }
+#endif

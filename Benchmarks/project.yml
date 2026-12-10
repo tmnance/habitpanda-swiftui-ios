@@ -1,0 +1,52 @@
+# XcodeGen spec for the benchmark harness that `make bench` runs (scripts/bench.sh). It is its own project so the
+# app's scheme and `make check` stay as they are. The tests drive the installed app by bundle ID; BenchmarkHost is
+# an empty app only because a UI test bundle needs one. HabitPandaBenchmarks.xcodeproj is generated and gitignored.
+name: HabitPandaBenchmarks
+
+options:
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "27.2"
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    # No MainActor default here, unlike the app: XCTestCase's initializers are nonisolated, so a test class under
+    # that default can't override them. The test classes and AppDriver say @MainActor instead.
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    GENERATE_INFOPLIST_FILE: YES
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGNING_REQUIRED: NO
+
+targets:
+  BenchmarkHost:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nyc.tmn.HabitPandaBenchmarks.host
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+
+  HabitPandaBenchmarks:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: BenchmarkHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: nyc.tmn.HabitPandaBenchmarks
+        TEST_TARGET_NAME: BenchmarkHost
+
+schemes:
+  HabitPandaBenchmarks:
+    build:
+      targets:
+        BenchmarkHost: all
+        HabitPandaBenchmarks: [test]
+    test:
+      config: Debug
+      targets: [HabitPandaBenchmarks]
