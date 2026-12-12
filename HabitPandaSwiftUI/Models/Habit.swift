@@ -54,7 +54,7 @@ extension Habit {
     }
 
     /// The day of the habit's earliest check-in from `day` on (from any day, with none), leaving out `deleted`: the
-    /// check-ins this action deletes, which a fetch may still return until the save.
+    /// check-ins this action is about to delete.
     private func earliestCheckInDay(
         from day: Date? = nil, leavingOut deleted: Set<PersistentIdentifier> = [], context: ModelContext
     ) throws -> Date? {
@@ -86,39 +86,55 @@ extension Habit {
     // MARK: - Writes
     // Each is one user action: it changes its rows and saves once. The caller shows the error and, after a check-in
     // or a deleted habit, refreshes the reminders' notifications.
+    //
+    // Two things keep a failure from leaving half an action behind. Each fetches what it needs before it changes
+    // anything, so a failed fetch leaves no changes waiting for the next save. And each deletes object by object:
+    // `ModelContext.delete(model:where:)` deletes the rows from the store at once, where a failed save can't roll
+    // them back.
 
-    /// Deletes the habit's check-ins through the given day, or all of them with no day. Through a day means before
-    /// the next one starts, so a check-in saved at another hour of that day goes too, as the Check-ins tab counts it.
+    /// Deletes the habit's check-ins through the given day, or all of them with no day, and returns how many. Through
+    /// a day means before the next one starts, so a check-in saved at another hour of that day goes too, as the
+    /// Check-ins tab counts it.
+    @discardableResult
     func removeCheckIns(
         throughDate: Date? = nil,
         calendar: Calendar = .current,
         context: ModelContext
-    ) throws {
+    ) throws -> Int {
         let habitID = persistentModelID
-        if let throughDate,
-            let nextDay = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: throughDate))
-        {
-            try context.delete(
-                model: CheckIn.self,
-                where: #Predicate { $0.habit.persistentModelID == habitID && $0.checkInDate < nextDay })
-            if let first = firstCheckInDate, first < nextDay {
-                firstCheckInDate = try earliestCheckInDay(from: nextDay, context: context)
-            }
+        let end: Date
+        if let throughDate {
+            let day = calendar.startOfDay(for: throughDate)
+            end = calendar.date(byAdding: .day, value: 1, to: day) ?? day
         } else {
-            try context.delete(model: CheckIn.self, where: #Predicate { $0.habit.persistentModelID == habitID })
-            firstCheckInDate = nil
+            end = .distantFuture
+        }
+        let checkIns = try context.fetch(
+            FetchDescriptor<CheckIn>(
+                predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.checkInDate < end }))
+        let firstLeft = try earliestCheckInDay(from: end, context: context)
+        for checkIn in checkIns {
+            context.delete(checkIn)
+        }
+        if firstCheckInDate != firstLeft {
+            firstCheckInDate = firstLeft
         }
         try context.saveAction()
+        return checkIns.count
     }
 
     /// Deletes the given check-ins of this habit.
     func deleteCheckIns(_ checkIns: [CheckIn], context: ModelContext) throws {
+        var firstLeft = firstCheckInDate
+        if let first = firstCheckInDate, checkIns.contains(where: { $0.checkInDate <= first }) {
+            firstLeft = try earliestCheckInDay(
+                leavingOut: Set(checkIns.map(\.persistentModelID)), context: context)
+        }
         for checkIn in checkIns {
             context.delete(checkIn)
         }
-        if let first = firstCheckInDate, checkIns.contains(where: { $0.checkInDate <= first }) {
-            firstCheckInDate = try earliestCheckInDay(
-                leavingOut: Set(checkIns.map(\.persistentModelID)), context: context)
+        if firstCheckInDate != firstLeft {
+            firstCheckInDate = firstLeft
         }
         try context.saveAction()
     }
@@ -163,12 +179,17 @@ extension Habit {
     }
 
     /// Deletes the habit, with its check-ins and reminders, and closes the gap it leaves in the order. A habit
-    /// doesn't list its check-ins, so they are deleted here by query; its reminders go with it by cascade.
+    /// doesn't list its check-ins, so they are fetched and deleted here; its reminders go with it by cascade.
     static func delete(_ habit: Habit, context: ModelContext) throws {
         let habitID = habit.persistentModelID
-        try context.delete(model: CheckIn.self, where: #Predicate { $0.habit.persistentModelID == habitID })
+        let checkIns = try context.fetch(
+            FetchDescriptor<CheckIn>(predicate: #Predicate { $0.habit.persistentModelID == habitID }))
+        let remaining = try context.fetch(FetchDescriptor(sortBy: inOrder))
+            .filter { $0.persistentModelID != habitID }
+        for checkIn in checkIns {
+            context.delete(checkIn)
+        }
         context.delete(habit)
-        let remaining = getAll(context: context).filter { $0.persistentModelID != habitID }
         for (order, habit) in remaining.enumerated() {
             habit.order = Int32(order)
         }

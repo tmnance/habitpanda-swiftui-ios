@@ -4,8 +4,8 @@ import Testing
 
 @testable import HabitPandaSwiftUI
 
-/// The Check-ins tab's bulk delete: what it counts from its list is what `Habit.removeCheckIns` deletes, by calendar
-/// day.
+/// The Check-ins tab's list, and its bulk delete: what the date sheet counts is what `Habit.removeCheckIns` deletes,
+/// by calendar day.
 @Suite struct CheckInsTabTests {
     let store = TestStore()
     let calendar = Calendar.newYork
@@ -32,12 +32,15 @@ import Testing
             store.makeCheckIn(for: habit, on: date, type: .success, value: nil)
         }
 
-        let checkIns = try listed(habit)
+        store.makeCheckIn(for: store.makeHabit(name: "Other"), on: day, type: .success, value: nil)
+        try store.save()
 
-        #expect(checkIns.count(onDay: day, calendar: calendar) == 2)
-        #expect(checkIns.count(onDay: at(15, on: day), calendar: calendar) == 2)
-        #expect(checkIns.count(throughDay: dayBefore, calendar: calendar) == 1)
-        #expect(checkIns.count(throughDay: day, calendar: calendar) == 3)
+        let days = try CheckIn.days(of: habit, context: store.context)
+
+        #expect(days.count(onDay: day, calendar: calendar) == 2)
+        #expect(days.count(onDay: at(15, on: day), calendar: calendar) == 2)
+        #expect(days.count(throughDay: dayBefore, calendar: calendar) == 1)
+        #expect(days.count(throughDay: day, calendar: calendar) == 3)
     }
 
     @Test func countsHoldAcrossDaylightSaving() throws {
@@ -45,10 +48,12 @@ import Testing
         let springForward = calendar.day(2026, 3, 8)  // 23 hours long in New York
         store.makeCheckIn(for: habit, on: at(22, on: springForward), type: .success, value: nil)
 
-        let checkIns = try listed(habit)
+        try store.save()
 
-        #expect(checkIns.count(onDay: springForward, calendar: calendar) == 1)
-        #expect(checkIns.count(onDay: calendar.adding(days: 1, to: springForward), calendar: calendar) == 0)
+        let days = try CheckIn.days(of: habit, context: store.context)
+
+        #expect(days.count(onDay: springForward, calendar: calendar) == 1)
+        #expect(days.count(onDay: calendar.adding(days: 1, to: springForward), calendar: calendar) == 0)
     }
 
     @Test func deletingThroughADayDeletesWhatTheTabCounted() throws {
@@ -57,11 +62,13 @@ import Testing
         for date in [calendar.adding(days: -1, to: day), day, at(1, on: day)] {
             store.makeCheckIn(for: habit, on: date, type: .success, value: nil)
         }
-        let counted = try listed(habit).count(throughDay: day, calendar: calendar)
+        try store.save()
+        let counted = try CheckIn.days(of: habit, context: store.context).count(throughDay: day, calendar: calendar)
 
-        try habit.removeCheckIns(throughDate: day, calendar: calendar, context: store.context)
+        let deleted = try habit.removeCheckIns(throughDate: day, calendar: calendar, context: store.context)
 
         #expect(counted == 3)
+        #expect(deleted == 3)
         #expect(try listed(habit) == [later])
         #expect(habit.firstCheckInDate == calendar.adding(days: 1, to: day))
     }

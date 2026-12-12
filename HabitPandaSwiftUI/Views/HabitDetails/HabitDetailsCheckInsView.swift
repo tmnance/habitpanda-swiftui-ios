@@ -16,11 +16,12 @@ struct HabitDetailsCheckInsView: View {
     /// The habit's whole history, newest first, in batches (`CheckIn.forCheckInsTab`): loaded on appear and after
     /// every save, so a check-in added from the details screen's menu shows too.
     @State private var list: CheckInsTabList?
-    private var checkIns: FetchResultsCollection<CheckIn>? { list?.checkIns }
 
     @State private var toast: FancyToast? = nil
     @State private var showBulkDeleteDialog = false
     @State private var showDatePicker = false
+    /// The days of the habit's check-ins, for the date sheet's counts: loaded once, as the sheet opens.
+    @State private var checkInDays: [Date] = []
     @State private var selectedDate = Date()
     @State private var includeSelectedDate = false
 
@@ -97,11 +98,7 @@ struct HabitDetailsCheckInsView: View {
                     Button("Delete All (\(checkIns.count))", role: .destructive) {
                         deleteCheckIns(throughDay: nil)
                     }
-                    Button("Delete Through Date") {
-                        selectedDate = Date.today
-                        includeSelectedDate = false
-                        showDatePicker = true
-                    }
+                    Button("Delete Through Date", action: openDatePicker)
                     Button("Cancel", role: .cancel) {}
                 }
             }
@@ -180,15 +177,27 @@ struct HabitDetailsCheckInsView: View {
         return subTitleText
     }
 
-    // The counts come from the list already loaded, by calendar day, as `Habit.removeCheckIns` deletes.
+    private func openDatePicker() {
+        do {
+            checkInDays = try CheckIn.days(of: habit, context: modelContext)
+        } catch {
+            toast = FancyToast.errorMessage(error.localizedDescription)
+            return
+        }
+        selectedDate = Date.today
+        includeSelectedDate = false
+        showDatePicker = true
+    }
+
+    // The sheet counts by calendar day, as `Habit.removeCheckIns` deletes.
 
     private func getIncludeCheckInsFromSelectedDateText() -> String {
-        let checkInCount = checkIns?.count(onDay: selectedDate, calendar: .current) ?? 0
+        let checkInCount = checkInDays.count(onDay: selectedDate, calendar: .current)
         return "Also delete the \(checkInCount) check-in\(checkInCount == 1 ? "" : "s") from this date?"
     }
 
     private func hasCheckInsOnSelectedDate() -> Bool {
-        (checkIns?.count(onDay: selectedDate, calendar: .current) ?? 0) > 0
+        checkInDays.count(onDay: selectedDate, calendar: .current) > 0
     }
 
     /// The selected day, or the day before it when the selected day's check-ins stay.
@@ -198,12 +207,12 @@ struct HabitDetailsCheckInsView: View {
     }
 
     private func getCheckInsDeletedThroughDateText() -> String {
-        let checkInCount = checkIns?.count(throughDay: lastDayToDelete, calendar: .current) ?? 0
+        let checkInCount = checkInDays.count(throughDay: lastDayToDelete, calendar: .current)
         return "\(checkInCount) check-in\(checkInCount == 1 ? "" : "s") will be deleted"
     }
 
     private func delete(offsets: IndexSet) {
-        guard let checkIns else { return }
+        guard let checkIns = list?.checkIns else { return }
         withAnimation {
             do {
                 try habit.deleteCheckIns(offsets.map { checkIns[$0] }, context: modelContext)
@@ -215,10 +224,9 @@ struct HabitDetailsCheckInsView: View {
 
     /// Deletes the check-ins through the given day, or all of them with no day.
     private func deleteCheckIns(throughDay lastDay: Date?) {
-        guard let checkIns else { return }
-        let checkInCount = lastDay.map { checkIns.count(throughDay: $0, calendar: .current) } ?? checkIns.count
+        let checkInCount: Int
         do {
-            try habit.removeCheckIns(throughDate: lastDay, context: modelContext)
+            checkInCount = try habit.removeCheckIns(throughDate: lastDay, context: modelContext)
         } catch {
             toast = FancyToast.errorMessage(error.localizedDescription)
             return

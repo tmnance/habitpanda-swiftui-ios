@@ -44,6 +44,9 @@ APP, TESTS, BENCHMARKS = "HabitPandaSwiftUI/", "HabitPandaSwiftUITests/", "Bench
 SWIFT_RULES = [
     ("Concurrency 1, the target is MainActor by default, so do not write it",
      lambda f: f.startswith((APP, TESTS)), re.compile(r"@MainActor\b")),
+    ("Structure, delete(model:where:) deletes at once, outside the save, so delete object by object",
+     lambda f: f.startswith(APP) and not f.endswith("/BenchmarkData.swift"),
+     re.compile(r"\bdelete\(model:|^\s*model: \w+\.self\b")),
     ("Testing, XCTest is only for Benchmarks/; tests use Swift Testing",
      lambda f: not f.startswith(BENCHMARKS), re.compile(r"\bimport\s+(?:\w+\s+)?XCTest\b")),
     ("Testing 2, dates come from Calendar.newYork and fixed days",

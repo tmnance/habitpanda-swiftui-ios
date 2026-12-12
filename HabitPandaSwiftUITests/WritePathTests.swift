@@ -103,6 +103,30 @@ import Testing
         #expect(try store.checkIns().isEmpty)
     }
 
+    @Test func deletingAHabitTakesItsRemindersAndLeavesItsTimeWindows() throws {
+        let doomed = store.makeHabit(name: "Doomed")
+        let kept = store.makeHabit(name: "Kept")
+        let shared = store.makeTimeWindow(name: "Morning", order: 0)
+        let own = store.makeTimeWindow(name: "Evening", order: 1)
+        doomed.timeWindows = [shared, own]
+        kept.timeWindows = [shared]
+        for habit in [doomed, doomed, kept] {
+            store.context.insert(Reminder(habit: habit))
+        }
+        store.makeCheckIn(for: doomed, on: day, type: .success, value: nil)
+        store.makeCheckIn(for: kept, on: day, type: .success, value: nil)
+        try store.save()
+
+        try Habit.delete(doomed, context: store.context)
+
+        #expect(Reminder.getAll(context: store.context).map(\.habit.name) == ["Kept"])
+        #expect(TimeWindow.getAll(context: store.context).map(\.name) == ["Morning", "Evening"])
+        #expect(shared.habits?.map(\.name) == ["Kept"])
+        #expect(own.habits?.isEmpty ?? true)
+        #expect(kept.orderedTimeWindows.map(\.name) == ["Morning"])
+        #expect(try store.checkIns().map(\.habit.name) == ["Kept"])
+    }
+
     /// A new check-in whose habit is deleted in the same save would point at nothing, so the whole save fails.
     @Test func aFailedSaveLeavesNothingBehind() throws {
         let habit = store.makeHabit()
@@ -120,6 +144,55 @@ import Testing
         #expect(habit.name == "Habit")
         #expect(Habit.getAll(context: store.context).map(\.name).sorted() == ["Doomed", "Habit"])
         #expect(try store.checkIns().isEmpty)
+    }
+
+    /// Makes the next save fail as above, so an action's own changes have to be rolled back with it.
+    func makeTheNextSaveFail() throws {
+        let doomed = store.makeHabit(name: "Doomed")
+        try store.save()
+        store.makeCheckIn(for: doomed, on: day, type: .success, value: nil)
+        store.context.delete(doomed)
+    }
+
+    @Test(arguments: [true, false]) func aFailedBulkDeleteKeepsTheCheckIns(throughADay: Bool) throws {
+        let habit = store.makeHabit()
+        let days = [-2, -1, 0].map { calendar.adding(days: $0, to: day) }
+        for day in days {
+            store.makeCheckIn(for: habit, on: day, type: .success, value: nil)
+        }
+        try makeTheNextSaveFail()
+        let list = try CheckIn.forCheckInsTab(habit: habit, context: store.context)
+
+        #expect(throws: (any Error).self) {
+            try habit.removeCheckIns(
+                throughDate: throughADay ? days[1] : nil, calendar: calendar, context: store.context)
+        }
+
+        #expect(!store.context.hasChanges)
+        #expect(habit.firstCheckInDate == days[0])
+        try #require(try rows(of: habit).map(\.day) == days)
+        // Nothing saved, so the Check-ins tab keeps the list it has. Reading a row whose check-in is gone crashes.
+        #expect(list.checkIns.map(\.checkInDate) == days.reversed())
+    }
+
+    @Test func aFailedHabitDeleteKeepsTheHabitAndItsCheckIns() throws {
+        let habits = ["A", "B", "C"].map { store.makeHabit(name: $0) }
+        for (order, habit) in habits.enumerated() {
+            habit.order = Int32(order)
+        }
+        store.makeCheckIn(for: habits[0], on: day, type: .success, value: nil)
+        store.context.insert(Reminder(habit: habits[0]))
+        try makeTheNextSaveFail()
+
+        #expect(throws: (any Error).self) {
+            try Habit.delete(habits[0], context: store.context)
+        }
+
+        #expect(!store.context.hasChanges)
+        #expect(try rows(of: habits[0]) == [Row(day: day, type: "success")])
+        #expect(habits.map(\.order) == [0, 1, 2])
+        #expect(Set(Habit.getAll(context: store.context).map(\.name)) == ["A", "B", "C", "Doomed"])
+        #expect(Reminder.getAll(context: store.context).map(\.habit.name) == ["A"])
     }
 
     /// The store records history, as the rollback build expects: a Core Data build opens a store holding history

@@ -119,6 +119,15 @@ extension CheckIn {
             checkIns: try context.fetch(descriptor, batchSize: 50))
     }
 
+    /// The days of the habit's check-ins, for the Check-ins tab's bulk delete to count. The tab's own list can't be
+    /// counted by day: reading every row loads the whole history, 50 at a time.
+    static func days(of habit: Habit, context: ModelContext) throws -> [Date] {
+        let habitID = habit.persistentModelID
+        var descriptor = FetchDescriptor<CheckIn>(predicate: #Predicate { $0.habit.persistentModelID == habitID })
+        descriptor.propertiesToFetch = [\.checkInDate]
+        return try context.fetch(descriptor).map(\.checkInDate)
+    }
+
     /// Admin's export: every check-in, in the order they were added.
     static func forExport(context: ModelContext) throws -> [CheckIn] {
         try context.fetch(FetchDescriptor<CheckIn>(sortBy: [SortDescriptor(\.createdAt)]))
@@ -137,17 +146,17 @@ extension CheckIn {
     }
 }
 
-/// Counts by calendar day, for the Check-ins tab's bulk delete: from the list it already holds, not a query.
-extension Sequence where Element == CheckIn {
+/// Counts by calendar day, for the Check-ins tab's bulk delete, from `CheckIn.days(of:context:)`.
+extension Sequence where Element == Date {
     /// How many fall on the given day.
     func count(onDay day: Date, calendar: Calendar) -> Int {
-        count { calendar.isDate($0.checkInDate, inSameDayAs: day) }
+        count { calendar.isDate($0, inSameDayAs: day) }
     }
 
     /// How many fall on the given day or before it.
     func count(throughDay day: Date, calendar: Calendar) -> Int {
         let lastDay = calendar.startOfDay(for: day)
-        return count { calendar.startOfDay(for: $0.checkInDate) <= lastDay }
+        return count { calendar.startOfDay(for: $0) <= lastDay }
     }
 }
 
