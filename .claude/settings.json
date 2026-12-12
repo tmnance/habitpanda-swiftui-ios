@@ -1,0 +1,55 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git rebase *)",
+      "Bash(git merge *)",
+      "Bash(git cherry-pick *)",
+      "Bash(git reset *)",
+      "Bash(git -C * commit *)",
+      "Bash(git -C * push *)",
+      "mcp__xcode__RunProject",
+      "mcp__xcode__RunAllTests",
+      "mcp__xcode__RunSomeTests",
+      "mcp__xcode__RunCodeSnippet",
+      "mcp__xcode__XcodeSwitchRunDestination",
+      "mcp__xcode__DeviceInteractionStartSession",
+      "mcp__xcode__DeviceInteractionStartWorkspaceSession",
+      "mcp__xcode__DeviceInteractionInstallAndRun"
+    ],
+    "deny": [
+      "mcp__xcode__AddEntitlement",
+      "mcp__xcode__AddInfoPlist",
+      "mcp__xcode__UpdateTargetBuildSetting",
+      "mcp__xcode__UpdateFileCompilerFlags",
+      "mcp__xcode__XcodeNewTarget"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-check.sh\"",
+            "timeout": 60,
+            "statusMessage": "Running make lint on the changed tree"
+          }
+        ]
+      }
+    ]
+  }
+}

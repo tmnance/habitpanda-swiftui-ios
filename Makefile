@@ -30,10 +30,13 @@ BACKUPS ?= Backups
 BENCH_YEARS ?= 1 10
 BENCH_LABEL ?= $(shell git rev-parse --short HEAD)
 
-.PHONY: help project open lsp build test bench run device backup feedback format lint check clean
+# Apple's skills for Claude that `make skills` takes from Xcode. Gitignored: they are Apple's files, not this repo's.
+SKILLS := swiftui-specialist swiftui-whats-new-27
+
+.PHONY: help project open lsp build test bench run device backup feedback format lint skills check clean
 
 help: ## List the targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-10s %s\n", $$1, $$2}'
+	@$(STRICT) grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-10s %s\n", $$1, $$2}'
 
 $(PROJECT)/project.pbxproj: project.yml
 	xcodegen generate --quiet
@@ -98,8 +101,14 @@ feedback: ## Copy the feedback captured on the iPhone into Feedback/
 format: ## Format Swift sources in place (swift-format, .swift-format config)
 	swift format format --in-place --recursive --parallel $(SWIFT_PATHS)
 
-lint: ## Check formatting and lint rules without changing files
-	swift format lint --strict --recursive --parallel $(SWIFT_PATHS)
+lint: ## Check formatting (swift-format) and the project's rules (scripts/lint-rules.py), changing nothing
+	$(STRICT) swift format lint --strict --recursive --parallel $(SWIFT_PATHS); python3 -I scripts/lint-rules.py
+
+# Xcode exports the files read-only, so -f is what lets a later run replace them. The export itself stays in the
+# Mac's temporary folder.
+skills: ## Export Apple's SwiftUI skills from the installed Xcode into .claude/skills/
+	$(STRICT) export=$$(mktemp -d); xcrun agent skills export --output-dir "$$export" >/dev/null; \
+	mkdir -p .claude/skills; cd "$$export"; cp -Rf $(SKILLS) "$(CURDIR)/.claude/skills/"; echo "Exported $(SKILLS)"
 
 check: lint test ## Lint, then build and test on the simulator: run before calling a change done
 

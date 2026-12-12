@@ -18,7 +18,8 @@ Status, open decisions and ideas are in the backlog: the HabitPanda hub in the o
 | `make lsp` | Write `buildServer.json` for VS Code's Swift extension (build once first). |
 | `make test` | Build and run the tests on that simulator, hosted by the app. |
 | `make bench` | Measure the SQL, CPU time and memory of each main action on 1 and 10 years of synthetic data in that simulator (about 15 minutes). The report goes to `Benchmarks/Results/`, which is gitignored: a comparison reruns both builds the same day on the same Mac, and the numbers that matter go in the backlog. |
-| `make lint` / `make format` | `swift-format` with `.swift-format`. Run `make format` after editing Swift. |
+| `make lint` / `make format` | `swift-format` with `.swift-format`. `make lint` also runs `scripts/lint-rules.py`. Run `make format` after editing Swift. |
+| `make skills` | Export Apple's two SwiftUI skills from the installed Xcode into `.claude/skills/`. Run it once per checkout and after an Xcode update. |
 | `make check` | Lint, then build and test. Run it before calling a change done. |
 | `make clean` | Remove build products. |
 
@@ -73,6 +74,13 @@ The schema may change (nothing shipped), but the owner's iPhone holds real histo
 5. **`Fixtures/store-v1.sqlite` is a store file the last Core Data build wrote**, with synthetic data covering the awkward rows, standing in for the phone's store. `StoreFixtureTests` opens a copy through the migration plan and checks every row, both check-in indexes, history, and a write that lasts across a reopen. No build can write the file again; a schema change adds a version and keeps this suite passing through every stage.
 
 What a unit test can't reach, check in the simulator. UI flows can be driven from a throwaway XCUITest project in the scratchpad (generated with XcodeGen) that launches `nyc.tmn.HabitPandaSwiftUI` by bundle ID. About > Admin (DEBUG builds) seeds test data, exports and imports, and manages notifications; its `NavigationLink` is transparent, so UI tests tap the row by coordinate. `xcrun simctl push` with a top-level `reminderUUID` exercises a notification tap. To check data, read the simulator's store with `sqlite3`.
+
+## Checks and Claude's tools
+
+* **`scripts/lint-rules.py`** holds the rules in this file that a script can check, and names the rule beside each check. Add a new rule there when a script can check it. A path, `make` target, or code name in backticks here or in the README must exist.
+* **Hooks** (`.claude/settings.json`): `guard.py` refuses edits to the generated projects, `Backups/`, and `Feedback/`, and commands that would change or delete a backup. `stop-check.sh` runs `make lint` before a turn ends on a changed tree. Git commands that change history ask first.
+* **Xcode's MCP server** (`.mcp.json`, needs Xcode open) is for rendering previews, searching Apple's documentation, and reading diagnostics. `make` stays the way to build, run, and test. Its run, test, and device tools use whatever destination is selected in Xcode, and they ask first: check that it's a simulator. On the iPhone they would open the real store, and only `make device` installs there. Its tools that change project settings are denied; change `project.yml`.
+* **Apple's SwiftUI skills**, `swiftui-specialist` and `swiftui-whats-new-27`, are gitignored copies of Apple's files: never edit or commit them.
 
 ## Personal data
 

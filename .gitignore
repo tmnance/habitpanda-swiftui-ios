@@ -84,3 +84,11 @@ Benchmarks/HabitPandaBenchmarks.xcodeproj/
 
 # Machine-local VS Code language-server config, written by `make lsp`.
 buildServer.json
+
+# Claude Code's worktrees and this Mac's own settings.
+/.claude/worktrees/
+/.claude/settings.local.json
+
+# Apple's skills, exported from Xcode by `make skills`. They are Apple's files, so this repo doesn't publish them.
+/.claude/skills/swiftui-specialist/
+/.claude/skills/swiftui-whats-new-27/
