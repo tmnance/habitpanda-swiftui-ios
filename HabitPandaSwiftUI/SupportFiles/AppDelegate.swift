@@ -5,6 +5,7 @@
 //  Created by Tim Nance on 10/20/22.
 //
 
+import OSLog
 import SwiftData
 import UIKit
 import UserNotifications
@@ -62,7 +63,8 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         reminderUUID: UUID?
     ) {
         NotificationHelper.cleanRepeatingNotifications()
-        print("Did receive response: \(actionIdentifier)")
+        Logger.reminders.notice(
+            "Notification \(requestIdentifier, privacy: .public) got \(actionIdentifier, privacy: .public)")
 
         if let reminderUUID,
             let reminder = Reminder.get(
@@ -74,9 +76,6 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
             Router.shared.navigateToHabit(reminder.habit)
         }
 
-        if requestIdentifier == "testIdentifier" {
-            print("handling testIdentifier")
-        }
         if actionIdentifier == "clear.repeat.action" {
             UNUserNotificationCenter.current().removePendingNotificationRequests(
                 withIdentifiers: [requestIdentifier]

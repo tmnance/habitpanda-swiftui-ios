@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import OSLog
 import SwiftData
 
 extension Reminder {
@@ -38,7 +39,7 @@ extension Reminder {
         do {
             return try context.fetch(descriptor)
         } catch {
-            print("Error fetching reminders: \(error)")
+            Logger.persistence.failure("Couldn't fetch the reminders", error)
             return []
         }
     }
@@ -50,7 +51,7 @@ extension Reminder {
         do {
             return try context.fetch(descriptor).first
         } catch {
-            print("Error fetching the reminder: \(error)")
+            Logger.persistence.failure("Couldn't fetch the reminder", error)
             return nil
         }
     }

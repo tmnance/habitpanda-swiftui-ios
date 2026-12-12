@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import OSLog
 import SwiftData
 
 // Pure values, so nonisolated: the SwiftData models, which are nonisolated, use it.
@@ -91,7 +92,7 @@ extension CheckIn {
         do {
             return try context.fetch(descriptor)
         } catch {
-            print("Error fetching the grid's check-ins: \(error)")
+            Logger.persistence.failure("Couldn't fetch the grid's check-ins", error)
             return []
         }
     }
@@ -101,7 +102,7 @@ extension CheckIn {
         do {
             return try context.fetch(FetchDescriptor<CheckIn>(predicate: #Predicate { $0.checkInDate >= startDate }))
         } catch {
-            print("Error fetching Current Focus's check-ins: \(error)")
+            Logger.persistence.failure("Couldn't fetch Current Focus's check-ins", error)
             return []
         }
     }

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import OSLog
 import SwiftData
 
 extension ModelContainer {
@@ -18,6 +19,7 @@ extension ModelContainer {
         } catch {
             // Typical reasons: the store couldn't be migrated to this build's schema, the device is out of space, or
             // the store isn't readable while the device is locked.
+            Logger.persistence.failure("The store didn't open", error)
             fatalError("The store didn't open: \(error)")
         }
         let context = container.mainContext
@@ -25,7 +27,7 @@ extension ModelContainer {
             try TimeWindow.insertDefaultsIfNone(context: context)
             try Habit.fillMissingFirstCheckInDates(context: context)
         } catch {
-            print("Error preparing the store: \(error)")
+            Logger.persistence.failure("Couldn't prepare the store", error)
         }
         return container
     }()
@@ -33,11 +35,12 @@ extension ModelContainer {
 
 extension ModelContext {
     /// Saves a user action's changes, once, at its end. If the save fails, the changes are rolled back, so the context
-    /// holds nothing the store doesn't and the action can be tried again.
+    /// holds nothing the store doesn't and the action can be tried again. The caller shows the error.
     nonisolated func saveAction() throws {
         do {
             try save()
         } catch {
+            Logger.persistence.failure("A save failed and was rolled back", error)
             rollback()
             throw error
         }

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import OSLog
 import SwiftData
 
 extension Habit {
@@ -201,7 +202,7 @@ extension Habit {
         do {
             return try context.fetch(FetchDescriptor(sortBy: sortBy))
         } catch {
-            print("Error fetching habits: \(error)")
+            Logger.persistence.failure("Couldn't fetch the habits", error)
             return []
         }
     }
@@ -210,7 +211,7 @@ extension Habit {
         do {
             return try context.fetchCount(FetchDescriptor<Habit>())
         } catch {
-            print("Error counting habits: \(error)")
+            Logger.persistence.failure("Couldn't count the habits", error)
             return 0
         }
     }

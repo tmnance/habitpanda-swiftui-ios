@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import OSLog
 import UserNotifications
 
 enum NotificationHelper {
@@ -16,7 +17,7 @@ enum NotificationHelper {
                     options: [.alert, .badge, .sound]
                 )
             } catch {
-                print("ERROR: \(error.localizedDescription)")
+                Logger.reminders.failure("Couldn't ask for notification permission", error)
             }
         }
     }

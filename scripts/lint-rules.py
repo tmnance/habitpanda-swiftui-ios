@@ -47,6 +47,8 @@ SWIFT_RULES = [
     ("Structure, delete(model:where:) deletes at once, outside the save, so delete object by object",
      lambda f: f.startswith(APP) and not f.endswith("/BenchmarkData.swift"),
      re.compile(r"\bdelete\(model:|^\s*model: \w+\.self\b")),
+    ("Structure, log with a Logger from Log.swift, so the message can be read from the phone",
+     lambda f: f.startswith(APP), re.compile(r"\b(?:print|debugPrint|NSLog)\(")),
     ("Testing, XCTest is only for Benchmarks/; tests use Swift Testing",
      lambda f: not f.startswith(BENCHMARKS), re.compile(r"\bimport\s+(?:\w+\s+)?XCTest\b")),
     ("Testing 2, dates come from Calendar.newYork and fixed days",

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import OSLog
 import SwiftData
 
 extension TimeWindow {
@@ -39,7 +40,7 @@ extension TimeWindow {
         do {
             return try context.fetch(FetchDescriptor(sortBy: inOrder))
         } catch {
-            print("Error fetching time windows: \(error)")
+            Logger.persistence.failure("Couldn't fetch the time windows", error)
             return []
         }
     }

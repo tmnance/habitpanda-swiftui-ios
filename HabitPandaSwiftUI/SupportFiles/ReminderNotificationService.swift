@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import OSLog
 import SwiftData
 import UserNotifications
 
@@ -111,8 +112,6 @@ extension ReminderNotificationService {
         let identifier = "\(reminderUUID.uuidString).\(weekdayIndex).\(time)"
         let content = getNotificationContentForReminder(reminder)
         let trigger = getNotificationTriggerForReminder(reminder, forWeekdayIndex: weekdayIndex)
-        let habitName = reminder.habit.name
-        let debugIdentifier = "(Habit: \"\(habitName)\", Time:\(weekdayIndex):\(time))"
 
         let request = UNNotificationRequest(
             identifier: identifier,
@@ -122,7 +121,7 @@ extension ReminderNotificationService {
 
         UNUserNotificationCenter.current().add(request) { error in
             if let error {
-                print("Error scheduling notification for \(debugIdentifier) -> \(error)")
+                Logger.reminders.failure("Couldn't schedule notification \(identifier)", error)
             }
         }
     }
