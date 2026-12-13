@@ -44,7 +44,7 @@ Warnings are errors. Fix the cause; do not silence it.
 ## Swift 6 concurrency
 
 1. **The target is `MainActor` by default** (with approachable concurrency). Do not write `@MainActor`.
-2. **System callbacks are `nonisolated` and hop to the main actor**, as the `UNUserNotificationCenterDelegate` methods in `AppDelegate` do.
+2. **Async delegate methods stay on the main actor**, as the `UNUserNotificationCenterDelegate` methods in `AppDelegate` do. The system's completion handler runs wherever the method ends, and UIKit stops the app if a tapped notification's runs off the main thread. Make a system callback `nonisolated` only when the system calls it synchronously off the main thread, and hop to the main actor for the app's state.
 3. **Heavy pure work is one `@concurrent nonisolated static` function** that takes and returns values, as `HabitDetailsChartViewModel.computeChartData` does.
 4. **SwiftData stays on the main actor**, on the container's `mainContext`. Never pass a model or a context across an isolation boundary; pass a `PersistentIdentifier` or values. The `@Model` classes and their extensions are nonisolated, so what they call must be too: the pure helpers they use (`DayOfWeek`, `CheckInType`, the `Date` extensions, `ModelContext.saveAction()`) are marked `nonisolated`, and code that needs the main actor (`PreviewData`) lives outside them.
 5. **`@Observable`, not `ObservableObject`.** A model a view shows is a plain property: `@Model` classes are observable.

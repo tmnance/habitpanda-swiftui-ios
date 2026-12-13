@@ -34,9 +34,9 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         NotificationHelper.cleanRepeatingNotifications()
     }
 
-    // The notification center may call its delegate off the main thread, so these two are nonisolated and hop to
-    // the main actor for anything that touches the store or navigation.
-    nonisolated func userNotificationCenter(
+    // These two stay on the main actor, not nonisolated: an async delegate method reports that it's done from
+    // wherever it ran, and UIKit stops the app when a tapped notification is reported off the main thread.
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
@@ -44,13 +44,13 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         [.banner, .sound]
     }
 
-    nonisolated func userNotificationCenter(
+    func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
         let request = response.notification.request
         let reminderUUID = (request.content.userInfo["reminderUUID"] as? String).flatMap(UUID.init(uuidString:))
-        await handleNotificationResponse(
+        handleNotificationResponse(
             actionIdentifier: response.actionIdentifier,
             requestIdentifier: request.identifier,
             reminderUUID: reminderUUID
