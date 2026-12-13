@@ -13,17 +13,25 @@ struct HabitReminders: Hashable {
     let habit: Habit
 }
 
+enum AppTab: Hashable {
+    case allHabits, currentFocus
+}
+
 @Observable
 final class Router {
     static let shared = Router()
 
+    var tab = AppTab.allHabits
+    /// What's open on the All Habits tab.
     var path = NavigationPath()
 
     func reset() {
         path = NavigationPath()
     }
 
+    /// Shows the habit's details, from whichever tab is showing.
     func navigateToHabit(_ habit: Habit) {
+        tab = .allHabits
         reset()
         path.append(habit)
     }

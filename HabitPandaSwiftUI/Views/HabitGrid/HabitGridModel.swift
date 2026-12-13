@@ -143,7 +143,7 @@ final class HabitGridModel {
     }
 
     private func finish(context: ModelContext) {
-        // Re-arms the reminders' notifications for the week ahead.
+        // The day may be done, which silences its remaining reminders, or be open again.
         refreshReminders()
         reload(context: context)
     }

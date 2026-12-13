@@ -218,7 +218,10 @@ struct HabitDetailsCheckInsView: View {
                 try habit.deleteCheckIns(offsets.map { checkIns[$0] }, context: modelContext)
             } catch {
                 toast = FancyToast.errorMessage(error.localizedDescription)
+                return
             }
+            // Without today's check-in, today's reminders are due again.
+            ReminderNotificationService.refreshNotificationsForAllReminders()
         }
     }
 
@@ -231,6 +234,7 @@ struct HabitDetailsCheckInsView: View {
             toast = FancyToast.errorMessage(error.localizedDescription)
             return
         }
+        ReminderNotificationService.refreshNotificationsForAllReminders()
         toast = FancyToast(
             type: .success,
             message: "\(checkInCount) check-in\(checkInCount == 1 ? "" : "s") deleted",

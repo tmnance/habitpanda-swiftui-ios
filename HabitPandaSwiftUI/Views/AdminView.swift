@@ -206,35 +206,13 @@ extension AdminView {
     }
 
     private func getRemindersReportString() -> String {
-        var notificationCount = 0
-        var habitUUIDs = Set<UUID>()
-
-        let remindersByDay = ReminderNotificationService.RemindersForWeek(forReminders: Array(reminders))
-
-        let currentWeekdayIndex = ReminderNotificationService.getCurrentWeekdayIndex()
-        let weekdayIndexLoop = ReminderNotificationService.getNext7DayWeekdayIndexLoop()
-        let currentTimeInMinutes = TimeOfDay.generateFromCurrentTime().getTimeInMinutes()
-
-        for (i, weekdayIndex) in weekdayIndexLoop.enumerated() {
-            let remindersForDay = remindersByDay.getForWeekdayIndex(weekdayIndex)
-            let sortedTimes = remindersForDay.getSortedTimes()
-
-            for time in sortedTimes {
-                if i == 0 && weekdayIndex == currentWeekdayIndex && time <= currentTimeInMinutes {
-                    continue
-                }
-                let remindersForDayAndTime = remindersForDay.getForTime(time)
-                for reminder in remindersForDayAndTime {
-                    notificationCount += 1
-                    habitUUIDs.insert(reminder.habit.uuid)
-                }
-            }
-        }
-
-        return "**Reminders:**\n" + "- currentWeekdayIndex = \(currentWeekdayIndex)\n"
-            + "- weekdayIndexLoop = \(weekdayIndexLoop)\n" + "- currentTimeInMinutes = \(currentTimeInMinutes)\n"
-            + "- \(notificationCount) notification\(notificationCount == 1 ? "" : "s") "
-            + "will be needed across \(habitUUIDs.count) habit\(habitUUIDs.count == 1 ? "" : "s")"
+        let entries = ReminderNotificationService.currentSchedule().entries
+        let habitCount = Set(entries.map(\.reminder.habit.persistentModelID)).count
+        let last = entries.last?.date.formatted(date: .abbreviated, time: .shortened) ?? "none"
+        return "**Reminders:**\n" + "- \(reminders.count) reminder\(reminders.count == 1 ? "" : "s")\n"
+            + "- \(entries.count) notification\(entries.count == 1 ? "" : "s") "
+            + "will be needed across \(habitCount) habit\(habitCount == 1 ? "" : "s")\n"
+            + "- last one: \(last)"
     }
 
     private func getAppVersionString() -> String {

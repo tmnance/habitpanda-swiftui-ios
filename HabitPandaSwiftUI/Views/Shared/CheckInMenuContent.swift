@@ -82,7 +82,7 @@ struct CheckInMenuContent: View {
             onErrorToast?(error.localizedDescription)
             return
         }
-        // Re-arms the reminders' notifications for the week ahead.
+        // The day may be done, which silences its remaining reminders, or be open again.
         ReminderNotificationService.refreshNotificationsForAllReminders()
         afterSuccess?()
         onSuccessToast?("Check-in added")

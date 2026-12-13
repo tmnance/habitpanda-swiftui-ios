@@ -102,6 +102,7 @@ struct HabitListCheckInGridView: View {
         .sheet(item: $grid.openDay) { openDay in
             DaySheet(openDay: openDay, grid: grid)
         }
+        .modifier(DayCloser(grid: grid))
         // An edit can change which days are off.
         .fullScreenCover(item: $grid.habitToEdit, onDismiss: load) { habit in
             HabitAddEditView(habitToEdit: habit)
@@ -114,6 +115,17 @@ struct HabitListCheckInGridView: View {
 
     private func openDayOffset(of habit: Habit) -> Int? {
         grid.openDay.flatMap { $0.habit == habit ? $0.day.offset : nil }
+    }
+}
+
+/// Closes the day's options when a habit opens, which they would cover after a tap on its reminder. Apart from the
+/// grid, so that opening a habit doesn't draw the grid again.
+private struct DayCloser: ViewModifier {
+    @Environment(Router.self) private var router
+    let grid: HabitGridModel
+
+    func body(content: Content) -> some View {
+        content.onChange(of: router.path) { grid.openDay = nil }
     }
 }
 

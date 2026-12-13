@@ -56,7 +56,10 @@ struct Constants {
     }
 
     struct Reminder {
+        /// The system keeps the soonest 64 an app has pending.
         static let maxReminderNotificationCount = 50
+        /// How far ahead reminders are scheduled, today included, when the count allows.
+        static let daysAhead = 28
     }
 
     struct TimePicker {

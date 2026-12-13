@@ -149,6 +149,19 @@ extension CheckIn {
             sortBy: [SortDescriptor(\.createdAt)])
     }
 
+    /// One day's check-ins of every habit, for the reminders still to come that day.
+    static func onDay(_ day: Date, calendar: Calendar, context: ModelContext) -> [CheckIn] {
+        let start = calendar.startOfDay(for: day)
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        do {
+            return try context.fetch(
+                FetchDescriptor<CheckIn>(predicate: #Predicate { $0.checkInDate >= start && $0.checkInDate < end }))
+        } catch {
+            Logger.persistence.failure("Couldn't fetch the day's check-ins", error)
+            return []
+        }
+    }
+
     /// Admin's export: every check-in, in the order they were added.
     static func forExport(context: ModelContext) throws -> [CheckIn] {
         try context.fetch(FetchDescriptor<CheckIn>(sortBy: [SortDescriptor(\.createdAt)]))

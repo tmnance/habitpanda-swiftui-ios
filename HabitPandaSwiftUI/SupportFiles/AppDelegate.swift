@@ -18,11 +18,6 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         setupNotificationCenter()
         return true
     }
-
-    func applicationWillResignActive(_ application: UIApplication) {
-        // TODO: may not work anymore; see https://www.hackingwithswift.com/books/ios-swiftui/how-to-be-notified-when-your-swiftui-app-moves-to-the-background
-        ReminderNotificationService.refreshNotificationsForAllReminders()
-    }
 }
 
 // MARK: - Notification Center Methods
