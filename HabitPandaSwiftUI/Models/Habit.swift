@@ -126,6 +126,11 @@ extension Habit {
 
     /// Deletes the given check-ins of this habit.
     func deleteCheckIns(_ checkIns: [CheckIn], context: ModelContext) throws {
+        try deleteUnsaved(checkIns, context: context)
+        try context.saveAction()
+    }
+
+    private func deleteUnsaved(_ checkIns: [CheckIn], context: ModelContext) throws {
         var firstLeft = firstCheckInDate
         if let first = firstCheckInDate, checkIns.contains(where: { $0.checkInDate <= first }) {
             firstLeft = try earliestCheckInDay(
@@ -137,17 +142,40 @@ extension Habit {
         if firstCheckInDate != firstLeft {
             firstCheckInDate = firstLeft
         }
+    }
+
+    /// A check-in or day off just added, with what undoing it takes.
+    struct Added {
+        fileprivate let checkIn: CheckIn
+        /// The days off that checking in ended, as values, since their rows are gone.
+        fileprivate var endedDaysOff: [(day: Date, createdAt: Date, uuid: UUID?)] = []
+    }
+
+    /// Undoes a check-in or day off just added, and brings back any day off it ended. Does nothing when the check-in
+    /// is gone already, as when it was removed on another screen.
+    func undo(_ added: Added, context: ModelContext) throws {
+        guard added.checkIn.modelContext != nil else { return }
+        try deleteUnsaved([added.checkIn], context: context)
+        for dayOff in added.endedDaysOff {
+            context.insert(
+                CheckIn(
+                    checkInDate: dayOff.day, createdAt: dayOff.createdAt, habit: self,
+                    typeRaw: CheckInType.dayOff.rawValue, valueRaw: nil, uuid: dayOff.uuid))
+            noteCheckIn(on: dayOff.day)
+        }
         try context.saveAction()
     }
 
     /// Checks in for the day. Checking in ends that day's day off, so its day-off check-ins go in the same save.
+    @discardableResult
     func addCheckIn(
         forDate date: Date,
         value: String? = nil,
         calendar: Calendar = .current,
         context: ModelContext
-    ) throws {
+    ) throws -> Added {
         let day = calendar.startOfDay(for: date)
+        var endedDaysOff: [(day: Date, createdAt: Date, uuid: UUID?)] = []
         if checkInType != .dayOff, let nextDay = calendar.date(byAdding: .day, value: 1, to: day) {
             let habitID = persistentModelID
             let dayOff: String? = CheckInType.dayOff.rawValue
@@ -157,26 +185,33 @@ extension Habit {
                         && $0.checkInDate < nextDay
                 })
             for checkIn in try context.fetch(dayOffs) {
+                endedDaysOff.append((checkIn.checkInDate, checkIn.createdAt, checkIn.uuid))
                 context.delete(checkIn)
             }
         }
-        insertCheckIn(on: day, type: checkInType, value: value, context: context)
+        let checkIn = insertCheckIn(on: day, type: checkInType, value: value, context: context)
         try context.saveAction()
+        return Added(checkIn: checkIn, endedDaysOff: endedDaysOff)
     }
 
     /// Snoozes the habit for the day.
+    @discardableResult
     func addDayOffCheckIn(
         forDate date: Date,
         calendar: Calendar = .current,
         context: ModelContext
-    ) throws {
-        insertCheckIn(on: calendar.startOfDay(for: date), type: .dayOff, value: nil, context: context)
+    ) throws -> Added {
+        let checkIn = insertCheckIn(
+            on: calendar.startOfDay(for: date), type: .dayOff, value: nil, context: context)
         try context.saveAction()
+        return Added(checkIn: checkIn)
     }
 
-    private func insertCheckIn(on day: Date, type: CheckInType, value: String?, context: ModelContext) {
-        context.insert(CheckIn(checkInDate: day, habit: self, typeRaw: type.rawValue, valueRaw: value))
+    private func insertCheckIn(on day: Date, type: CheckInType, value: String?, context: ModelContext) -> CheckIn {
+        let checkIn = CheckIn(checkInDate: day, habit: self, typeRaw: type.rawValue, valueRaw: value)
+        context.insert(checkIn)
         noteCheckIn(on: day)
+        return checkIn
     }
 
     /// Deletes the habit, with its check-ins and reminders, and closes the gap it leaves in the order. A habit

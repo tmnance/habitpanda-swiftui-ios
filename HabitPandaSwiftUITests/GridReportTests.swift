@@ -115,4 +115,43 @@ import Testing
         #expect(row.isBeforeFirstCheckIn(3))
         #expect(!row.isBeforeFirstCheckIn(4))
     }
+
+    @Test func aCellShowsOneThing() {
+        func cell(_ day: GridReport.Day, first: Int? = 0) -> GridReport.Cell {
+            GridReport.Row(days: [[:], day], firstCheckInOffset: first).cell(1)
+        }
+        #expect(cell([.success: [nil, nil]]) == .done(2))
+        // A pass hides that day's misses, and any check-in hides a day off.
+        #expect(cell([.successOrFailure: ["❌", "✅"]]) == .done(1))
+        #expect(cell([.successOrFailure: ["❌", "❌"], .dayOff: [nil]]) == .missed(2))
+        #expect(cell([.letterGrade: ["A", "C"]]) == .value("C"))
+        #expect(cell([.sentimentEmoji: ["🙂"], .letterGrade: ["C"]]) == .value("🙂"))
+        #expect(cell([.letterGrade: [nil]]) == .value(""))
+        #expect(cell([.dayOff: [nil]]) == .dayOff)
+        #expect(cell([:]) == .empty)
+        #expect(cell([:], first: 2) == .beforeStart)
+        #expect(cell([:], first: nil) == .beforeStart)
+    }
+
+    /// A weekday the habit skips and a cooldown day are off already, with no check-in stored for them.
+    @Test func aDayOffCanBeTakenOnlyOnAnEmptyDay() {
+        let habit = store.makeHabit(activeDays: Array(1...5))
+        habit.checkInCooldownDays = 1
+        store.makeCheckIn(for: habit, on: day(1), type: .success, value: nil)
+        store.makeCheckIn(for: habit, on: day(3), type: .dayOff, value: nil)
+
+        let row = report([habit]).row(for: habit)
+
+        // Day 0 is a Sunday before the first check-in, 2 follows the check-in, and 6 is a Saturday.
+        #expect((0..<7).filter(row.canTakeDayOff) == [0, 4, 5])
+    }
+
+    @Test func aCellIsSpoken() {
+        #expect(GridReport.Cell.done(1).spoken == "checked in")
+        #expect(GridReport.Cell.done(2).spoken == "checked in 2 times")
+        #expect(GridReport.Cell.missed(1).spoken == "missed")
+        #expect(GridReport.Cell.value("B").spoken == "rated B")
+        #expect(GridReport.Cell.value("").spoken == "checked in")
+        #expect(GridReport.Cell.beforeStart.spoken == "not checked in")
+    }
 }

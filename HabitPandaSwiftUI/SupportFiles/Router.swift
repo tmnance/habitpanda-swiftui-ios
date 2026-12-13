@@ -8,6 +8,11 @@
 import Observation
 import SwiftUI
 
+/// The way to a habit's details with its reminders showing. The habit alone opens the summary.
+struct HabitReminders: Hashable {
+    let habit: Habit
+}
+
 @Observable
 final class Router {
     static let shared = Router()

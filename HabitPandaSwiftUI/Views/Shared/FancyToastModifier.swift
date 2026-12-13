@@ -15,6 +15,11 @@ struct FancyToast: Equatable {
     var message: String
     var duration: Double = 3
     var tapToDismiss: Bool = false
+    /// Shows an Undo button that runs this and closes the toast.
+    var undo: (() -> Void)?
+    static func == (lhs: FancyToast, rhs: FancyToast) -> Bool {
+        lhs.id == rhs.id
+    }
     static func errorMessage(_ message: String) -> FancyToast {
         return FancyToast(
             type: .error,
@@ -25,13 +30,15 @@ struct FancyToast: Equatable {
 }
 
 extension View {
-    func toastView(toast: Binding<FancyToast?>) -> some View {
-        self.modifier(FancyToastModifier(toast: toast))
+    /// `trailingClearance` keeps the toast off what's tapped along the trailing edge.
+    func toastView(toast: Binding<FancyToast?>, trailingClearance: CGFloat = 0) -> some View {
+        self.modifier(FancyToastModifier(toast: toast, trailingClearance: trailingClearance))
     }
 }
 
 struct FancyToastModifier: ViewModifier {
     @Binding var toast: FancyToast?
+    let trailingClearance: CGFloat
     @State private var dismissTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
@@ -41,6 +48,7 @@ struct FancyToastModifier: ViewModifier {
                 ZStack {
                     mainToastView()
                         .offset(y: -30)
+                        .padding(.trailing, trailingClearance)
                 }
                 .animation(.spring(), value: toast)
             }
@@ -57,7 +65,13 @@ struct FancyToastModifier: ViewModifier {
                     type: toast.type,
                     title: toast.title,
                     message: toast.message,
-                    onCancelTapped: (toast.duration == 0 ? { dismissToast() } : nil)
+                    onCancelTapped: (toast.duration == 0 ? { dismissToast() } : nil),
+                    onUndoTapped: toast.undo.map { undo in
+                        {
+                            dismissToast()
+                            undo()
+                        }
+                    }
                 )
                 .onTapGesture {
                     if toast.tapToDismiss {
@@ -74,9 +88,11 @@ struct FancyToastModifier: ViewModifier {
         guard let toast else { return }
 
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        AccessibilityNotification.Announcement("\(toast.title ?? toast.type.defaultTitle). \(toast.message)").post()
 
+        // An earlier toast's timer would close this one early, and an error stays until it's closed.
+        dismissTask?.cancel()
         if toast.duration > 0 {
-            dismissTask?.cancel()
             dismissTask = Task {
                 try? await Task.sleep(for: .seconds(toast.duration))
                 guard !Task.isCancelled else { return }

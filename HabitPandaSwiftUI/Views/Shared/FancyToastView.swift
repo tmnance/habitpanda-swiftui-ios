@@ -41,9 +41,10 @@ struct FancyToastView: View {
     var title: String?
     var message: String
     var onCancelTapped: (() -> Void)?
+    var onUndoTapped: (() -> Void)?
     var body: some View {
         VStack(alignment: .leading) {
-            HStack(alignment: .top) {
+            HStack(alignment: onUndoTapped == nil ? .top : .center) {
                 Image(systemName: type.iconFileName)
                     .foregroundStyle(type.themeColor)
 
@@ -57,6 +58,14 @@ struct FancyToastView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
+                if let onUndoTapped {
+                    Button("Undo", action: onUndoTapped)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Constants.Colors.tint)
+                        .frame(minWidth: Constants.minTappableDimension, minHeight: Constants.minTappableDimension)
+                        .contentShape(.rect)
+                }
+
                 if let onCancelTapped {
                     Spacer(minLength: 10)
 
@@ -68,7 +77,9 @@ struct FancyToastView: View {
                     }
                 }
             }
-            .padding()
+            .padding(.horizontal)
+            // The Undo button's own height is padding enough.
+            .padding(.vertical, onUndoTapped == nil ? 16 : 4)
         }
         .background(Constants.Colors.toastBg)
         .overlay(alignment: .leading) {

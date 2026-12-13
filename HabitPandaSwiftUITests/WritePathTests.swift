@@ -66,6 +66,55 @@ import Testing
         #expect(try rows(of: habit) == [Row(day: day, type: "dayOff"), Row(day: day, type: "success")])
     }
 
+    @Test func undoingACheckInBringsBackTheDayOffItEnded() throws {
+        let habit = store.makeHabit()
+        let snoozed = store.makeCheckIn(for: habit, on: day, type: .dayOff, value: nil)
+        snoozed.createdAt = morning(of: day)
+        let uuid = snoozed.uuid
+        try store.save()
+        let added = try habit.addCheckIn(forDate: day, calendar: calendar, context: store.context)
+
+        let saves = try store.saveCount { try habit.undo(added, context: store.context) }
+
+        #expect(saves == 1)
+        #expect(try rows(of: habit) == [Row(day: day, type: "dayOff")])
+        let restored = try #require(try store.checkIns(of: habit).first)
+        #expect(restored.createdAt == morning(of: day))
+        #expect(restored.uuid == uuid)
+        #expect(habit.firstCheckInDate == day)
+    }
+
+    @Test func undoingMovesTheFirstDateBack() throws {
+        let habit = store.makeHabit()
+        store.makeCheckIn(for: habit, on: day, type: .success, value: nil)
+        try store.save()
+        let earlier = calendar.adding(days: -3, to: day)
+        let added = try habit.addDayOffCheckIn(forDate: earlier, calendar: calendar, context: store.context)
+        #expect(habit.firstCheckInDate == earlier)
+
+        try habit.undo(added, context: store.context)
+
+        #expect(habit.firstCheckInDate == day)
+        #expect(try rows(of: habit) == [Row(day: day, type: "success")])
+    }
+
+    /// The toast can outlive its check-in, or the whole habit, when either is deleted on the details screen.
+    @Test(arguments: [true, false]) func undoingWhatIsGoneDoesNothing(habitToo: Bool) throws {
+        let habit = store.makeHabit()
+        try store.save()
+        let added = try habit.addCheckIn(forDate: day, calendar: calendar, context: store.context)
+        if habitToo {
+            try Habit.delete(habit, context: store.context)
+        } else {
+            try habit.removeCheckIns(context: store.context)
+        }
+
+        let saves = try store.saveCount { try habit.undo(added, context: store.context) }
+
+        #expect(saves == 0)
+        #expect(try store.checkIns().isEmpty)
+    }
+
     @Test func deletingCheckInsThroughADayKeepsLaterOnesAndOtherHabits() throws {
         let habit = store.makeHabit(name: "A")
         let other = store.makeHabit(name: "B")

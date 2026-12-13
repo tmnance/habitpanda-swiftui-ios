@@ -7,7 +7,32 @@ struct GridReport {
     /// One day's check-in values by type. Days off include the habit's inactive weekdays and its cooldown days.
     typealias Day = [CheckInType: [String?]]
 
-    struct Row {
+    /// What one day's cell shows.
+    enum Cell: Equatable {
+        /// Checked in that many times.
+        case done(Int)
+        /// Missed that many times, with no pass that day.
+        case missed(Int)
+        /// A graded habit's grade or sentiment.
+        case value(String)
+        case dayOff
+        case empty
+        /// A day before the habit's first check-in, drawn striped.
+        case beforeStart
+
+        /// How VoiceOver says it, after the habit and the day.
+        var spoken: String {
+            switch self {
+            case .done(let count): count > 1 ? "checked in \(count) times" : "checked in"
+            case .missed(let count): count > 1 ? "missed \(count) times" : "missed"
+            case .value(let value): value.isEmpty ? "checked in" : "rated \(value)"
+            case .dayOff: "day off"
+            case .empty, .beforeStart: "not checked in"
+            }
+        }
+    }
+
+    struct Row: Equatable {
         /// Each shown day, the first shown day first.
         var days: [Day]
         /// The shown day of the habit's first check-in: negative when it falls before the first day shown, nil when
@@ -22,6 +47,31 @@ struct GridReport {
 
         func day(_ offset: Int) -> Day {
             days.indices.contains(offset) ? days[offset] : [:]
+        }
+
+        /// Whether a day off can be added: not next to a check-in, which would hide it, nor on a day that is one
+        /// already, whether taken or the habit's inactive weekday or cooldown.
+        func canTakeDayOff(_ offset: Int) -> Bool {
+            day(offset).isEmpty
+        }
+
+        /// A habit whose type changed can have several types on one day; the first of these wins.
+        func cell(_ offset: Int) -> Cell {
+            let day = day(offset)
+            if let done = day[.success], !done.isEmpty {
+                return .done(done.count)
+            }
+            if let values = day[.successOrFailure], !values.isEmpty {
+                let passes = values.count { $0 == "✅" }
+                return passes > 0 ? .done(passes) : .missed(values.count { $0 == "❌" })
+            }
+            if let value = day[.sentimentEmoji]?.last ?? day[.letterGrade]?.last {
+                return .value(value ?? "")
+            }
+            if day[.dayOff] != nil {
+                return .dayOff
+            }
+            return isBeforeFirstCheckIn(offset) ? .beforeStart : .empty
         }
     }
 

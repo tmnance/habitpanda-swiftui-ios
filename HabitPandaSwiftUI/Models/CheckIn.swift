@@ -45,6 +45,14 @@ nonisolated enum CheckInType: String, Hashable {
         case .sentimentEmoji: return ["😄", "🙂", "😐", "😟", "😢"]
         }
     }
+    /// Whether checking in means choosing a grade or a sentiment first, so one tap isn't enough.
+    var asksForValue: Bool {
+        self == .letterGrade || self == .sentimentEmoji
+    }
+    /// What a check-in stores when no value has to be chosen: a pass or fail habit's is a pass.
+    var doneValue: String? {
+        self == .successOrFailure ? "✅" : nil
+    }
     static func getFromRawValue(_ rawValue: String? = nil) -> CheckInType {
         return CheckInType(
             rawValue: rawValue ?? CheckInType.defaultValue.rawValue
@@ -127,6 +135,18 @@ extension CheckIn {
         var descriptor = FetchDescriptor<CheckIn>(predicate: #Predicate { $0.habit.persistentModelID == habitID })
         descriptor.propertiesToFetch = [\.checkInDate]
         return try context.fetch(descriptor).map(\.checkInDate)
+    }
+
+    /// One day of a habit, for the day's options on the grid: in the order they were added.
+    static func onDay(_ day: Date, of habit: Habit, calendar: Calendar) -> FetchDescriptor<CheckIn> {
+        let habitID = habit.persistentModelID
+        let start = calendar.startOfDay(for: day)
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        return FetchDescriptor<CheckIn>(
+            predicate: #Predicate {
+                $0.habit.persistentModelID == habitID && $0.checkInDate >= start && $0.checkInDate < end
+            },
+            sortBy: [SortDescriptor(\.createdAt)])
     }
 
     /// Admin's export: every check-in, in the order they were added.

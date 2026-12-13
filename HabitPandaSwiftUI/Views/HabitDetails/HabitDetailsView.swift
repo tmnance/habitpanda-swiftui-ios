@@ -15,7 +15,7 @@ struct HabitDetailsView: View {
     @Environment(\.modelContext) private var modelContext
 
     let habit: Habit
-    @State var selectedTab: TabOption = .summary
+    @State private var selectedTab: TabOption
     @State private var toast: FancyToast? = nil
     @State private var isEditHabitViewPresented = false
     @State private var currentDate = Date.today
@@ -26,8 +26,9 @@ struct HabitDetailsView: View {
     }
     @Query var mostRecentCheckIns: [CheckIn]
 
-    init(habit: Habit) {
+    init(habit: Habit, tab: TabOption = .summary) {
         self.habit = habit
+        self.selectedTab = tab
         // The habit's latest check-in: one row.
         let habitID = habit.persistentModelID
         var latest = FetchDescriptor<CheckIn>(

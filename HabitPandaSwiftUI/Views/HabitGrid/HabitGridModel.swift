@@ -1,0 +1,136 @@
+import Observation
+import SwiftData
+import SwiftUI
+
+/// The All Habits grid's state, and what its cells, titles, and day sheet do. A class, so every row holds the same
+/// reference: a check-in then redraws only the cell it changed, and the taps can be tested.
+@Observable
+final class HabitGridModel {
+    /// The day whose options are open.
+    struct OpenDay: Identifiable {
+        let id = UUID()
+        let habit: Habit
+        let day: GridDay
+    }
+
+    private(set) var report = GridReport.empty
+    var openDay: OpenDay?
+    var habitToEdit: Habit?
+    var toast: FancyToast?
+
+    @ObservationIgnored private var habits: [Habit] = []
+    @ObservationIgnored private var days: [GridDay] = []
+    @ObservationIgnored private let calendar: Calendar
+    @ObservationIgnored private let refreshReminders: () -> Void
+
+    init(
+        calendar: Calendar = .current,
+        refreshReminders: @escaping () -> Void = { ReminderNotificationService.refreshNotificationsForAllReminders() }
+    ) {
+        self.calendar = calendar
+        self.refreshReminders = refreshReminders
+    }
+
+    /// Loads the check-ins from the first day shown on and builds the report from them: on appear, when the habits
+    /// change, after an edit, and after each action here. Where each habit starts comes with the habit.
+    func load(habits: [Habit], days: [GridDay], context: ModelContext) {
+        self.habits = habits
+        self.days = days
+        reload(context: context)
+    }
+
+    private func reload(context: ModelContext) {
+        guard let start = days.first?.date else { return }
+        report = GridReport(
+            habits: habits, checkIns: CheckIn.forGrid(from: start, context: context), startDate: start,
+            dayCount: days.count, calendar: calendar)
+    }
+
+    // MARK: - Taps
+
+    /// Today checks in at once. A past day opens its options, so filling one in is deliberate, and so does a graded
+    /// habit's today, to choose the value.
+    func tap(_ habit: Habit, on day: GridDay, context: ModelContext) {
+        if day.isToday, !habit.checkInType.asksForValue {
+            checkIn(habit, on: day, value: habit.checkInType.doneValue, context: context)
+        } else {
+            open(habit, on: day)
+        }
+    }
+
+    func open(_ habit: Habit, on day: GridDay) {
+        openDay = OpenDay(habit: habit, day: day)
+    }
+
+    // MARK: - Actions
+    // Each saves once, closes the day's options, and says what it did, with Undo.
+
+    func checkIn(_ habit: Habit, on day: GridDay, value: String?, context: ModelContext) {
+        let title =
+            switch (habit.checkInType.asksForValue, value) {
+            case (true, let value?): "Rated \(value)"
+            case (false, "❌"): "Missed"
+            default: "Checked in"
+            }
+        add(title, to: habit, on: day, context: context) {
+            try habit.addCheckIn(forDate: day.date, value: value, calendar: calendar, context: context)
+        }
+    }
+
+    func takeDayOff(_ habit: Habit, on day: GridDay, context: ModelContext) {
+        add("Day off", to: habit, on: day, context: context) {
+            try habit.addDayOffCheckIn(forDate: day.date, calendar: calendar, context: context)
+        }
+    }
+
+    /// Removes one of the open day's check-ins. The options stay open, showing what is left.
+    func remove(_ checkIn: CheckIn, from habit: Habit, context: ModelContext) {
+        do {
+            try habit.deleteCheckIns([checkIn], context: context)
+        } catch {
+            fail(error)
+            return
+        }
+        finish(context: context)
+    }
+
+    private func add(
+        _ title: String, to habit: Habit, on day: GridDay, context: ModelContext, _ write: () throws -> Habit.Added
+    ) {
+        let added: Habit.Added
+        do {
+            added = try write()
+        } catch {
+            fail(error)
+            return
+        }
+        openDay = nil
+        finish(context: context)
+        toast = FancyToast(
+            type: .success, title: title, message: "\(habit.name) · \(DateHelper.getDateString(day.date))",
+            duration: 4.5, tapToDismiss: true,
+            undo: { [weak self] in self?.undo(added, of: habit, context: context) })
+    }
+
+    private func undo(_ added: Habit.Added, of habit: Habit, context: ModelContext) {
+        do {
+            try habit.undo(added, context: context)
+        } catch {
+            fail(error)
+            return
+        }
+        finish(context: context)
+    }
+
+    /// The options would cover the toast, so they close.
+    private func fail(_ error: any Error) {
+        openDay = nil
+        toast = FancyToast.errorMessage(error.localizedDescription)
+    }
+
+    private func finish(context: ModelContext) {
+        // Re-arms the reminders' notifications for the week ahead.
+        refreshReminders()
+        reload(context: context)
+    }
+}

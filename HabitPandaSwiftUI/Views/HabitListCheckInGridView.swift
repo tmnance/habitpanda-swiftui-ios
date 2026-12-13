@@ -9,19 +9,9 @@ import SwiftData
 import SwiftUI
 
 struct HabitListCheckInGridView: View {
-    private static let headerDateFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.locale = .current
-        df.dateFormat = "EEE'\n'M'/'d"
-        return df
-    }()
-
-    typealias DateOffset = Int
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.colorScheme) private var colorScheme
 
-    @State private var toast: FancyToast? = nil
-    @State private var report = GridReport.empty
+    @State private var grid = HabitGridModel()
     @State private var isFirstLoad = true
 
     /// The habits in order. SwiftData loads which time windows each habit has with them, in one query, and each
@@ -29,21 +19,10 @@ struct HabitListCheckInGridView: View {
     /// this query runs again after a save, as it does after a check-in from Current Focus.
     @Query(sort: \Habit.order) private var habits: [Habit]
 
-    let startDate: Date
-    let endDate: Date
-    let dateCount: Int
-    let dateListSaturdayOffset: Int
-    let checkInDateOptions: [Date]
+    private let days: [GridDay]
 
     init(startDate: Date, endDate: Date) {
-        self.startDate = startDate
-        self.endDate = endDate
-        self.dateCount = DateHelper.getDaysBetween(startDate: startDate, endDate: endDate) + 1
-        self.dateListSaturdayOffset = Calendar.current.component(.weekday, from: startDate) % 7
-        let today = Date.today
-        self.checkInDateOptions = Array(0...1).compactMap {
-            Calendar.current.date(byAdding: .day, value: (-1 * $0), to: today)
-        }
+        days = GridDay.days(from: startDate, through: endDate, calendar: .current)
     }
 
     var body: some View {
@@ -65,14 +44,18 @@ struct HabitListCheckInGridView: View {
                                 pinnedViews: [.sectionHeaders]
                             ) {
                                 Section {
-                                    ForEach(habits, id: \.self) { habit in
-                                        habitRow(
+                                    ForEach(habits) { habit in
+                                        HabitGridRow(
                                             habit: habit,
-                                            scrollWindowWidth: geometry.size.width
+                                            row: grid.report.row(for: habit),
+                                            days: days,
+                                            openDayOffset: openDayOffset(of: habit),
+                                            scrollWindowWidth: geometry.size.width,
+                                            grid: grid
                                         )
                                     }
                                 } header: {
-                                    checkInHeaderRow()
+                                    HabitGridHeader(days: days)
                                 }
                             }
                             .frame(minHeight: geometry.size.height, alignment: .top)
@@ -96,9 +79,12 @@ struct HabitListCheckInGridView: View {
                 .navigationDestination(for: Habit.self) { habit in
                     HabitDetailsView(habit: habit)
                 }
-                .onAppear {
-                    loadReport()
+                .navigationDestination(for: HabitReminders.self) { reminders in
+                    HabitDetailsView(habit: reminders.habit, tab: .reminders)
                 }
+                .onAppear(perform: load)
+                // A habit added or deleted elsewhere, so the next check-in's report has every habit shown.
+                .onChange(of: habits) { load() }
 
                 // mask out any content showing above the frozen header when scrolling
                 Rectangle()
@@ -109,223 +95,41 @@ struct HabitListCheckInGridView: View {
             }
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
-        .toastView(toast: $toast)
+        // Clear of today's column, so a check-in's toast doesn't cover the next one to tap.
+        .toastView(toast: $grid.toast, trailingClearance: 50)
+        .sheet(item: $grid.openDay) { openDay in
+            DaySheet(openDay: openDay, grid: grid)
+        }
+        // An edit can change which days are off.
+        .fullScreenCover(item: $grid.habitToEdit, onDismiss: load) { habit in
+            HabitAddEditView(habitToEdit: habit)
+        }
+    }
+
+    private func load() {
+        grid.load(habits: habits, days: days, context: modelContext)
+    }
+
+    private func openDayOffset(of habit: Habit) -> Int? {
+        grid.openDay.flatMap { $0.habit == habit ? $0.day.offset : nil }
     }
 }
 
-// MARK: - Grid Shared
-extension HabitListCheckInGridView {
-    @ViewBuilder func rowDivider() -> some View {
-        Divider()
-            .frame(maxWidth: .infinity, maxHeight: 1)
-            .background(Constants.Colors.listBorder)
-    }
+private struct HabitGridHeader: View {
+    let days: [GridDay]
 
-    /// Loads the check-ins from the first day shown on and builds the report from them: on appear, after a check-in,
-    /// and on a new day, when the list gives the grid a new identity. Where each habit starts comes with the habit.
-    func loadReport() {
-        report = GridReport(
-            habits: Array(habits),
-            checkIns: CheckIn.forGrid(from: startDate, context: modelContext),
-            startDate: startDate,
-            dayCount: dateCount,
-            calendar: .current
-        )
-    }
-
-    func anyCheckInsToday(habit: Habit) -> Bool {
-        return !report.row(for: habit).day(dateCount - 1).isEmpty
-    }
-
-    func getCellBgColor(forIndex index: Int) -> Color {
-        let saturdayOffset = (index + dateListSaturdayOffset) % 7
-        let isWeekend = saturdayOffset <= 1
-
-        if isWeekend {
-            return Constants.Colors.listWeekendBg
-        }
-
-        return saturdayOffset % 2 == 1 ? Constants.Colors.listWeekdayBg1 : Constants.Colors.listWeekdayBg2
-    }
-}
-
-// MARK: - Grid Header
-extension HabitListCheckInGridView {
-    @ViewBuilder func checkInHeaderRow() -> some View {
+    var body: some View {
         HStack(spacing: 0) {
-            ForEach(0..<dateCount, id: \.self) { dateOffset in
-                if let date = Calendar.current.date(byAdding: .day, value: dateOffset, to: startDate) {
-                    checkInHeaderCell(
-                        date: date,
-                        dateOffset: dateOffset
-                    )
-                }
+            ForEach(days) { day in
+                Text(day.header)
+                    .font(.system(size: 15, weight: day.isToday ? .bold : .regular))
+                    .foregroundStyle(day.isToday ? AnyShapeStyle(Constants.Colors.tint) : AnyShapeStyle(.primary))
+                    .multilineTextAlignment(.center)
+                    .frame(width: 50, height: 50)
+                    .background(day.background)
             }
-            .overlay(alignment: .bottom) { rowDivider() }
+            .overlay(alignment: .bottom) { GridRowDivider() }
         }
-    }
-
-    @ViewBuilder func checkInHeaderCell(date: Date, dateOffset: DateOffset) -> some View {
-        Text(getHeaderDisplayDate(date))
-            .font(.system(size: 15))
-            .multilineTextAlignment(.center)
-            .frame(width: 50, height: 50)
-            .background(getCellBgColor(forIndex: dateOffset))
-    }
-
-    private func getHeaderDisplayDate(_ date: Date) -> String {
-        return Self.headerDateFormatter.string(from: date)
-    }
-}
-
-// MARK: - Grid Content
-extension HabitListCheckInGridView {
-    @ViewBuilder func habitRow(habit: Habit, scrollWindowWidth: CGFloat) -> some View {
-        let row = report.row(for: habit)
-        HStack(spacing: 0) {
-            ForEach(0..<dateCount, id: \.self) { dateOffset in
-                habitDayContentCell(
-                    habitDayReport: row.day(dateOffset),
-                    isBeforeHabitFirstCheckIn: row.isBeforeFirstCheckIn(dateOffset),
-                    dateOffset: dateOffset
-                )
-            }
-        }
-        .overlay(alignment: .bottom) { rowDivider() }
-        .overlay(alignment: .topTrailing) {
-            GeometryReader { geometryInner in
-                VStack {
-                    habitRowTitle(habit: habit)
-                        .frame(width: scrollWindowWidth)
-                        .offset(
-                            x: getTitleRowOffset(
-                                scrollGeo: geometryInner.frame(in: .named("ScrollViewSpace")),
-                                scrollWindowWidth: scrollWindowWidth
-                            ))
-                }
-            }
-        }
-    }
-
-    @ViewBuilder func habitRowTitle(habit: Habit) -> some View {
-        HStack(spacing: 0) {
-            NavigationLink(value: habit) {
-                HStack(spacing: 0) {
-                    TimeWindowShortDisplayView(timeWindows: habit.orderedTimeWindows)
-                        .padding(.horizontal, 4)
-                        .frame(width: 50)
-
-                    Text(habit.name)
-                        .font(.system(size: 15))
-                        .lineLimit(2)
-                        .frame(height: Constants.minTappableDimension)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .multilineTextAlignment(.leading)
-                }
-            }
-            .contextMenu {
-                CheckInMenuContent(
-                    habit: habit,
-                    checkInDateOptions: checkInDateOptions,
-                    showSnooze: !anyCheckInsToday(habit: habit),
-                    afterSuccess: { loadReport() },
-                    onSuccessToast: { message in
-                        toast = FancyToast(type: .success, message: message, duration: 2, tapToDismiss: true)
-                    },
-                    onErrorToast: { message in
-                        toast = FancyToast.errorMessage(message)
-                    }
-                )
-            }
-            Text("🎯\n\(habit.frequencyPerWeek)x/wk")
-                .font(.system(size: 13, weight: .thin))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 10)
-        }
-        .background(Constants.Colors.listRowOverlayBg)
-    }
-
-    @ViewBuilder func habitDayContentCell(
-        habitDayReport: GridReport.Day,
-        isBeforeHabitFirstCheckIn: Bool,
-        dateOffset: DateOffset
-    ) -> some View {
-        ZStack {
-            if let checkInSuccesses = habitDayReport[.success], checkInSuccesses.count > 0 {
-                habitDayContentCellSuccess(checkInSuccesses.count)
-            } else if let checkInSuccessOrFailures = habitDayReport[.successOrFailure],
-                checkInSuccessOrFailures.count > 0
-            {
-                let checkInSuccesses = checkInSuccessOrFailures.filter { $0 == "✅" }
-                let checkInFailures = checkInSuccessOrFailures.filter { $0 == "❌" }
-                if checkInSuccesses.count > 0 {
-                    habitDayContentCellSuccess(checkInSuccesses.count)
-                } else {
-                    habitDayContentCellFailure(checkInFailures.count)
-                }
-            } else if let checkInSentimentEmoji =
-                (habitDayReport[.sentimentEmoji]?.last ?? habitDayReport[.letterGrade]?.last)
-            {
-                Text("\(checkInSentimentEmoji ?? "")")
-                    .frame(width: 50, height: 44)
-                    .scaledToFill()
-                    .minimumScaleFactor(0.5)
-            } else if habitDayReport[.dayOff] != nil {
-                Text("💤")
-                    .brightness(colorScheme == .dark ? 0.4 : 0.0)
-                    .frame(width: 50, height: 44)
-                    .scaledToFill()
-                    .minimumScaleFactor(0.5)
-                    .opacity(0.5)
-            } else {
-                Text("")
-                    .background(alignment: .bottom) {
-                        Image("disabled-diag-stripe")
-                            .resizable(resizingMode: .tile)
-                            .frame(width: 50, height: 44)
-                            .opacity(isBeforeHabitFirstCheckIn ? 0.05 : 0)
-                    }
-            }
-        }
-        .frame(width: 50, height: 88, alignment: .bottom)
-        .background(getCellBgColor(forIndex: dateOffset))
-    }
-
-    @ViewBuilder func habitDayContentCellSuccess(_ count: Int) -> some View {
-        Image("checkmark-icon")
-            .resizable()
-            .scaledToFit()
-            .frame(width: 25, height: 33.5)
-            .padding(.bottom, 5)
-        Text(count > 1 ? "\(count)" : "")
-            .foregroundStyle(Constants.Colors.listCheckmark)
-            .font(.system(size: 10))
-            .frame(width: 25, height: 33.5, alignment: .bottomTrailing)
-            .padding(.bottom, 5)
-    }
-
-    @ViewBuilder func habitDayContentCellFailure(_ count: Int) -> some View {
-        Text("❌")
-            .frame(width: 50, height: 44)
-            .scaledToFill()
-            .minimumScaleFactor(0.5)
-            .padding(.top, 3)
-            .padding(.bottom, 2)
-        Text(count > 1 ? "\(count)" : "")
-            .foregroundStyle(Constants.Colors.listCheckmark)
-            .font(.system(size: 10))
-            .frame(width: 35, height: 44, alignment: .bottomTrailing)
-            .padding(.bottom, 2)
-    }
-
-    func getTitleRowOffset(scrollGeo: CGRect, scrollWindowWidth: CGFloat) -> CGFloat {
-        if scrollGeo.minX > 0 {  // fix leading overflow scrolling
-            return 0
-        }
-        if scrollGeo.maxX < scrollWindowWidth {  // fix trailing overflow scrolling
-            return scrollGeo.width - scrollWindowWidth
-        }
-        return -1 * scrollGeo.minX
     }
 }
 
@@ -343,4 +147,5 @@ extension HabitListCheckInGridView {
         HabitListCheckInGridView(startDate: startDate, endDate: endDate)
     }
     .modelContainer(.preview)
+    .environment(Router())
 }

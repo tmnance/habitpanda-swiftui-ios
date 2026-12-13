@@ -71,10 +71,13 @@ struct AppDriver {
         chooseDayAndValue()
     }
 
-    /// Checks in today from the habit title's menu on the grid.
+    /// Checks in by tapping the habit's cell for today, and waits for the cell to show it.
     func checkInFromGrid() {
-        habitTitle.press(forDuration: 1.2)
-        chooseDayAndValue()
+        let before = todayCell.label
+        todayCell.tap()
+        let changed = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label != %@", before), object: todayCell)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 10), .completed, "the cell shows the check-in")
     }
 
     func openDetails() {
@@ -94,7 +97,12 @@ struct AppDriver {
     }
 
     private var habitTitle: XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", habitName)).firstMatch
+        // Its days' labels start with the name, and the title's ends with it.
+        app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", habitName)).firstMatch
+    }
+
+    private var todayCell: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(habitName), today")).firstMatch
     }
 
     private func tab(_ name: String) {
