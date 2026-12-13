@@ -5,38 +5,51 @@
 //  Created by Tim Nance on 11/15/22.
 //
 
+import Combine
 import SwiftUI
 
 extension View {
-    func onNewDay(perform action: (() -> Void)? = nil) -> some View {
-        self.modifier(NewDayModifier(callback: action))
+    /// Runs `action` once for each new day the view sees: at midnight with the app open, or else when the app or the
+    /// view comes back. A time zone change that moves the date counts too.
+    ///
+    /// Update what depends on the day in place. Giving the view a new `id` instead would close any form open from it
+    /// and lose what was typed.
+    func onNewDay(today: @escaping () -> Date = { .today }, perform action: @escaping () -> Void) -> some View {
+        modifier(NewDayModifier(today: today, action: action))
     }
 }
 
-struct NewDayModifier: ViewModifier {
+private struct NewDayModifier: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
+    @State private var currentDate: Date
 
-    @State private var currentDate = Date().stripTime()
-    let callback: (() -> Void)?
+    let today: () -> Date
+    let action: () -> Void
+
+    init(today: @escaping () -> Date, action: @escaping () -> Void) {
+        self.today = today
+        self.action = action
+        currentDate = today()
+    }
 
     func body(content: Content) -> some View {
-        // TODO: add (optional?) ability to detect new day when view when user has view active during the day turnover
         content
-            .onAppear {
-                checkIfNewDay()
-            }
+            .onAppear(perform: checkIfNewDay)
             .onChange(of: scenePhase) { _, newPhase in
                 if newPhase == .active {
                     checkIfNewDay()
                 }
             }
+            // Midnight with the app open. UIKit posts it on the main thread.
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) {
+                _ in checkIfNewDay()
+            }
     }
 
     private func checkIfNewDay() {
-        // only trigger when different day
-        if currentDate != Date().stripTime() {
-            currentDate = Date().stripTime()
-            callback?()
-        }
+        let today = today()
+        guard currentDate != today else { return }
+        currentDate = today
+        action()
     }
 }

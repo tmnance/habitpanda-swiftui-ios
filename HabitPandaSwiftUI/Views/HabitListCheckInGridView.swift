@@ -85,6 +85,8 @@ struct HabitListCheckInGridView: View {
                 .onAppear(perform: load)
                 // A habit added or deleted elsewhere, so the next check-in's report has every habit shown.
                 .onChange(of: habits) { load() }
+                // A new day moves the columns along.
+                .onChange(of: days) { load() }
 
                 // mask out any content showing above the frozen header when scrolling
                 Rectangle()

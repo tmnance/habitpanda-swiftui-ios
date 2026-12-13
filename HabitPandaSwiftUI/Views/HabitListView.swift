@@ -29,8 +29,6 @@ struct HabitListView: View {
 
         NavigationStack(path: $router.path) {
             HabitListCheckInGridView(startDate: startDate, endDate: endDate)
-                // date change redraws view
-                .id("checkInGrid-\(currentDate.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
                 .onNewDay {
                     withAnimation {
                         currentDate = Date().stripTime()

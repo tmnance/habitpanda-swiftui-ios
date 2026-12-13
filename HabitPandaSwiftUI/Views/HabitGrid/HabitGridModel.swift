@@ -10,7 +10,7 @@ final class HabitGridModel {
     struct OpenDay: Identifiable {
         let id = UUID()
         let habit: Habit
-        let day: GridDay
+        var day: GridDay
     }
 
     private(set) var report = GridReport.empty
@@ -32,11 +32,25 @@ final class HabitGridModel {
     }
 
     /// Loads the check-ins from the first day shown on and builds the report from them: on appear, when the habits
-    /// change, after an edit, and after each action here. Where each habit starts comes with the habit.
+    /// or the days change, after an edit, and after each action here. Where each habit starts comes with the habit.
     func load(habits: [Habit], days: [GridDay], context: ModelContext) {
         self.habits = habits
-        self.days = days
+        if self.days != days {
+            self.days = days
+            keepOpenDayOnItsDate()
+        }
         reload(context: context)
+    }
+
+    /// On a new day every date moves one column back. The options stay open on the same date, or close if it's no
+    /// longer shown.
+    private func keepOpenDayOnItsDate() {
+        guard let date = openDay?.day.date else { return }
+        if let day = days.first(where: { $0.date == date }) {
+            openDay?.day = day
+        } else {
+            openDay = nil
+        }
     }
 
     private func reload(context: ModelContext) {

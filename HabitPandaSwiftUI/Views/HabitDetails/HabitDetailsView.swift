@@ -21,8 +21,7 @@ struct HabitDetailsView: View {
     @State private var currentDate = Date.today
 
     private var checkInDateOptions: [Date] {
-        let today = Date.today
-        return Array(0...4).compactMap { Calendar.current.date(byAdding: .day, value: (-1 * $0), to: today) }
+        Array(0...4).compactMap { Calendar.current.date(byAdding: .day, value: (-1 * $0), to: currentDate) }
     }
     @Query var mostRecentCheckIns: [CheckIn]
 
@@ -89,7 +88,9 @@ struct HabitDetailsView: View {
             case .summary:
                 HabitDetailsSummaryView(habit: habit)
             case .checkIns:
+                // Starts over on a new day: its dates are named from today, and no form opens from it.
                 HabitDetailsCheckInsView(habit: habit)
+                    .id(currentDate)
             case .reminders:
                 HabitDetailsRemindersView(habit: habit)
             }
@@ -99,7 +100,6 @@ struct HabitDetailsView: View {
         .fullScreenCover(isPresented: $isEditHabitViewPresented) {
             HabitAddEditView(habitToEdit: habit)
         }
-        .id("habitDetails-\(currentDate.formatted(.dateTime.month(.twoDigits).day(.twoDigits)))")
         .onNewDay {
             withAnimation {
                 currentDate = Date.today

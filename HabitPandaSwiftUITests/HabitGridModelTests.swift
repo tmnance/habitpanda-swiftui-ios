@@ -109,6 +109,36 @@ import Testing
         #expect(cell(habit, today) == .beforeStart)
     }
 
+    /// Midnight with the app open: yesterday's column moves back one, and tapping the last one checks in today.
+    @Test func aNewDayMovesTheColumnsAndKeepsTheOpenDate() throws {
+        let habit = try makeHabit(.success)
+        grid.tap(habit, on: today, context: store.context)
+        grid.open(habit, on: today)
+        let opened = try #require(grid.openDay)
+        let tomorrow = calendar.day(2026, 3, 11)
+        let nextDays = GridDay.days(from: calendar.day(2026, 3, 5), through: tomorrow, calendar: calendar)
+
+        grid.load(habits: [habit], days: nextDays, context: store.context)
+
+        #expect(grid.openDay?.id == opened.id)
+        #expect(grid.openDay?.day == nextDays[5])
+        #expect(grid.openDay?.day.date == today.date)
+        #expect(cell(habit, nextDays[5]) == .done(1))
+        grid.tap(habit, on: nextDays[6], context: store.context)
+        #expect(try store.checkIns(of: habit).map(\.checkInDate) == [today.date, tomorrow])
+    }
+
+    @Test func aDateNoLongerShownCloses() throws {
+        let habit = try makeHabit(.success)
+        grid.open(habit, on: days[0])
+        let nextDays = GridDay.days(
+            from: calendar.day(2026, 3, 5), through: calendar.day(2026, 3, 11), calendar: calendar)
+
+        grid.load(habits: [habit], days: nextDays, context: store.context)
+
+        #expect(grid.openDay == nil)
+    }
+
     /// The options would cover the error.
     @Test func aFailedActionClosesTheDayAndSaysSo() throws {
         let habit = try makeHabit(.success)
