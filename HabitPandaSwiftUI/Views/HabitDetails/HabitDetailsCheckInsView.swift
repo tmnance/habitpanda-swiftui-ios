@@ -211,18 +211,33 @@ struct HabitDetailsCheckInsView: View {
         return "\(checkInCount) check-in\(checkInCount == 1 ? "" : "s") will be deleted"
     }
 
+    /// A swipe deletes at once, with Undo in the toast.
     private func delete(offsets: IndexSet) {
         guard let checkIns = list?.checkIns else { return }
+        let deleting = offsets.map { checkIns[$0] }
+        let message = deleting.count == 1 ? getTitleText(checkIn: deleting[0]) : "\(deleting.count) check-ins"
         withAnimation {
+            let deleted: Habit.Deleted
             do {
-                try habit.deleteCheckIns(offsets.map { checkIns[$0] }, context: modelContext)
+                deleted = try habit.deleteCheckIns(deleting, context: modelContext)
             } catch {
                 toast = FancyToast.errorMessage(error.localizedDescription)
                 return
             }
             // Without today's check-in, today's reminders are due again.
             ReminderNotificationService.refreshNotificationsForAllReminders()
+            toast = .undoable("Deleted", message: message) { restore(deleted) }
         }
+    }
+
+    private func restore(_ deleted: Habit.Deleted) {
+        do {
+            try habit.restore(deleted, context: modelContext)
+        } catch {
+            toast = FancyToast.errorMessage(error.localizedDescription)
+            return
+        }
+        ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 
     /// Deletes the check-ins through the given day, or all of them with no day.

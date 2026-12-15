@@ -17,6 +17,8 @@ final class HabitGridModel {
     var openDay: OpenDay?
     var habitToEdit: Habit?
     var toast: FancyToast?
+    /// The day's options' own toast, since they would cover the grid's.
+    var dayToast: FancyToast?
 
     @ObservationIgnored private var habits: [Habit] = []
     @ObservationIgnored private var days: [GridDay] = []
@@ -77,7 +79,7 @@ final class HabitGridModel {
     }
 
     // MARK: - Actions
-    // Each saves once, closes the day's options, and says what it did, with Undo.
+    // Each saves once and says what it did, with Undo. All but Remove close the day's options.
 
     func checkIn(_ habit: Habit, on day: GridDay, value: String?, context: ModelContext) {
         let title =
@@ -97,10 +99,27 @@ final class HabitGridModel {
         }
     }
 
-    /// Removes one of the open day's check-ins. The options stay open, showing what is left.
+    /// Removes one of the open day's check-ins. The options stay open, showing what is left, with Undo in their own
+    /// toast.
     func remove(_ checkIn: CheckIn, from habit: Habit, context: ModelContext) {
+        let message =
+            "\(checkIn.type.descriptionWithCheckInValue(checkIn.value)) · \(DateHelper.getDateString(checkIn.checkInDate))"
+        let deleted: Habit.Deleted
         do {
-            try habit.deleteCheckIns([checkIn], context: context)
+            deleted = try habit.deleteCheckIns([checkIn], context: context)
+        } catch {
+            fail(error)
+            return
+        }
+        finish(context: context)
+        dayToast = .undoable("Removed", message: message) { [weak self] in
+            self?.restore(deleted, of: habit, context: context)
+        }
+    }
+
+    private func restore(_ deleted: Habit.Deleted, of habit: Habit, context: ModelContext) {
+        do {
+            try habit.restore(deleted, context: context)
         } catch {
             fail(error)
             return
@@ -120,10 +139,9 @@ final class HabitGridModel {
         }
         openDay = nil
         finish(context: context)
-        toast = FancyToast(
-            type: .success, title: title, message: "\(habit.name) · \(DateHelper.getDateString(day.date))",
-            duration: 4.5, tapToDismiss: true,
-            undo: { [weak self] in self?.undo(added, of: habit, context: context) })
+        toast = .undoable(title, message: "\(habit.name) · \(DateHelper.getDateString(day.date))") { [weak self] in
+            self?.undo(added, of: habit, context: context)
+        }
     }
 
     private func undo(_ added: Habit.Added, of habit: Habit, context: ModelContext) {

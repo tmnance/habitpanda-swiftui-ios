@@ -20,6 +20,10 @@ struct FancyToast: Equatable {
     static func == (lhs: FancyToast, rhs: FancyToast) -> Bool {
         lhs.id == rhs.id
     }
+    /// What an action just did, with Undo. It stays long enough to reach Undo, and a tap closes it.
+    static func undoable(_ title: String, message: String, undo: @escaping () -> Void) -> FancyToast {
+        FancyToast(type: .success, title: title, message: message, duration: 4.5, tapToDismiss: true, undo: undo)
+    }
     static func errorMessage(_ message: String) -> FancyToast {
         return FancyToast(
             type: .error,

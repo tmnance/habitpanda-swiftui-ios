@@ -124,9 +124,19 @@ extension Habit {
         return checkIns.count
     }
 
-    /// Deletes the given check-ins of this habit.
-    func deleteCheckIns(_ checkIns: [CheckIn], context: ModelContext) throws {
+    /// Deletes the given check-ins of this habit, and returns them as values for `restore(_:context:)`.
+    @discardableResult
+    func deleteCheckIns(_ checkIns: [CheckIn], context: ModelContext) throws -> Deleted {
+        let deleted = Deleted(checkIns: checkIns.map(DeletedCheckIn.init))
         try deleteUnsaved(checkIns, context: context)
+        try context.saveAction()
+        return deleted
+    }
+
+    /// Brings back check-ins just deleted, as they were. Does nothing when the habit is gone too.
+    func restore(_ deleted: Deleted, context: ModelContext) throws {
+        guard modelContext != nil else { return }
+        reinsert(deleted.checkIns, context: context)
         try context.saveAction()
     }
 
@@ -144,11 +154,43 @@ extension Habit {
         }
     }
 
+    /// A deleted check-in's values, to bring it back as it was.
+    fileprivate struct DeletedCheckIn {
+        let day: Date
+        let createdAt: Date
+        let typeRaw: String?
+        let valueRaw: String?
+        let uuid: UUID?
+
+        init(_ checkIn: CheckIn) {
+            day = checkIn.checkInDate
+            createdAt = checkIn.createdAt
+            typeRaw = checkIn.typeRaw
+            valueRaw = checkIn.valueRaw
+            uuid = checkIn.uuid
+        }
+    }
+
+    /// Check-ins just deleted, as values, since their rows are gone.
+    struct Deleted {
+        fileprivate let checkIns: [DeletedCheckIn]
+    }
+
     /// A check-in or day off just added, with what undoing it takes.
     struct Added {
         fileprivate let checkIn: CheckIn
-        /// The days off that checking in ended, as values, since their rows are gone.
-        fileprivate var endedDaysOff: [(day: Date, createdAt: Date, uuid: UUID?)] = []
+        /// The days off that checking in ended.
+        fileprivate var endedDaysOff: [DeletedCheckIn] = []
+    }
+
+    private func reinsert(_ checkIns: [DeletedCheckIn], context: ModelContext) {
+        for checkIn in checkIns {
+            context.insert(
+                CheckIn(
+                    checkInDate: checkIn.day, createdAt: checkIn.createdAt, habit: self, typeRaw: checkIn.typeRaw,
+                    valueRaw: checkIn.valueRaw, uuid: checkIn.uuid))
+            noteCheckIn(on: checkIn.day)
+        }
     }
 
     /// Undoes a check-in or day off just added, and brings back any day off it ended. Does nothing when the check-in
@@ -156,13 +198,7 @@ extension Habit {
     func undo(_ added: Added, context: ModelContext) throws {
         guard added.checkIn.modelContext != nil else { return }
         try deleteUnsaved([added.checkIn], context: context)
-        for dayOff in added.endedDaysOff {
-            context.insert(
-                CheckIn(
-                    checkInDate: dayOff.day, createdAt: dayOff.createdAt, habit: self,
-                    typeRaw: CheckInType.dayOff.rawValue, valueRaw: nil, uuid: dayOff.uuid))
-            noteCheckIn(on: dayOff.day)
-        }
+        reinsert(added.endedDaysOff, context: context)
         try context.saveAction()
     }
 
@@ -175,7 +211,7 @@ extension Habit {
         context: ModelContext
     ) throws -> Added {
         let day = calendar.startOfDay(for: date)
-        var endedDaysOff: [(day: Date, createdAt: Date, uuid: UUID?)] = []
+        var endedDaysOff: [DeletedCheckIn] = []
         if checkInType != .dayOff, let nextDay = calendar.date(byAdding: .day, value: 1, to: day) {
             let habitID = persistentModelID
             let dayOff: String? = CheckInType.dayOff.rawValue
@@ -185,7 +221,7 @@ extension Habit {
                         && $0.checkInDate < nextDay
                 })
             for checkIn in try context.fetch(dayOffs) {
-                endedDaysOff.append((checkIn.checkInDate, checkIn.createdAt, checkIn.uuid))
+                endedDaysOff.append(DeletedCheckIn(checkIn))
                 context.delete(checkIn)
             }
         }

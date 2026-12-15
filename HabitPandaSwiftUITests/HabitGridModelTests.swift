@@ -139,6 +139,25 @@ import Testing
         #expect(grid.openDay == nil)
     }
 
+    /// The options stay open on the day, so Undo is in their own toast.
+    @Test func removingFromTheDayCanBeUndone() throws {
+        let habit = try makeHabit(.success)
+        let checkIn = store.makeCheckIn(for: habit, on: yesterday.date, type: .success, value: nil)
+        try store.save()
+        load()
+        grid.open(habit, on: yesterday)
+
+        grid.remove(checkIn, from: habit, context: store.context)
+
+        #expect(grid.openDay != nil)
+        #expect(grid.toast == nil)
+        #expect(cell(habit, yesterday) != .done(1))
+        let undo = try #require(grid.dayToast?.undo)
+        undo()
+        #expect(cell(habit, yesterday) == .done(1))
+        #expect(try store.checkIns(of: habit).count == 1)
+    }
+
     /// The options would cover the error.
     @Test func aFailedActionClosesTheDayAndSaysSo() throws {
         let habit = try makeHabit(.success)

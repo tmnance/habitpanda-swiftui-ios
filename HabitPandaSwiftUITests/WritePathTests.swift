@@ -98,6 +98,79 @@ import Testing
         #expect(try rows(of: habit) == [Row(day: day, type: "success")])
     }
 
+    // MARK: - Undo after a delete
+
+    @Test func restoringBringsDeletedCheckInsBackAsTheyWere() throws {
+        let habit = store.makeHabit()
+        let earliest = calendar.adding(days: -2, to: day)
+        let missed = store.makeCheckIn(for: habit, on: earliest, type: .successOrFailure, value: "❌")
+        missed.createdAt = morning(of: day)
+        let graded = store.makeCheckIn(for: habit, on: day, type: .letterGrade, value: "B")
+        store.makeCheckIn(for: habit, on: calendar.adding(days: -1, to: day), type: .success, value: nil)
+        try store.save()
+        let before = try store.checkIns(of: habit).map { [$0.uuid?.uuidString, $0.typeRaw, $0.valueRaw] }
+        let createdAt = [missed.createdAt, graded.createdAt]
+
+        let deleted = try habit.deleteCheckIns([missed, graded], context: store.context)
+        #expect(habit.firstCheckInDate == calendar.adding(days: -1, to: day))
+        let saves = try store.saveCount { try habit.restore(deleted, context: store.context) }
+
+        #expect(saves == 1)
+        let after = try store.checkIns(of: habit)
+        #expect(after.map { [$0.uuid?.uuidString, $0.typeRaw, $0.valueRaw] } == before)
+        #expect(Set(after.map(\.createdAt)).isSuperset(of: createdAt))
+        #expect(habit.firstCheckInDate == earliest)
+    }
+
+    @Test func restoringCheckInsOfADeletedHabitDoesNothing() throws {
+        let habit = store.makeHabit()
+        let checkIn = store.makeCheckIn(for: habit, on: day, type: .success, value: nil)
+        try store.save()
+        let deleted = try habit.deleteCheckIns([checkIn], context: store.context)
+        try Habit.delete(habit, context: store.context)
+
+        let saves = try store.saveCount { try habit.restore(deleted, context: store.context) }
+
+        #expect(saves == 0)
+        #expect(try store.checkIns().isEmpty)
+    }
+
+    @Test func restoringAReminderBringsItBackWithItsUUID() throws {
+        let habit = store.makeHabit()
+        let reminder = Reminder(habit: habit)
+        reminder.hour = 7
+        reminder.minute = 45
+        reminder.frequencyDays = [1, 3, 5]
+        store.context.insert(reminder)
+        try store.save()
+        let uuid = reminder.uuid
+
+        let removed = try Reminder.delete(reminder, context: store.context)
+        #expect(Reminder.getAll(context: store.context).isEmpty)
+        let saves = try store.saveCount { try Reminder.restore(removed, context: store.context) }
+
+        #expect(saves == 1)
+        let restored = try #require(Reminder.getAll(context: store.context).first)
+        #expect(restored.uuid == uuid)
+        #expect([restored.hour, restored.minute] == [7, 45])
+        #expect(restored.frequencyDays == [1, 3, 5])
+        #expect(restored.habit == habit)
+    }
+
+    @Test func restoringAReminderOfADeletedHabitDoesNothing() throws {
+        let habit = store.makeHabit()
+        let reminder = Reminder(habit: habit)
+        store.context.insert(reminder)
+        try store.save()
+        let removed = try Reminder.delete(reminder, context: store.context)
+        try Habit.delete(habit, context: store.context)
+
+        let saves = try store.saveCount { try Reminder.restore(removed, context: store.context) }
+
+        #expect(saves == 0)
+        #expect(Reminder.getAll(context: store.context).isEmpty)
+    }
+
     /// The toast can outlive its check-in, or the whole habit, when either is deleted on the details screen.
     @Test(arguments: [true, false]) func undoingWhatIsGoneDoesNothing(habitToo: Bool) throws {
         let habit = store.makeHabit()

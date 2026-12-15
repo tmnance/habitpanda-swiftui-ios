@@ -37,7 +37,6 @@ struct HabitDetailsRemindersView: View {
                                 isAddEditReminderViewPresented.toggle()
                             },
                             onRemove: { reminder in
-                                // TODO: add confirm delete alert?
                                 deleteReminder(reminder)
                             }
                         )
@@ -64,10 +63,23 @@ struct HabitDetailsRemindersView: View {
         .toastView(toast: $toast)
     }
 
+    /// Removes at once, with Undo in the toast.
     private func deleteReminder(_ reminder: Reminder) {
-        modelContext.delete(reminder)
+        let message = TimeOfDay.getDisplayTime(hour: Int(reminder.hour), minute: Int(reminder.minute))
+        let removed: Reminder.Removed
         do {
-            try modelContext.saveAction()
+            removed = try Reminder.delete(reminder, context: modelContext)
+        } catch {
+            toast = FancyToast.errorMessage(error.localizedDescription)
+            return
+        }
+        ReminderNotificationService.refreshNotificationsForAllReminders()
+        toast = .undoable("Reminder removed", message: message) { restore(removed) }
+    }
+
+    private func restore(_ removed: Reminder.Removed) {
+        do {
+            try Reminder.restore(removed, context: modelContext)
         } catch {
             toast = FancyToast.errorMessage(error.localizedDescription)
             return

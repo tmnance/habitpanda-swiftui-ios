@@ -80,6 +80,8 @@ struct DaySheet: View {
                 }
             }
         }
+        .toastView(toast: Bindable(grid).dayToast)
+        .onDisappear { grid.dayToast = nil }
         .presentationDetents([.medium, .large])
     }
 }
