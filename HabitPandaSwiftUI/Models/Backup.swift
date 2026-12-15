@@ -81,8 +81,6 @@ nonisolated extension Backup {
 
     /// In the Files app under On My iPhone, HabitPanda. Deleting the app deletes them.
     static var folder: URL { URL.documentsDirectory.appending(path: "Backups") }
-    /// Each Back up now writes one; the oldest beyond these are deleted.
-    static let filesKept = 5
     private static let prefix = "HabitPanda "
     /// What the store held before the last restore. One file, outside the count.
     static let beforeRestore = "Before restore.json"
@@ -103,8 +101,8 @@ nonisolated extension Backup {
         return Self.prefix + writtenAt.formatted(style) + ".json"
     }
 
-    /// Writes the file beside its place, reads it back, and only then puts it there and deletes the oldest copies. So
-    /// a bad file never replaces a good one.
+    /// Writes the file beside its place, reads it back, and only then puts it there, so a bad file never replaces a
+    /// good one. Every copy is kept: the owner deletes them.
     @concurrent @discardableResult func write(to folder: URL = folder, named name: String? = nil) async throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let place = folder.appending(path: name ?? fileName)
@@ -115,8 +113,31 @@ nonisolated extension Backup {
         try encoder.encode(self).write(to: draft)
         guard try Self.decode(Data(contentsOf: draft)) == self else { throw Failure.didNotReadBack }
         _ = try FileManager.default.replaceItemAt(place, withItemAt: draft)
-        for old in Self.files(in: folder).dropFirst(Self.filesKept) { try? FileManager.default.removeItem(at: old) }
         return place
+    }
+
+    /// A copy just deleted, held in memory so Undo can put it back as it was.
+    struct DeletedFile: Sendable {
+        let place: URL
+        fileprivate let data: Data
+        fileprivate let modified: Date?
+
+        /// Writes it back, with its date, since the list of copies shows that.
+        func putBack() throws {
+            try data.write(to: place, options: .withoutOverwriting)
+            if let modified {
+                try FileManager.default.setAttributes(
+                    [.modificationDate: modified], ofItemAtPath: place.path(percentEncoded: false))
+            }
+        }
+    }
+
+    /// Deletes a copy, and returns it for `DeletedFile.putBack()`.
+    static func delete(_ file: URL) throws -> DeletedFile {
+        let data = try Data(contentsOf: file)
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))
+        try FileManager.default.removeItem(at: file)
+        return DeletedFile(place: file, data: data, modified: attributes[.modificationDate] as? Date)
     }
 
     @concurrent static func read(_ file: URL) async throws -> Backup {

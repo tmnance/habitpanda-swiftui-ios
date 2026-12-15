@@ -134,7 +134,7 @@ import Testing
         #expect(!store.context.hasChanges)
     }
 
-    @Test func theNewestFiveAreKept() async throws {
+    @Test func everyCopyIsKeptNewestFirst() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("x".utf8).write(to: folder.appending(path: "Mine.json"))
         try Data("x".utf8).write(to: folder.appending(path: Backup.beforeRestore))
@@ -144,11 +144,28 @@ import Testing
             try await backup.write(to: folder)
         }
 
-        #expect(Backup.files(in: folder).count == 5)
+        #expect(Backup.files(in: folder).count == 7)
         #expect(Backup.files(in: folder).first?.lastPathComponent == backup.fileName)
         // A file that isn't one of these is left alone, and no half-written one stays.
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
-        #expect(names.count == 7 && names.contains("Mine.json") && names.contains(Backup.beforeRestore))
+        #expect(names.count == 9 && names.contains("Mine.json") && names.contains(Backup.beforeRestore))
+    }
+
+    /// Undo after a swipe puts the copy back with its bytes and its date, which the list of copies shows.
+    @Test func aDeletedCopyGoesBackAsItWas() async throws {
+        let file = try await Self.sample.write(to: folder)
+        let past = Date(timeIntervalSinceReferenceDate: 820_000_000)
+        try FileManager.default.setAttributes([.modificationDate: past], ofItemAtPath: file.path(percentEncoded: false))
+        let bytes = try Data(contentsOf: file)
+
+        let deleted = try Backup.delete(file)
+        #expect(Backup.files(in: folder).isEmpty)
+        try deleted.putBack()
+
+        #expect(Backup.files(in: folder) == [file])
+        #expect(try Data(contentsOf: file) == bytes)
+        let modified = try FileManager.default.attributesOfItem(atPath: file.path(percentEncoded: false))
+        #expect((modified[.modificationDate] as? Date) == past)
     }
 
     @Test func aFileThatIsntABackupIsRefused() throws {

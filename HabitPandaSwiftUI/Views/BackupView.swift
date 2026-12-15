@@ -34,7 +34,7 @@ struct BackupView: View {
                 Spacer(minLength: 0)
             } footer: {
                 Text(
-                    "A copy is saved each time you tap Back up now, and the newest \(Backup.filesKept) are kept. They're in the Files app under On My iPhone, HabitPanda. Deleting the app deletes them, so share one somewhere else now and then."
+                    "A copy is saved each time you tap Back up now. They're in the Files app under On My iPhone, HabitPanda. Deleting the app deletes them, so share one somewhere else now and then."
                 )
             }
             if !copies.isEmpty {
@@ -63,6 +63,7 @@ struct BackupView: View {
                         // Two buttons in one row: each takes only its own taps.
                         .buttonStyle(.borderless)
                     }
+                    .onDelete(perform: delete)
                 }
             }
             Section {
@@ -121,6 +122,30 @@ struct BackupView: View {
                 id: file, title: file == before ? "Before the restore, \(date)" : date,
                 size: Int64(values?.fileSize ?? 0).formatted(.byteCount(style: .file)))
         }
+    }
+
+    /// A swipe deletes at once, with Undo in the toast.
+    private func delete(_ offsets: IndexSet) {
+        let deleting = offsets.map { copies[$0] }
+        var deleted: [Backup.DeletedFile] = []
+        do {
+            for copy in deleting { deleted.append(try Backup.delete(copy.id)) }
+        } catch {
+            toast = FancyToast.errorMessage(error.localizedDescription)
+        }
+        list()
+        guard !deleted.isEmpty else { return }
+        let message = deleted.count == 1 ? deleting[0].title : "\(deleted.count) copies"
+        toast = .undoable("Deleted", message: message) { putBack(deleted) }
+    }
+
+    private func putBack(_ deleted: [Backup.DeletedFile]) {
+        do {
+            for file in deleted { try file.putBack() }
+        } catch {
+            toast = FancyToast.errorMessage(error.localizedDescription)
+        }
+        list()
     }
 
     private func offer(_ file: URL) {
