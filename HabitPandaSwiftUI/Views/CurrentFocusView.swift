@@ -180,18 +180,23 @@ extension CurrentFocusView {
 // MARK: - Logic
 extension CurrentFocusView {
     /// Loads the check-ins the plan needs and builds it: on appear, after a check-in, after Finish or Undo, and on a
-    /// new day. The time windows and habits come from the live queries.
+    /// new day. The time windows and habits come from the live queries. When the check-ins can't be read, the screen
+    /// keeps what it showed and says so, rather than show every habit as due.
     private func loadPlan() {
         let today = Date.today
         let start = CurrentFocusPlan.checkInsStart(habits: habits, today: today, calendar: .current)
-        plan = CurrentFocusPlan(
-            timeWindows: timeWindows,
-            habits: habits,
-            checkIns: CheckIn.forCurrentFocus(from: start, context: modelContext),
-            mostRecent: MostRecentTimeWindowStore.shared.getMostRecent(),
-            today: today,
-            calendar: .current
-        )
+        do {
+            plan = CurrentFocusPlan(
+                timeWindows: timeWindows,
+                habits: habits,
+                checkIns: try CheckIn.forCurrentFocus(from: start, context: modelContext),
+                mostRecent: MostRecentTimeWindowStore.shared.getMostRecent(),
+                today: today,
+                calendar: .current
+            )
+        } catch {
+            toast = FancyToast.errorMessage(error.localizedDescription)
+        }
     }
 
     private func finishUp(_ timeWindow: TimeWindow, on date: Date) {

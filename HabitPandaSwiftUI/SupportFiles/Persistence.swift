@@ -10,18 +10,12 @@ import OSLog
 import SwiftData
 
 extension ModelContainer {
-    /// The app's store, opened once. The app injects it; `AppDelegate` and `ReminderNotificationService`, which run
-    /// outside the view tree, reach it here.
-    static let app: ModelContainer = {
-        let container: ModelContainer
-        do {
-            container = try habitPanda()
-        } catch {
-            // Typical reasons: the store couldn't be migrated to this build's schema, the device is out of space, or
-            // the store isn't readable while the device is locked.
-            Logger.persistence.failure("The store didn't open", error)
-            fatalError("The store didn't open: \(error)")
-        }
+    /// The app's store, or nil when it won't open. The app then says so instead of starting, and nothing that needs
+    /// the store runs. `AppDelegate` and `ReminderNotificationService`, which run outside the view tree, reach it here.
+    static var app: ModelContainer? { appStore.container }
+
+    private static let appStore = StoreOpener {
+        let container = try habitPanda()
         let context = container.mainContext
         do {
             try TimeWindow.insertDefaultsIfNone(context: context)
@@ -30,7 +24,36 @@ extension ModelContainer {
             Logger.persistence.failure("Couldn't prepare the store", error)
         }
         return container
-    }()
+    }
+}
+
+/// Opens a store the first time it's asked for, and keeps it. An open that fails is tried again the next time, since
+/// what stopped it may pass: the device out of space, or not yet unlocked since it started. A store that can't be
+/// migrated to this build's schema fails every time.
+final class StoreOpener {
+    private let open: () throws -> ModelContainer
+    private var opened: ModelContainer?
+
+    init(open: @escaping () throws -> ModelContainer) {
+        self.open = open
+    }
+
+    var container: ModelContainer? {
+        if let opened { return opened }
+        do {
+            let container = try open()
+            opened = container
+            return container
+        } catch {
+            Logger.persistence.failure("The store didn't open", error)
+            return nil
+        }
+    }
+}
+
+/// What a read of the app's data throws when the store isn't open; `ModelContainer.app` logged why.
+struct StoreNotOpenError: LocalizedError {
+    var errorDescription: String? { "HabitPanda's data couldn't be opened." }
 }
 
 extension ModelContext {
@@ -45,13 +68,21 @@ extension ModelContext {
             throw error
         }
     }
+
+    /// `fetchCount`, except that a count that fails throws. SwiftData's returns `NSNotFound` instead when the store
+    /// can't be read.
+    nonisolated func checkedCount<Model: PersistentModel>(_ descriptor: FetchDescriptor<Model>) throws -> Int {
+        let count = try fetchCount(descriptor)
+        guard count != NSNotFound else { throw CocoaError(.fileReadUnknown) }
+        return count
+    }
 }
 
 extension TimeWindow {
     /// Morning, Afternoon and Evening, inserted only when there are no time windows at all: after that they are the
     /// owner's to edit, so they are never seeded again or matched by name.
     static func insertDefaultsIfNone(context: ModelContext) throws {
-        guard try context.fetchCount(FetchDescriptor<TimeWindow>()) == 0 else { return }
+        guard try context.checkedCount(FetchDescriptor<TimeWindow>()) == 0 else { return }
         for (order, (name, emoji)) in [("Morning", "🌅"), ("Afternoon", "🌤️"), ("Evening", "🌙")].enumerated() {
             let timeWindow = TimeWindow(name: name, emoji: emoji)
             timeWindow.applicableDayIndexes = Array(0...6)
@@ -85,7 +116,7 @@ extension ModelContainer {
             habit.noteCheckIn(on: checkInDay)
         }
 
-        let timeWindows = TimeWindow.getAll(context: context)
+        let timeWindows = (try? TimeWindow.getAll(context: context)) ?? []
         let morning = timeWindows.first { $0.name == "Morning" }
         let afternoon = timeWindows.first { $0.name == "Afternoon" }
         let evening = timeWindows.first { $0.name == "Evening" }
@@ -137,7 +168,7 @@ extension ModelContainer {
 /// preview store's context belongs to the main actor.
 enum PreviewData {
     static var habit: Habit {
-        Habit.getAll(context: ModelContainer.preview.mainContext)[0]
+        (try? Habit.getAll(context: ModelContainer.preview.mainContext))![0]
     }
 
     static var checkIn: CheckIn {
@@ -148,10 +179,10 @@ enum PreviewData {
     }
 
     static var reminder: Reminder {
-        Reminder.getAll(withLimit: 1, context: ModelContainer.preview.mainContext)[0]
+        (try? Reminder.getAll(withLimit: 1, context: ModelContainer.preview.mainContext))![0]
     }
 
     static var timeWindow: TimeWindow {
-        TimeWindow.getAll(context: ModelContainer.preview.mainContext)[0]
+        (try? TimeWindow.getAll(context: ModelContainer.preview.mainContext))![0]
     }
 }

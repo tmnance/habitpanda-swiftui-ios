@@ -15,23 +15,35 @@ import UserNotifications
 /// day's alone; `ReminderSchedule` decides which. They're scheduled again after anything that changes them, when the
 /// app opens, and in the background now and then.
 enum ReminderNotificationService {
+    /// Builds the schedule before removing anything, so when the store can't be read the notifications already
+    /// pending stay as they were.
     static func refreshNotificationsForAllReminders() {
+        let schedule: ReminderSchedule
+        do {
+            schedule = try currentSchedule()
+        } catch {
+            Logger.reminders.failure("Kept the pending notifications: the schedule couldn't be built", error)
+            return
+        }
         // TODO: may eventually have other non-reminder notifications that shouldn't be cleared
         NotificationHelper.removeAllPendingNotifications()
-        for entry in currentSchedule().entries {
-            schedule(entry)
+        for entry in schedule.entries {
+            self.schedule(entry)
         }
     }
 
-    static func currentSchedule() -> ReminderSchedule {
-        let context = ModelContainer.app.mainContext
-        let now = Date()
-        let reminders = Reminder.getAll(context: context)
+    static func currentSchedule() throws -> ReminderSchedule {
+        guard let context = ModelContainer.app?.mainContext else { throw StoreNotOpenError() }
+        return try schedule(context: context, now: Date(), calendar: .current)
+    }
+
+    static func schedule(context: ModelContext, now: Date, calendar: Calendar) throws -> ReminderSchedule {
+        let reminders = try Reminder.getAll(context: context)
         return ReminderSchedule(
             reminders: reminders,
-            todaysCheckIns: reminders.isEmpty ? [] : CheckIn.onDay(now, calendar: .current, context: context),
+            todaysCheckIns: reminders.isEmpty ? [] : try CheckIn.onDay(now, calendar: calendar, context: context),
             now: now,
-            calendar: .current)
+            calendar: calendar)
     }
 
     private static func schedule(_ entry: ReminderSchedule.Entry) {
@@ -101,9 +113,9 @@ extension ReminderNotificationService {
 // MARK: - Cleanup Methods
 extension ReminderNotificationService {
     static func removeOrphanedDeliveredNotifications() {
+        guard let modelContext = ModelContainer.app?.mainContext else { return }
         Task {
             let center = UNUserNotificationCenter.current()
-            let modelContext = ModelContainer.app.mainContext
             let identifiersToRemove = await center.deliveredNotifications()
                 .map(\.request)
                 .filter { request in
@@ -111,7 +123,8 @@ extension ReminderNotificationService {
                         let reminderUUIDString = request.content.userInfo["reminderUUID"] as? String,
                         let reminderUUID = UUID(uuidString: reminderUUIDString)
                     else { return true }
-                    return Reminder.get(withUUID: reminderUUID, context: modelContext) == nil
+                    // One whose reminder can't be read is kept.
+                    return (try? Reminder.get(withUUID: reminderUUID, context: modelContext)) == .some(nil)
                 }
                 .map(\.identifier)
 
@@ -126,10 +139,8 @@ extension ReminderNotificationService {
 extension ReminderNotificationService {
     static func sendTestNotification() {
         guard
-            let reminder = Reminder.getAll(
-                withLimit: 1,
-                context: ModelContainer.app.mainContext
-            ).first
+            let context = ModelContainer.app?.mainContext,
+            let reminder = try? Reminder.getAll(withLimit: 1, context: context).first
         else {
             return
         }

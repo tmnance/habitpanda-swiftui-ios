@@ -195,7 +195,8 @@
                 let today = calendar.startOfDay(for: Date())
                 let dataset = make(years: years, today: today, calendar: calendar)
                 do {
-                    try replaceStore(with: dataset, context: ModelContainer.app.mainContext)
+                    guard let context = ModelContainer.app?.mainContext else { throw StoreNotOpenError() }
+                    try replaceStore(with: dataset, context: context)
                 } catch {
                     fatalError("Couldn't seed the benchmark data: \(error)")
                 }
@@ -220,10 +221,10 @@
                 // also empties the table that joins them.
                 try context.delete(model: CheckIn.self)
                 try context.delete(model: Reminder.self)
-                for habit in Habit.getAll(context: context) {
+                for habit in try Habit.getAll(context: context) {
                     context.delete(habit)
                 }
-                for timeWindow in TimeWindow.getAll(context: context) {
+                for timeWindow in try TimeWindow.getAll(context: context) {
                     context.delete(timeWindow)
                 }
                 try context.save()

@@ -7,7 +7,7 @@ enum DataExport {
     /// Every habit in order, with its check-ins oldest first. The check-ins come from one fetch, not from each habit's
     /// relationship, which the SwiftData schema doesn't have.
     static func habits(context: ModelContext) throws -> [ExportHabit] {
-        let habits = Habit.getAll(context: context)
+        let habits = try Habit.getAll(context: context)
         let checkInsByHabit = Dictionary(grouping: try CheckIn.forExport(context: context)) {
             $0.habit.persistentModelID
         }

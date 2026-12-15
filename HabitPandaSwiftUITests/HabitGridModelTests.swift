@@ -25,7 +25,7 @@ import Testing
     }
 
     func load() {
-        grid.load(habits: Habit.getAll(context: store.context), days: days, context: store.context)
+        grid.load(habits: try! Habit.getAll(context: store.context), days: days, context: store.context)
     }
 
     func cell(_ habit: Habit, _ day: GridDay) -> GridReport.Cell {

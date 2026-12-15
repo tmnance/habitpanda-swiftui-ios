@@ -74,9 +74,8 @@ struct TimeWindowPicker: View {
             }
         }
         .onAppear {
-            timeWindows = TimeWindow.getAll(
-                context: modelContext
-            )
+            // None when they can't be read (the read logged why). The form still saves the habit's own windows.
+            timeWindows = (try? TimeWindow.getAll(context: modelContext)) ?? []
             timeWindowOptionToggleStates = timeWindows.map {
                 TimeWindowToggleState(timeWindow: $0, isActive: false)
             }
@@ -100,7 +99,7 @@ private struct TimeWindowPickerPreviewContainer: View {
 
 #Preview {
     let modelContext = ModelContainer.preview.mainContext
-    let timeWindows = TimeWindow.getAll(context: modelContext)
+    let timeWindows = (try? TimeWindow.getAll(context: modelContext)) ?? []
 
     VStack(spacing: 20) {
         TimeWindowPickerPreviewContainer(

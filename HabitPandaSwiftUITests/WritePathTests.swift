@@ -146,11 +146,11 @@ import Testing
         let uuid = reminder.uuid
 
         let removed = try Reminder.delete(reminder, context: store.context)
-        #expect(Reminder.getAll(context: store.context).isEmpty)
+        #expect(try Reminder.getAll(context: store.context).isEmpty)
         let saves = try store.saveCount { try Reminder.restore(removed, context: store.context) }
 
         #expect(saves == 1)
-        let restored = try #require(Reminder.getAll(context: store.context).first)
+        let restored = try #require(try Reminder.getAll(context: store.context).first)
         #expect(restored.uuid == uuid)
         #expect([restored.hour, restored.minute] == [7, 45])
         #expect(restored.frequencyDays == [1, 3, 5])
@@ -168,7 +168,7 @@ import Testing
         let saves = try store.saveCount { try Reminder.restore(removed, context: store.context) }
 
         #expect(saves == 0)
-        #expect(Reminder.getAll(context: store.context).isEmpty)
+        #expect(try Reminder.getAll(context: store.context).isEmpty)
     }
 
     /// The toast can outlive its check-in, or the whole habit, when either is deleted on the details screen.
@@ -219,7 +219,7 @@ import Testing
         }
 
         #expect(saves == 1)
-        let remaining = Habit.getAll(context: store.context)
+        let remaining = try Habit.getAll(context: store.context)
         #expect(remaining.map(\.name) == ["A", "C"])
         #expect(remaining.map(\.order) == [0, 1])
         #expect(try store.checkIns().isEmpty)
@@ -241,8 +241,8 @@ import Testing
 
         try Habit.delete(doomed, context: store.context)
 
-        #expect(Reminder.getAll(context: store.context).map(\.habit.name) == ["Kept"])
-        #expect(TimeWindow.getAll(context: store.context).map(\.name) == ["Morning", "Evening"])
+        #expect(try Reminder.getAll(context: store.context).map(\.habit.name) == ["Kept"])
+        #expect(try TimeWindow.getAll(context: store.context).map(\.name) == ["Morning", "Evening"])
         #expect(shared.habits?.map(\.name) == ["Kept"])
         #expect(own.habits?.isEmpty ?? true)
         #expect(kept.orderedTimeWindows.map(\.name) == ["Morning"])
@@ -264,7 +264,7 @@ import Testing
 
         #expect(!store.context.hasChanges)
         #expect(habit.name == "Habit")
-        #expect(Habit.getAll(context: store.context).map(\.name).sorted() == ["Doomed", "Habit"])
+        #expect(try Habit.getAll(context: store.context).map(\.name).sorted() == ["Doomed", "Habit"])
         #expect(try store.checkIns().isEmpty)
     }
 
@@ -313,8 +313,8 @@ import Testing
         #expect(!store.context.hasChanges)
         #expect(try rows(of: habits[0]) == [Row(day: day, type: "success")])
         #expect(habits.map(\.order) == [0, 1, 2])
-        #expect(Set(Habit.getAll(context: store.context).map(\.name)) == ["A", "B", "C", "Doomed"])
-        #expect(Reminder.getAll(context: store.context).map(\.habit.name) == ["A"])
+        #expect(Set(try Habit.getAll(context: store.context).map(\.name)) == ["A", "B", "C", "Doomed"])
+        #expect(try Reminder.getAll(context: store.context).map(\.habit.name) == ["A"])
     }
 
     /// The store records history, as the rollback build expects: a Core Data build opens a store holding history

@@ -71,18 +71,18 @@ extension Reminder {
     }
 
     // MARK: - Static Methods
-    static func getAll(withLimit limit: Int? = nil, context: ModelContext) -> [Reminder] {
+    static func getAll(withLimit limit: Int? = nil, context: ModelContext) throws -> [Reminder] {
         var descriptor = FetchDescriptor(sortBy: byTime)
         descriptor.fetchLimit = limit
         do {
             return try context.fetch(descriptor)
         } catch {
             Logger.persistence.failure("Couldn't fetch the reminders", error)
-            return []
+            throw error
         }
     }
 
-    static func get(withUUID uuid: UUID, context: ModelContext) -> Reminder? {
+    static func get(withUUID uuid: UUID, context: ModelContext) throws -> Reminder? {
         let wanted: UUID? = uuid
         var descriptor = FetchDescriptor<Reminder>(predicate: #Predicate { $0.uuid == wanted })
         descriptor.fetchLimit = 1
@@ -90,7 +90,7 @@ extension Reminder {
             return try context.fetch(descriptor).first
         } catch {
             Logger.persistence.failure("Couldn't fetch the reminder", error)
-            return nil
+            throw error
         }
     }
 }

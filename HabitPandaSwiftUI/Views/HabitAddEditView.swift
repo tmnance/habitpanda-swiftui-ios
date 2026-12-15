@@ -290,7 +290,7 @@ struct HabitAddEditView: View {
 
         if isNew {
             // Last in the order: counted before it's inserted.
-            habitToSave.order = Int32(Habit.getCount(context: modelContext))
+            habitToSave.order = Int32(try Habit.getCount(context: modelContext))
             modelContext.insert(habitToSave)
         }
 

@@ -47,7 +47,7 @@ import Testing
         let container = try ModelContainer.habitPanda(url: url)
         let context = container.mainContext
 
-        let windows = TimeWindow.getAll(context: context).map {
+        let windows = try TimeWindow.getAll(context: context).map {
             "\(number($0.uuid)) \($0.displayEmoji) \($0.displayName) | order \($0.order ?? 0) | days \($0.applicableDayIndexes)"
         }
         #expect(
@@ -57,7 +57,7 @@ import Testing
                 "203 🌙 Evening | order 2 | days [0, 1, 2, 3, 4, 5, 6]",
             ])
 
-        let habits = Habit.getAll(sortBy: [SortDescriptor(\.order)], context: context).map { habit in
+        let habits = try Habit.getAll(sortBy: [SortDescriptor(\.order)], context: context).map { habit in
             [
                 "\(number(habit.uuid)) \(habit.name)", "order \(habit.order ?? 0)", habit.checkInTypeRaw ?? "nil",
                 "\(habit.frequencyPerWeek)x/wk", "days \(habit.applicableDayIndexes)",
@@ -104,7 +104,7 @@ import Testing
                 "417 | Old habit | 2026-03-03 00:00 | successOrFailure | \"\" | created 2026-03-03 21:00",
             ])
 
-        let reminders = Reminder.getAll(context: context).sorted { number($0.uuid) < number($1.uuid) }.map {
+        let reminders = try Reminder.getAll(context: context).sorted { number($0.uuid) < number($1.uuid) }.map {
             "\(number($0.uuid)) \($0.habit.name) | \(String(format: "%d:%02d", $0.hour, $0.minute)) | days \($0.frequencyDays) | "
                 + "\($0.isEnabled ? "on" : "off") | created \(text($0.createdAt))"
         }
@@ -134,7 +134,7 @@ import Testing
         let before = try context.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).count
         #expect(before > 0)
 
-        let habit = try #require(Habit.getAll(context: context).first)
+        let habit = try #require(try Habit.getAll(context: context).first)
         try habit.addCheckIn(
             forDate: Self.calendar.day(2026, 3, 9), calendar: Self.calendar, context: context)
 
@@ -145,13 +145,13 @@ import Testing
     @Test func writesLastAcrossAReopen() throws {
         do {
             let container = try ModelContainer.habitPanda(url: url)
-            let habit = try #require(Habit.getAll(context: container.mainContext).first)
+            let habit = try #require(try Habit.getAll(context: container.mainContext).first)
             try habit.addCheckIn(
                 forDate: Self.calendar.day(2026, 3, 9), calendar: Self.calendar, context: container.mainContext)
         }
 
         let container = try ModelContainer.habitPanda(url: url)
-        let habit = try #require(Habit.getAll(context: container.mainContext).first)
+        let habit = try #require(try Habit.getAll(context: container.mainContext).first)
         let checkIns = try container.mainContext.fetch(FetchDescriptor<CheckIn>()).filter { $0.habit == habit }
         #expect(checkIns.count == 6)
         #expect(checkIns.contains { $0.checkInDate == Self.calendar.day(2026, 3, 9) })

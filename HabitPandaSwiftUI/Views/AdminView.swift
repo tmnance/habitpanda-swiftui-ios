@@ -206,7 +206,12 @@ extension AdminView {
     }
 
     private func getRemindersReportString() -> String {
-        let entries = ReminderNotificationService.currentSchedule().entries
+        let entries: [ReminderSchedule.Entry]
+        do {
+            entries = try ReminderNotificationService.currentSchedule().entries
+        } catch {
+            return "**Reminders:** couldn't be read (\(error.localizedDescription))"
+        }
         let habitCount = Set(entries.map(\.reminder.habit.persistentModelID)).count
         let last = entries.last?.date.formatted(date: .abbreviated, time: .shortened) ?? "none"
         return "**Reminders:**\n" + "- \(reminders.count) reminder\(reminders.count == 1 ? "" : "s")\n"
@@ -243,7 +248,7 @@ extension AdminView {
     private func createSeedTestHabits(useLargeDataSet: Bool = false) throws {
         try removeAllHabits()
 
-        let timeWindows = TimeWindow.getAll(context: modelContext)
+        let timeWindows = try TimeWindow.getAll(context: modelContext)
         let morningWindow = timeWindows.first(where: { $0.name == "Morning" })
         let afternoonWindow = timeWindows.first(where: { $0.name == "Afternoon" })
         let eveningWindow = timeWindows.first(where: { $0.name == "Evening" })
@@ -464,7 +469,7 @@ extension AdminView {
         for checkIn in try modelContext.fetch(FetchDescriptor<CheckIn>()) {
             modelContext.delete(checkIn)
         }
-        for habit in Habit.getAll(context: modelContext) {
+        for habit in try Habit.getAll(context: modelContext) {
             modelContext.delete(habit)
         }
     }
@@ -495,7 +500,7 @@ extension AdminView {
 
         try removeAllHabits()
 
-        let existingTimeWindows = TimeWindow.getAll(context: modelContext)
+        let existingTimeWindows = try TimeWindow.getAll(context: modelContext)
 
         for importedHabit in importedHabits {
             let newHabit = createHabit(

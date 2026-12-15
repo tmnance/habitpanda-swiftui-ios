@@ -46,7 +46,11 @@ struct HabitReorderView: View {
                 }
             }
             .onAppear {
-                habits = Habit.getAll(sortBy: [SortDescriptor(\.order)], context: modelContext)
+                do {
+                    habits = try Habit.getAll(sortBy: [SortDescriptor(\.order)], context: modelContext)
+                } catch {
+                    toast = FancyToast.errorMessage(error.localizedDescription)
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

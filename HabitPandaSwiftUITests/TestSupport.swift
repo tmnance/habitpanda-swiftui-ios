@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import Testing
 
 @testable import HabitPandaSwiftUI
 
@@ -25,13 +26,34 @@ extension Calendar {
 /// The app's schema on an in-memory SQLite store, one per test. Fetches run real SQL, so predicates meet SQL's NULL
 /// rules as they do on the phone.
 struct TestStore {
-    let container: ModelContainer = {
+    let container: ModelContainer
+    /// The store's file, for one on disk.
+    let url: URL?
+
+    /// In memory, unless the test needs a file to break (`breakFile()`).
+    init(onDisk: Bool = false) {
+        url =
+            onDisk
+            ? FileManager.default.temporaryDirectory.appending(
+                path: "TestStores/\(UUID().uuidString)/HabitPandaSwiftUI.sqlite") : nil
         do {
-            return try ModelContainer.habitPanda(isInMemory: true)
+            container = try ModelContainer.habitPanda(isInMemory: !onDisk, url: url)
         } catch {
             fatalError("The test store didn't open: \(error)")
         }
-    }()
+    }
+
+    /// Overwrites the store's files under the open container, so that its next read fails, as on a damaged store.
+    func breakFile() throws {
+        let url = try #require(url)
+        for suffix in ["", "-wal", "-shm"] {
+            let file = URL(filePath: url.path(percentEncoded: false) + suffix)
+            guard FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { continue }
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.write(contentsOf: Data(repeating: 0x41, count: 65536))
+            try handle.close()
+        }
+    }
 
     var context: ModelContext { container.mainContext }
 

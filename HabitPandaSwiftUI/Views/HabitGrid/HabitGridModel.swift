@@ -55,11 +55,16 @@ final class HabitGridModel {
         }
     }
 
+    /// When the check-ins can't be read, the grid keeps what it showed and says so, rather than show none.
     private func reload(context: ModelContext) {
         guard let start = days.first?.date else { return }
-        report = GridReport(
-            habits: habits, checkIns: CheckIn.forGrid(from: start, context: context), startDate: start,
-            dayCount: days.count, calendar: calendar)
+        do {
+            report = GridReport(
+                habits: habits, checkIns: try CheckIn.forGrid(from: start, context: context), startDate: start,
+                dayCount: days.count, calendar: calendar)
+        } catch {
+            fail(error)
+        }
     }
 
     // MARK: - Taps

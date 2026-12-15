@@ -8,11 +8,22 @@ enum FeedbackAppState {
         context: ModelContext, mostRecent: MostRecentTimeWindowStore.Entry?, now: Date, calendar: Calendar
     ) -> String {
         let today = calendar.startOfDay(for: now)
-        let habits = Habit.getAll(context: context)
-        let timeWindows = TimeWindow.getAll(context: context)
-        let reminders = Reminder.getAll(context: context)
-        let checkInCount = (try? context.fetchCount(FetchDescriptor<CheckIn>())) ?? 0
-        let todays = CheckIn.forCurrentFocus(from: today, context: context)
+        let habits: [Habit]
+        let timeWindows: [TimeWindow]
+        let reminders: [Reminder]
+        let checkInCount: Int
+        let todays: [CheckIn]
+        do {
+            habits = try Habit.getAll(context: context)
+            timeWindows = try TimeWindow.getAll(context: context)
+            reminders = try Reminder.getAll(context: context)
+            checkInCount = try context.checkedCount(FetchDescriptor<CheckIn>())
+            todays = try CheckIn.forCurrentFocus(from: today, context: context)
+        } catch {
+            // Its domain and code, without the row a store error can hold.
+            let error = error as NSError
+            return "## Data\nCouldn't read the store: \(error.domain) \(error.code)."
+        }
         func day(_ date: Date) -> String {
             let weekday = DayOfWeek.Day(rawValue: calendar.component(.weekday, from: date) - 1)?.description ?? "?"
             return "\(weekday) "

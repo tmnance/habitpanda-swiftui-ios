@@ -36,12 +36,12 @@ extension TimeWindow {
     }
 
     // MARK: - Static Methods
-    static func getAll(context: ModelContext) -> [TimeWindow] {
+    static func getAll(context: ModelContext) throws -> [TimeWindow] {
         do {
             return try context.fetch(FetchDescriptor(sortBy: inOrder))
         } catch {
             Logger.persistence.failure("Couldn't fetch the time windows", error)
-            return []
+            throw error
         }
     }
 

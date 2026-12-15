@@ -269,21 +269,21 @@ extension Habit {
     }
 
     // MARK: - Static Methods
-    static func getAll(sortBy: [SortDescriptor<Habit>] = inOrder, context: ModelContext) -> [Habit] {
+    static func getAll(sortBy: [SortDescriptor<Habit>] = inOrder, context: ModelContext) throws -> [Habit] {
         do {
             return try context.fetch(FetchDescriptor(sortBy: sortBy))
         } catch {
             Logger.persistence.failure("Couldn't fetch the habits", error)
-            return []
+            throw error
         }
     }
 
-    static func getCount(context: ModelContext) -> Int {
+    static func getCount(context: ModelContext) throws -> Int {
         do {
-            return try context.fetchCount(FetchDescriptor<Habit>())
+            return try context.checkedCount(FetchDescriptor<Habit>())
         } catch {
             Logger.persistence.failure("Couldn't count the habits", error)
-            return 0
+            throw error
         }
     }
 }

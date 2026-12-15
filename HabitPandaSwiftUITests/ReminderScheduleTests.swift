@@ -40,8 +40,8 @@ import UserNotifications
     ) throws -> [ReminderSchedule.Entry] {
         try store.save()
         return ReminderSchedule(
-            reminders: Reminder.getAll(context: store.context),
-            todaysCheckIns: CheckIn.onDay(now, calendar: calendar, context: store.context),
+            reminders: try Reminder.getAll(context: store.context),
+            todaysCheckIns: try CheckIn.onDay(now, calendar: calendar, context: store.context),
             now: now, calendar: calendar, limit: limit, daysAhead: daysAhead
         ).entries
     }

@@ -42,7 +42,7 @@ import Testing
         return CurrentFocusPlan(
             timeWindows: windows,
             habits: habits,
-            checkIns: CheckIn.forCurrentFocus(from: start, context: store.context),
+            checkIns: try CheckIn.forCurrentFocus(from: start, context: store.context),
             mostRecent: lastFinished,
             today: today,
             calendar: calendar

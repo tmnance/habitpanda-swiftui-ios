@@ -36,7 +36,7 @@ struct TimeWindowShortDisplayView: View {
 
 #Preview {
     let modelContext = ModelContainer.preview.mainContext
-    let timeWindows = TimeWindow.getAll(context: modelContext)
+    let timeWindows = (try? TimeWindow.getAll(context: modelContext)) ?? []
 
     VStack(spacing: 20) {
         ForEach(0..<timeWindows.count, id: \.self) { i in

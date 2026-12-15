@@ -61,11 +61,9 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         Logger.reminders.notice(
             "Notification \(requestIdentifier, privacy: .public) got \(actionIdentifier, privacy: .public)")
 
-        if let reminderUUID,
-            let reminder = Reminder.get(
-                withUUID: reminderUUID,
-                context: ModelContainer.app.mainContext
-            )
+        // A reminder that can't be read just opens the app; the read logged why.
+        if let reminderUUID, let context = ModelContainer.app?.mainContext,
+            let reminder = try? Reminder.get(withUUID: reminderUUID, context: context)
         {
             // TODO: find a way to do this without relying on a class singleton
             Router.shared.navigateToHabit(reminder.habit)
