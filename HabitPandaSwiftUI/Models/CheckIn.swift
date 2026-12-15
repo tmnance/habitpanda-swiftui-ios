@@ -162,11 +162,6 @@ extension CheckIn {
         }
     }
 
-    /// Admin's export: every check-in, in the order they were added.
-    static func forExport(context: ModelContext) throws -> [CheckIn] {
-        try context.fetch(FetchDescriptor<CheckIn>(sortBy: [SortDescriptor(\.createdAt)]))
-    }
-
     func wasAddedForPriorDate() -> Bool {
         return getAddedVsCheckInDateDayOffset() > 0
     }

@@ -31,6 +31,17 @@ struct AboutView: View {
                 } header: {
                     Spacer(minLength: 0)
                 }
+                Section {
+                    ZStack {
+                        NavigationLink("Backup") {
+                            BackupView()
+                        }
+                        .opacity(0)
+                        aboutRow {
+                            Text("Backup")
+                        }
+                    }
+                }
                 #if DEBUG
                     Section {
                         ZStack {

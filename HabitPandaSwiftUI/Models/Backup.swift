@@ -1,0 +1,304 @@
+import Foundation
+import SwiftData
+
+// The models, under names the backup's own types don't hide.
+private typealias HabitRow = Habit
+private typealias CheckInRow = CheckIn
+private typealias ReminderRow = Reminder
+private typealias TimeWindowRow = TimeWindow
+
+/// Everything the store holds, as values: what a backup file is. A property has the name of the column it keeps, and
+/// `BackupTests` fails when a model gains a column that isn't here. A column added later is optional here, so an older
+/// file still reads.
+///
+/// Left out: a habit's first check-in date, which its check-ins set again on the way in, and Current Focus's finished
+/// window, which is only for the day.
+nonisolated struct Backup: Codable, Sendable, Equatable {
+    static let currentVersion = 1
+
+    var version = currentVersion
+    var writtenAt: Date
+    var timeWindows: [TimeWindow] = []
+    var habits: [Habit] = []
+
+    nonisolated struct TimeWindow: Codable, Sendable, Equatable {
+        var applicableDaysOfWeekBitmask: Int32?
+        var emoji: String
+        var name: String
+        var order: Int32?
+        var uuid: UUID?
+    }
+
+    nonisolated struct Habit: Codable, Sendable, Equatable {
+        var applicableDaysOfWeekBitmask: Int32?
+        var checkInCooldownDays: Int32?
+        var checkInTypeRaw: String?
+        var createdAt: Date
+        var frequencyPerWeek: Int32
+        var name: String
+        var order: Int32?
+        var uuid: UUID
+        /// Its time windows, as places in the backup's list, since a time window's UUID can be nil.
+        var timeWindows: [Int]
+        var reminders: [Reminder]
+        var checkIns: [CheckIn]
+    }
+
+    nonisolated struct Reminder: Codable, Sendable, Equatable {
+        var createdAt: Date
+        var frequencyDaysRaw: Int32?
+        var hour: Int32
+        var isEnabled: Bool
+        var minute: Int32
+        var uuid: UUID?
+    }
+
+    nonisolated struct CheckIn: Codable, Sendable, Equatable {
+        var checkInDate: Date
+        var createdAt: Date
+        var typeRaw: String?
+        var uuid: UUID?
+        var valueRaw: String?
+    }
+
+    var checkInCount: Int { habits.reduce(0) { $0 + $1.checkIns.count } }
+}
+
+// MARK: - The file
+
+nonisolated extension Backup {
+    enum Failure: LocalizedError {
+        case notABackup, newerVersion, didNotReadBack
+
+        var errorDescription: String? {
+            switch self {
+            case .notABackup: "This file isn't a HabitPanda backup."
+            case .newerVersion: "This backup is from a newer HabitPanda. Update the app first."
+            case .didNotReadBack: "The backup didn't read back as it was written, so it wasn't kept."
+            }
+        }
+    }
+
+    /// In the Files app under On My iPhone, HabitPanda. Deleting the app deletes them.
+    static var folder: URL { URL.documentsDirectory.appending(path: "Backups") }
+    /// Each Back up now writes one; the oldest beyond these are deleted.
+    static let filesKept = 5
+    private static let prefix = "HabitPanda "
+    /// What the store held before the last restore. One file, outside the count.
+    static let beforeRestore = "Before restore.json"
+
+    /// The copies Back up now wrote, newest first.
+    static func files(in folder: URL = folder) -> [URL] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
+        return names.filter { $0.hasPrefix(prefix) && $0.hasSuffix(".json") }.sorted(by: >)
+            .map { folder.appending(path: $0) }
+    }
+
+    /// The moment it was written, so the names sort by age.
+    var fileName: String {
+        let style = Date.VerbatimFormatStyle(
+            format:
+                "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits).\(second: .twoDigits)",
+            locale: Locale(identifier: "en_US_POSIX"), timeZone: .current, calendar: Calendar(identifier: .gregorian))
+        return Self.prefix + writtenAt.formatted(style) + ".json"
+    }
+
+    /// Writes the file beside its place, reads it back, and only then puts it there and deletes the oldest copies. So
+    /// a bad file never replaces a good one.
+    @concurrent @discardableResult func write(to folder: URL = folder, named name: String? = nil) async throws -> URL {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let place = folder.appending(path: name ?? fileName)
+        let draft = folder.appending(path: ".writing-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: draft) }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        try encoder.encode(self).write(to: draft)
+        guard try Self.decode(Data(contentsOf: draft)) == self else { throw Failure.didNotReadBack }
+        _ = try FileManager.default.replaceItemAt(place, withItemAt: draft)
+        for old in Self.files(in: folder).dropFirst(Self.filesKept) { try? FileManager.default.removeItem(at: old) }
+        return place
+    }
+
+    @concurrent static func read(_ file: URL) async throws -> Backup {
+        // A file picked from outside the app can be read only between these two calls.
+        let isScoped = file.startAccessingSecurityScopedResource()
+        defer { if isScoped { file.stopAccessingSecurityScopedResource() } }
+        return try decode(Data(contentsOf: file))
+    }
+
+    static func decode(_ data: Data) throws -> Backup {
+        struct Header: Decodable { var version: Int }
+        let decoder = JSONDecoder()
+        guard let header = try? decoder.decode(Header.self, from: data) else { throw Failure.notABackup }
+        guard header.version <= currentVersion else { throw Failure.newerVersion }
+        guard let backup = try? decoder.decode(Backup.self, from: data) else { throw Failure.notABackup }
+        let places = backup.timeWindows.indices
+        guard backup.habits.allSatisfy({ $0.timeWindows.allSatisfy(places.contains) }) else { throw Failure.notABackup }
+        return backup
+    }
+
+    /// One line a check-in, oldest first, for a spreadsheet or another app. It isn't read back in: the JSON file is.
+    func csv(calendar: Calendar) -> String {
+        let header = "Date,Habit,Type,Value,Added"
+        let day = Date.VerbatimFormatStyle(
+            format: "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits)",
+            locale: Locale(identifier: "en_US_POSIX"), timeZone: calendar.timeZone, calendar: calendar)
+        let rows = habits.flatMap { habit in habit.checkIns.map { (habit: habit, checkIn: $0) } }
+            .sorted { ($0.checkIn.checkInDate, $0.checkIn.createdAt) < ($1.checkIn.checkInDate, $1.checkIn.createdAt) }
+        let lines = rows.map { row in
+            let fields = [
+                row.checkIn.checkInDate.formatted(day), row.habit.name,
+                CheckInType.getFromRawValue(row.checkIn.typeRaw).rawValue, row.checkIn.valueRaw ?? "",
+                row.checkIn.createdAt.formatted(.iso8601),
+            ]
+            return fields.map(Self.quoted).joined(separator: ",")
+        }
+        return ([header] + lines).joined(separator: "\r\n") + "\r\n"
+    }
+
+    private static func quoted(_ field: String) -> String {
+        guard field.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else { return field }
+        return "\"" + field.replacing("\"", with: "\"\"") + "\""
+    }
+}
+
+// MARK: - The store
+
+nonisolated extension Backup {
+    /// The store as it stands, in a fixed order, so that two backups of the same rows are equal.
+    static func make(context: ModelContext, now: Date = .now) throws -> Backup {
+        let windows = try context.fetch(FetchDescriptor<TimeWindowRow>())
+            .map { (id: $0.persistentModelID, values: TimeWindow($0)) }
+            .sorted { $0.values.sortKey < $1.values.sortKey }
+        let places = Dictionary(uniqueKeysWithValues: windows.enumerated().map { ($1.id, $0) })
+        // One fetch each, not a walk down every habit's relationships.
+        let checkIns = Dictionary(grouping: try context.fetch(FetchDescriptor<CheckInRow>())) {
+            $0.habit.persistentModelID
+        }
+        let reminders = Dictionary(grouping: try context.fetch(FetchDescriptor<ReminderRow>())) {
+            $0.habit.persistentModelID
+        }
+        let habits = try context.fetch(FetchDescriptor<HabitRow>()).map { row in
+            Habit(
+                row,
+                timeWindows: (row.timeWindows ?? []).compactMap { places[$0.persistentModelID] }.sorted(),
+                reminders: (reminders[row.persistentModelID] ?? []).map(Reminder.init).sorted {
+                    $0.sortKey < $1.sortKey
+                },
+                checkIns: (checkIns[row.persistentModelID] ?? []).map(CheckIn.init).sorted { $0.sortKey < $1.sortKey })
+        }
+        return Backup(
+            writtenAt: now, timeWindows: windows.map(\.values), habits: habits.sorted { $0.sortKey < $1.sortKey })
+    }
+
+    /// Deletes every row and inserts the backup's, in one save: all of it or none. Object by object, so a failed save
+    /// rolls the deletes back too. The caller refreshes the reminders' notifications.
+    func restore(into context: ModelContext) throws {
+        // Every read before any delete, so a failed read leaves nothing half done in the context.
+        let oldCheckIns = try context.fetch(FetchDescriptor<CheckInRow>())
+        let oldReminders = try context.fetch(FetchDescriptor<ReminderRow>())
+        let oldHabits = try context.fetch(FetchDescriptor<HabitRow>())
+        let oldWindows = try context.fetch(FetchDescriptor<TimeWindowRow>())
+        // Check-ins first: a habit doesn't list them.
+        for row in oldCheckIns { context.delete(row) }
+        for row in oldReminders { context.delete(row) }
+        for row in oldHabits { context.delete(row) }
+        for row in oldWindows { context.delete(row) }
+        let windows = timeWindows.map { $0.insert(into: context) }
+        for habit in habits { habit.insert(into: context, timeWindows: windows) }
+        try context.saveAction()
+    }
+
+    /// Restores the backup after writing what the store holds to `beforeRestore`, so the restore can be undone.
+    /// Nothing changes when that file can't be written.
+    static func replaceEverything(with backup: Backup, context: ModelContext, folder: URL = folder) async throws {
+        try await make(context: context).write(to: folder, named: beforeRestore)
+        try backup.restore(into: context)
+    }
+}
+
+// MARK: - Rows to values and back
+
+nonisolated extension Backup.TimeWindow {
+    fileprivate init(_ row: TimeWindowRow) {
+        self.init(
+            applicableDaysOfWeekBitmask: row.applicableDaysOfWeekBitmask, emoji: row.emoji, name: row.name,
+            order: row.order, uuid: row.uuid)
+    }
+
+    fileprivate var sortKey: (Int32, String, String, String, Int32) {
+        (order ?? 0, name, emoji, uuid?.uuidString ?? "", applicableDaysOfWeekBitmask ?? 0)
+    }
+
+    fileprivate func insert(into context: ModelContext) -> TimeWindowRow {
+        let row = TimeWindowRow(name: name, emoji: emoji, uuid: uuid)
+        row.applicableDaysOfWeekBitmask = applicableDaysOfWeekBitmask
+        row.order = order
+        context.insert(row)
+        return row
+    }
+}
+
+nonisolated extension Backup.Habit {
+    fileprivate init(
+        _ row: HabitRow, timeWindows: [Int], reminders: [Backup.Reminder], checkIns: [Backup.CheckIn]
+    ) {
+        self.init(
+            applicableDaysOfWeekBitmask: row.applicableDaysOfWeekBitmask, checkInCooldownDays: row.checkInCooldownDays,
+            checkInTypeRaw: row.checkInTypeRaw, createdAt: row.createdAt, frequencyPerWeek: row.frequencyPerWeek,
+            name: row.name, order: row.order, uuid: row.uuid, timeWindows: timeWindows, reminders: reminders,
+            checkIns: checkIns)
+    }
+
+    fileprivate var sortKey: (Int32, Date, String, String) { (order ?? 0, createdAt, uuid.uuidString, name) }
+
+    fileprivate func insert(into context: ModelContext, timeWindows windows: [TimeWindowRow]) {
+        let row = HabitRow(name: name, createdAt: createdAt, uuid: uuid)
+        row.applicableDaysOfWeekBitmask = applicableDaysOfWeekBitmask
+        row.checkInCooldownDays = checkInCooldownDays
+        row.checkInTypeRaw = checkInTypeRaw
+        row.frequencyPerWeek = frequencyPerWeek
+        row.order = order
+        context.insert(row)
+        row.timeWindows = timeWindows.map { windows[$0] }
+        for reminder in reminders { reminder.insert(into: context, habit: row) }
+        for checkIn in checkIns {
+            context.insert(
+                CheckInRow(
+                    checkInDate: checkIn.checkInDate, createdAt: checkIn.createdAt, habit: row,
+                    typeRaw: checkIn.typeRaw, valueRaw: checkIn.valueRaw, uuid: checkIn.uuid))
+            row.noteCheckIn(on: checkIn.checkInDate)
+        }
+    }
+}
+
+nonisolated extension Backup.Reminder {
+    fileprivate init(_ row: ReminderRow) {
+        self.init(
+            createdAt: row.createdAt, frequencyDaysRaw: row.frequencyDaysRaw, hour: row.hour,
+            isEnabled: row.isEnabled, minute: row.minute, uuid: row.uuid)
+    }
+
+    fileprivate var sortKey: (Date, Int32, Int32, String) { (createdAt, hour, minute, uuid?.uuidString ?? "") }
+
+    fileprivate func insert(into context: ModelContext, habit: HabitRow) {
+        let row = ReminderRow(habit: habit, createdAt: createdAt, uuid: uuid)
+        row.frequencyDaysRaw = frequencyDaysRaw
+        row.hour = hour
+        row.isEnabled = isEnabled
+        row.minute = minute
+        context.insert(row)
+    }
+}
+
+nonisolated extension Backup.CheckIn {
+    fileprivate init(_ row: CheckInRow) {
+        self.init(
+            checkInDate: row.checkInDate, createdAt: row.createdAt, typeRaw: row.typeRaw, uuid: row.uuid,
+            valueRaw: row.valueRaw)
+    }
+
+    fileprivate var sortKey: (Date, Date, String, String, String) {
+        (checkInDate, createdAt, uuid?.uuidString ?? "", typeRaw ?? "", valueRaw ?? "")
+    }
+}

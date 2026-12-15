@@ -99,27 +99,6 @@ struct AdminView: View {
                 }
 
                 Section {
-                    Button("Export current data") {
-                        do {
-                            try exportCurrentData()
-                            showToast("Current data exported to clipboard")
-                        } catch {
-                            toast = FancyToast.errorMessage(error.localizedDescription)
-                        }
-                    }
-
-                    Button("Import data") {
-                        showConfirmPrompt(
-                            text: "Import data from clipboard",
-                            message: "Warning: this will clear all existing data",
-                            confirmCallback: {
-                                perform("Data imported from clipboard") { try importData() }
-                            }
-                        )
-                    }
-                }
-
-                Section {
                     Button("Clear Most Recent Time Window State") {
                         showConfirmPrompt(
                             text: "Clear Most Recent Time Window State",
@@ -463,7 +442,7 @@ extension AdminView {
     }
 
     // Deletes every habit, with its check-ins and reminders, in the context. The action that calls it saves. A habit
-    // doesn't list its check-ins, so they are deleted here; one by one, not by predicate, since the import that
+    // doesn't list its check-ins, so they are deleted here; one by one, not by predicate, since the seeding that
     // follows inserts check-ins in the same save.
     private func removeAllHabits() throws {
         for checkIn in try modelContext.fetch(FetchDescriptor<CheckIn>()) {
@@ -476,71 +455,6 @@ extension AdminView {
 
     private func clearMostRecentTimeWindowStore() {
         MostRecentTimeWindowStore.shared.reset()
-    }
-}
-
-// MARK: - Data Export Methods
-extension AdminView {
-    private struct ImportError: LocalizedError {
-        var errorDescription: String? { "Unable to import data from clipboard" }
-    }
-
-    private func exportCurrentData() throws {
-        let jsonData = try JSONEncoder().encode(try DataExport.habits(context: modelContext))
-        UIPasteboard.general.string = String(data: jsonData, encoding: .utf8) ?? ""
-    }
-
-    private func importData() throws {
-        guard let jsonData = UIPasteboard.general.string?.data(using: .utf8),
-            let importedHabits = try? JSONDecoder().decode([ExportHabit].self, from: jsonData),
-            !importedHabits.isEmpty
-        else {
-            throw ImportError()
-        }
-
-        try removeAllHabits()
-
-        let existingTimeWindows = try TimeWindow.getAll(context: modelContext)
-
-        for importedHabit in importedHabits {
-            let newHabit = createHabit(
-                uuid: UUID(uuidString: importedHabit.uuid),
-                name: importedHabit.name,
-                frequencyPerWeek: importedHabit.frequencyPerWeek,
-                createdAt: Date(timeIntervalSince1970: Double(importedHabit.createdAt)),
-                order: importedHabit.order,
-                applicableDayIndexes: importedHabit.applicableDayIndexes,
-                checkInCooldownDays: importedHabit.checkInCooldownDays,
-                checkInTypeRaw: importedHabit.checkInTypeRaw
-            )
-            let matchedTimeWindows = (importedHabit.timeWindows ?? []).compactMap { ref in
-                existingTimeWindows.first(where: { ref.uuid != nil && $0.uuid?.uuidString == ref.uuid })
-                    ?? existingTimeWindows.first(where: { ref.name != nil && $0.name == ref.name })
-            }
-            if !matchedTimeWindows.isEmpty {
-                newHabit.timeWindows = matchedTimeWindows
-            }
-            for importedCheckIn in importedHabit.checkIns {
-                let _ = createCheckIn(
-                    uuid: UUID(uuidString: importedCheckIn.uuid),
-                    habit: newHabit,
-                    createdAt: Date(timeIntervalSince1970: Double(importedCheckIn.createdAt)),
-                    checkInDate: Date(timeIntervalSince1970: Double(importedCheckIn.checkInDate)),
-                    typeRaw: importedCheckIn.typeRaw,
-                    valueRaw: importedCheckIn.valueRaw
-                )
-            }
-            for importedReminder in importedHabit.reminders {
-                let _ = createReminder(
-                    habit: newHabit,
-                    hour: importedReminder.hour,
-                    minute: importedReminder.minute,
-                    frequencyDays: importedReminder.frequencyDays
-                )
-            }
-        }
-
-        try modelContext.saveAction()
     }
 }
 

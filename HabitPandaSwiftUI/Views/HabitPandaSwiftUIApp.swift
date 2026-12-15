@@ -25,7 +25,7 @@ struct HabitPandaSwiftUIApp: App {
     var body: some Scene {
         WindowGroup {
             if let container {
-                tabs
+                root
                     .modelContainer(container)
                     // A two-finger hold on any screen captures it with a comment (SupportFiles/Feedback).
                     .onAppear { FeedbackCapture.attach(container: container) }
@@ -44,6 +44,24 @@ struct HabitPandaSwiftUIApp: App {
         }
         .backgroundTask(.appRefresh(ReminderNotificationService.backgroundRefreshID)) {
             await ReminderNotificationService.refreshInBackground()
+        }
+    }
+
+    /// No screen is up while a restore replaces the rows they read (`Restorer`); they come back built from scratch.
+    private var root: some View {
+        @Bindable var restorer = Restorer.shared
+        return Group {
+            if restorer.isRestoring {
+                ProgressView("Restoring…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                tabs
+            }
+        }
+        .alert("Nothing was changed", item: $restorer.failure) { _ in
+            Button("OK") {}
+        } message: { failure in
+            Text(failure)
         }
     }
 

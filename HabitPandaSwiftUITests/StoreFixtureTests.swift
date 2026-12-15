@@ -157,6 +157,21 @@ import Testing
         #expect(checkIns.contains { $0.checkInDate == Self.calendar.day(2026, 3, 9) })
     }
 
+    /// Every awkward row goes through a backup and back unchanged.
+    @Test func aBackupOfEveryRowRestoresAsItWas() throws {
+        let container = try ModelContainer.habitPanda(url: url)
+        let now = Self.calendar.day(2026, 3, 20)
+        let backup = try Backup.make(context: container.mainContext, now: now)
+        let data = try JSONEncoder().encode(backup)
+
+        let empty = TestStore()
+        try Backup.decode(data).restore(into: empty.context)
+
+        #expect(try Backup.make(context: empty.context, now: now) == backup)
+        #expect(backup.habits.count == 6 && backup.timeWindows.count == 3 && backup.checkInCount == 17)
+        #expect(backup.habits.reduce(0) { $0 + $1.reminders.count } == 3)
+    }
+
     /// The columns of each index on the check-in table, read from the file with SQLite.
     func checkInIndexColumns() throws -> Set<[String]> {
         var database: OpaquePointer?
