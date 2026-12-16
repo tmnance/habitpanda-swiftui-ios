@@ -53,6 +53,31 @@ nonisolated enum CheckInType: String, Hashable {
     var doneValue: String? {
         self == .successOrFailure ? "✅" : nil
     }
+    /// Whether a day holds one answer: a grade, a sentiment, or a pass or a miss, which a new one replaces. A plain
+    /// habit can be done more than once a day, so its check-ins add up.
+    var holdsOneAnswerADay: Bool {
+        self == .successOrFailure || asksForValue
+    }
+    /// The most a week can hold, as a target: a type that holds one answer a day can't reach more than 7.
+    static let oneAnswerADayTargetLimit = 7
+    /// The target the habit form allows for the type: the one asked for, but no more than 7 a week for a type that
+    /// holds one answer a day.
+    func allowedTarget(_ target: Int) -> Int {
+        holdsOneAnswerADay ? min(target, Self.oneAnswerADayTargetLimit) : target
+    }
+    /// The values a day's check-ins of this type hold, to mark the day's answer among the options: one, unless the
+    /// day is from before a day held one answer. A pass or fail check-in with no value is a pass.
+    func answers(in checkIns: [CheckIn]) -> Set<String> {
+        Set(checkIns.filter { $0.type == self }.compactMap { self == .successOrFailure ? $0.value ?? "✅" : $0.value })
+    }
+    /// What a toast says was recorded.
+    func recordedTitle(_ value: String?) -> String {
+        switch (asksForValue, value) {
+        case (true, let value?): "Rated \(value)"
+        case (false, "❌"): "Missed"
+        default: "Checked in"
+        }
+    }
     static func getFromRawValue(_ rawValue: String? = nil) -> CheckInType {
         return CheckInType(
             rawValue: rawValue ?? CheckInType.defaultValue.rawValue

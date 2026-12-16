@@ -55,6 +55,11 @@ struct GridReport {
             day(offset).isEmpty
         }
 
+        /// Whether the day has a check-in other than a day off.
+        func hasCheckIn(_ offset: Int) -> Bool {
+            day(offset).contains { type, values in type != .dayOff && !values.isEmpty }
+        }
+
         /// A habit whose type changed can have several types on one day; the first of these wins.
         func cell(_ offset: Int) -> Cell {
             let day = day(offset)

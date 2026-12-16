@@ -53,11 +53,12 @@ struct ReminderSchedule {
         checkIns.contains { $0.type == .dayOff } || checkIns.count >= dailyShare(of: habit)
     }
 
-    /// How many check-ins a day the habit's target asks for: one, up to 7 a week. Above that, the target spread over
+    /// How many check-ins a day the habit's target asks for: one, up to 7 a week, and always for a habit whose day
+    /// holds one answer, even with a target set above 7 before that was the limit. Above 7, the target spread over
     /// the habit's active days, rounded up.
     static func dailyShare(of habit: Habit) -> Int {
         let target = Int(habit.frequencyPerWeek)
-        guard target > 7 else { return 1 }
+        guard target > 7, !habit.checkInType.holdsOneAnswerADay else { return 1 }
         let activeDays = max(habit.applicableDayIndexes.count, 1)
         return (target + activeDays - 1) / activeDays
     }

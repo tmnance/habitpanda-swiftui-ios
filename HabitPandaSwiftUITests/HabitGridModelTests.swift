@@ -4,8 +4,8 @@ import Testing
 
 @testable import HabitPandaSwiftUI
 
-/// What the grid's taps do: today checks in at once, a past day or a graded habit opens the day's options, and each
-/// action can be undone from its toast.
+/// What the grid's taps do: today checks in at once, a past day, a graded habit, or an answered pass or fail habit opens
+/// the day's options, and each action can be undone from its toast.
 @Suite struct HabitGridModelTests {
     let store = TestStore()
     let calendar = Calendar.newYork
@@ -54,12 +54,66 @@ import Testing
         #expect(checkIn.valueRaw == value)
     }
 
-    /// Targets above 7 a week exist, so a second tap is a second check-in.
+    /// A plain habit can be done more than once a day, so a second tap is a second check-in.
     @Test func tappingTodayAgainAddsAnother() throws {
         let habit = try makeHabit(.success)
         grid.tap(habit, on: today, context: store.context)
         grid.tap(habit, on: today, context: store.context)
         #expect(cell(habit, today) == .done(2))
+    }
+
+    /// A pass or fail habit's day holds one answer, so a second pass would change nothing: the tap opens the day, to
+    /// change it.
+    @Test(arguments: ["✅", "❌"]) func tappingAnAnsweredTodayOpensIt(answer: String) throws {
+        let habit = try makeHabit(.successOrFailure)
+        store.makeCheckIn(for: habit, on: today.date, type: .successOrFailure, value: answer)
+        try store.save()
+        load()
+
+        let saves = store.saveCount { grid.tap(habit, on: today, context: store.context) }
+
+        #expect(saves == 0)
+        #expect(grid.openDay?.day == today)
+        #expect(try store.checkIns(of: habit).map(\.value) == [answer])
+    }
+
+    /// A day off isn't an answer: the tap checks in, and ends it.
+    @Test func tappingAPassOrFailHabitsDayOffChecksIn() throws {
+        let habit = try makeHabit(.successOrFailure)
+        store.makeCheckIn(for: habit, on: today.date, type: .dayOff, value: nil)
+        try store.save()
+        load()
+
+        grid.tap(habit, on: today, context: store.context)
+
+        #expect(grid.openDay == nil)
+        #expect(cell(habit, today) == .done(1))
+    }
+
+    @Test func aPassReplacesTheDaysMissAndUndoBringsItBack() throws {
+        let habit = try makeHabit(.successOrFailure)
+        grid.checkIn(habit, on: today, value: "❌", context: store.context)
+        grid.open(habit, on: today)
+
+        grid.checkIn(habit, on: today, value: "✅", context: store.context)
+
+        #expect(cell(habit, today) == .done(1))
+        #expect(try store.checkIns(of: habit).map(\.value) == ["✅"])
+        #expect(grid.toast?.title == "Checked in")
+        let undo = try #require(grid.toast?.undo)
+        undo()
+        #expect(cell(habit, today) == .missed(1))
+        #expect(try store.checkIns(of: habit).map(\.value) == ["❌"])
+    }
+
+    @Test func aNewGradeReplacesTheDaysGrade() throws {
+        let habit = try makeHabit(.letterGrade)
+        grid.checkIn(habit, on: yesterday, value: "C", context: store.context)
+
+        grid.checkIn(habit, on: yesterday, value: "B", context: store.context)
+
+        #expect(cell(habit, yesterday) == .value("B"))
+        #expect(try store.checkIns(of: habit).map(\.value) == ["B"])
     }
 
     @Test(arguments: [CheckInType.success, .successOrFailure]) func tappingAPastDayOpensIt(type: CheckInType) throws {

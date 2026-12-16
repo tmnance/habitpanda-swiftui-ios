@@ -179,8 +179,11 @@ extension Habit {
     /// A check-in or day off just added, with what undoing it takes.
     struct Added {
         fileprivate let checkIn: CheckIn
-        /// The days off that checking in ended.
-        fileprivate var endedDaysOff: [DeletedCheckIn] = []
+        /// What checking in took from its day: a day off it ended, and the answers it replaced.
+        fileprivate var replaced: [DeletedCheckIn] = []
+
+        /// Whether the check-in took anything from its day, which Undo brings back.
+        var replacedAny: Bool { !replaced.isEmpty }
     }
 
     private func reinsert(_ checkIns: [DeletedCheckIn], context: ModelContext) {
@@ -193,16 +196,18 @@ extension Habit {
         }
     }
 
-    /// Undoes a check-in or day off just added, and brings back any day off it ended. Does nothing when the check-in
-    /// is gone already, as when it was removed on another screen.
+    /// Undoes a check-in or day off just added, and brings back what it replaced. Does nothing when the check-in is
+    /// gone already, as when it was removed on another screen.
     func undo(_ added: Added, context: ModelContext) throws {
         guard added.checkIn.modelContext != nil else { return }
         try deleteUnsaved([added.checkIn], context: context)
-        reinsert(added.endedDaysOff, context: context)
+        reinsert(added.replaced, context: context)
         try context.saveAction()
     }
 
-    /// Checks in for the day. Checking in ends that day's day off, so its day-off check-ins go in the same save.
+    /// Checks in for the day, in one save with what it replaces. Checking in ends that day's day off. A habit whose
+    /// day holds one answer (a grade, a sentiment, or a pass or a miss) gets a new one: everything the day has goes,
+    /// several check-ins too on a day from before a day held one. A plain habit's check-ins add up.
     @discardableResult
     func addCheckIn(
         forDate date: Date,
@@ -211,23 +216,17 @@ extension Habit {
         context: ModelContext
     ) throws -> Added {
         let day = calendar.startOfDay(for: date)
-        var endedDaysOff: [DeletedCheckIn] = []
-        if checkInType != .dayOff, let nextDay = calendar.date(byAdding: .day, value: 1, to: day) {
-            let habitID = persistentModelID
-            let dayOff: String? = CheckInType.dayOff.rawValue
-            let dayOffs = FetchDescriptor<CheckIn>(
-                predicate: #Predicate {
-                    $0.habit.persistentModelID == habitID && $0.typeRaw == dayOff && $0.checkInDate >= day
-                        && $0.checkInDate < nextDay
-                })
-            for checkIn in try context.fetch(dayOffs) {
-                endedDaysOff.append(DeletedCheckIn(checkIn))
-                context.delete(checkIn)
-            }
+        let type = checkInType
+        let replacing = try context.fetch(CheckIn.onDay(day, of: self, calendar: calendar))
+            .filter { type != .dayOff && (type.holdsOneAnswerADay || $0.type == .dayOff) }
+        // The first check-in date needs no work: the new check-in is at the start of the day, so it comes no later
+        // than any it replaces.
+        for checkIn in replacing {
+            context.delete(checkIn)
         }
-        let checkIn = insertCheckIn(on: day, type: checkInType, value: value, context: context)
+        let checkIn = insertCheckIn(on: day, type: type, value: value, context: context)
         try context.saveAction()
-        return Added(checkIn: checkIn, endedDaysOff: endedDaysOff)
+        return Added(checkIn: checkIn, replaced: replacing.map(DeletedCheckIn.init))
     }
 
     /// Snoozes the habit for the day.

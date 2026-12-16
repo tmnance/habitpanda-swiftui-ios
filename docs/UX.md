@@ -10,7 +10,7 @@
 
 ## Decisions
 
-The owner took every recommendation on 2026-12-15, and the rest of this file follows them. Q1 to Q11 came before this file and are built into it.
+The owner took every recommendation on 2026-12-15, and the rest of this file follows them. Q1 to Q11 came before this file and are built into it. Q17 to Q20 came from judging the grid's wireframes, the same day, and Q21 from the owner's use of the app.
 
 | # | Question | Decided | Not chosen |
 | :---- | :---- | :---- | :---- |
@@ -19,6 +19,11 @@ The owner took every recommendation on 2026-12-15, and the rest of this file fol
 | **Q14** | Should progress show beside the target? | Yes, on the grid, Current Focus, and details: "4 of 5" for the last 7 days, where the first two now show only "5x/wk". This is the one new thing in this file. The grid already loads the days it needs; Current Focus has to load five more | The target alone, as now |
 | **Q15** | Should About become Settings? | Yes: the same place and the same contents, under a gear. Backup is in there, and nobody looks for a backup under About | Keep About |
 | **Q16** | One name for a day off? | "Day Off" everywhere. Now the same thing is "Snooze for today" in two menus, "Day off" in the day's options, and "Day off 💤 (override)" in the history | Keep "Snooze for Today" for today's |
+| **Q17** | Should the grid say how many habits are left today? | Yes, as "7 left today". It counts as Current Focus does: nothing recorded today, on a day the habit is active, and out of its cooldown | Only the marks in today's column |
+| **Q18** | How do an empty past day and a day before the first check-in look? | A dot, and nothing at all. A habit's history starts where its dots start | Blank, and stripes, as now |
+| **Q19** | What does progress say past the target? | The real count: "8 of 7" | Stop at "7 of 7" |
+| **Q20** | What is a target for a grade or mood habit? | Still times a week, plus an optional lowest value that counts: "5 a week, B or better", or "Good or better" for a mood. A lower one is recorded but doesn't count toward the target | An average grade over the last 7 days |
+| **Q21** | Can a day hold several check-ins? | Only for a plain habit, where doing it twice is real. A grade, a mood, or a pass or miss is the day's one answer: a new one replaces it, with Undo | Several for every type, as now |
 
 ---
 
@@ -73,6 +78,14 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 * What each visible day holds, without opening it.
 * Add Habit.
 
+**Arrangement:** chosen by the owner from six wireframes on 2026-12-15 (Name Above).
+* Each habit is two lines: its name on a line of its own, above a full-width strip of days.
+* The name starts at the left edge. Its time windows and progress ("4 of 5") are at the right end of the same line. The line stays in view while the days scroll sideways.
+* Days run from the oldest to today, at the right edge. At the default text size 8 show. Today scrolls away with the rest.
+* The name is at least 44 high, like the cells, and takes a second line when it needs one.
+* Habits are in the owner's order, with no sections.
+* How many are left today (Q17) shows under the title, outside the rows, so it takes no room from them.
+
 **Also holds:** the last 30 days, scrolling sideways; progress against the target (Q14); the habit's time windows; Reorder; Settings.
 
 **What a day's cell can be.** The wireframes draw all of these, since they're what makes this the hardest screen:
@@ -80,24 +93,24 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | State | Notes |
 | :---- | :---- |
 | Done | Plain, and pass or fail habits |
-| Done more than once | The count shows |
-| Missed, once or more | Pass or fail habits only. A pass the same day wins |
-| A grade, A to F | Several that day: the latest shows. Now nothing says there are others |
+| Done more than once | Plain habits only (Q21). A small number beside the mark says how many. A day of any type from before Q21 can still hold several, and shows the number too |
+| Missed | Pass or fail habits only |
+| A grade, A to F | One a day (Q21) |
 | A mood, one of five | The same |
 | Day off | Taken by hand, a weekday the habit isn't active on, or a cooldown day after a check-in. All three look the same |
-| Empty, today | The one to act on. It must look different from an empty past day; now it doesn't |
-| Empty, a past day | Not done, and not marked as missed |
-| Before the habit's first check-in | Reads as "not started", never as missed |
+| Empty, today | The one to act on: a ring, for every type of habit, including one never checked in. Now it looks like an empty past day |
+| Empty, a past day | A dot. Not done, and not marked as missed |
+| Before the habit's first check-in | Nothing at all. Reads as "not started", never as missed |
 | Pressed, and open | While a finger is on it, and while its options are open |
 
 **What a row can be:** a one-word name; a name that needs two lines; no time window, one, or three; a target of 1 and of 14 a week; never checked in.
 
 **Other states**
 * **No habits:** says so, with an Add Habit button right there, not a pointer to the toolbar.
-* **Many habits:** 10 fill more than a screen and 25 scroll without losing the dates or the names. At the default text size at least 7 whole rows show above the tab bar, as now.
+* **Many habits:** 10 fill more than a screen and 25 scroll without losing the dates or the names. At the default text size at least 7 whole rows show above the tab bar, as now, when their names fit on one line. With several long names, 6 do.
 * **Can't read the data:** keeps what it showed and says so.
 
-**Large text:** fewer days show, and the text stays its full size. At the largest size at least today and yesterday show beside or under the name, and the rest are a scroll away.
+**Large text:** fewer days show, and the text stays its full size. The arrangement stays the same: about 6 days at the largest standard size, and 3 at the largest accessibility size, where progress and the time windows go on a line under the name.
 
 **VoiceOver:** each habit is one heading, so a swipe with the headings rotor goes from habit to habit. It reads the name, today's state, and progress, and it has Check In, Day Options, Edit, and Reminders as actions. The days follow as their own stops. Now every habit is about 32 stops, with today's the last.
 
@@ -114,9 +127,9 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | Grade | A, B, C, D, F, and Day Off |
 | Mood | Five moods, and Day Off |
 
-**Also holds:** that day's check-ins, each with Remove. Day Off can't be tapped when the day has a check-in or is a day off already, and the sheet says which.
+**Also holds:** that day's check-ins, each with Remove. For a grade, mood, or pass or fail habit, the day's answer is marked among the actions, and another one replaces it (Q21, as now). Day Off can't be tapped when the day has a check-in or is a day off already, and the sheet says which.
 
-**States:** nothing that day; one check-in; several; a day off taken by hand; a scheduled or cooldown day off.
+**States:** nothing that day; one check-in; several, for a plain habit or an older day; a day off taken by hand; a scheduled or cooldown day off.
 
 **Large text:** the five grades or moods wrap or stack. Now the moods are squashed into slivers.
 
@@ -144,8 +157,8 @@ Open to redesign: this is what it has to do, and the wireframes decide the arran
 
 **States**
 * **Never checked in:** progress says there's nothing to show yet; Check In is still first.
-* **Each type:** a grade or mood habit's Check In opens its values. A grade still counts as one toward the target.
-* **Done today:** says so, and Check In stays, since a habit can be done more than once a day.
+* **Each type:** a grade or mood habit's Check In opens its values. A grade or mood counts as one toward the target, unless it's below the habit's lowest that counts (Q20). Progress then names it: "4 of 5, B or better".
+* **Done today:** says so. A plain habit keeps Check In, since it can be done more than once a day. The other types offer to change the day's answer (Q21).
 * **Day off today:** says so and why (taken, not a day for this habit, or cooling down until a date).
 * **No reminders:** Add Reminder and one line on what a reminder does.
 * **Notifications off for the app:** the reminders stay listed, with a line that they won't arrive and a button to the iPhone's settings.
@@ -173,7 +186,7 @@ Open to redesign: this is what it has to do, and the wireframes decide the arran
 | Field | Now | Rule |
 | :---- | :---- | :---- |
 | **Name** | Habit Activity / Behavior | Required. Has the keyboard when adding |
-| **Target** | Habit Target Frequency | 1 to 99 times a week. Starts at 1 |
+| **Target** | Habit Target Frequency | 1 to 99 times a week for a plain habit, and 1 to 7 for the other types, which hold one answer a day (Q21, as now). Starts at 1. Grade and mood habits also have the lowest that counts, which starts at any (Q20) |
 | **Tracking** | Tracking Type | Plain, pass or fail, grade, or mood |
 | **Days** | Days Active | At least one. Starts with every day |
 | **Time of Day** | Applicable Time Windows | Any of the time windows. None chosen means all day |
@@ -279,7 +292,7 @@ Taps are counted from the tab's first screen. Typing, scrolling, and setting a t
 2. The check-in is saved and shows at once. A toast names the habit and the day, with Undo.
 3. On Current Focus the habit leaves the list. Undo brings it back to its place.
 
-Tapping again adds another check-in, since a habit can be done more than once a day.
+Tapping a plain habit again adds another check-in, since it can be done more than once a day. Tapping a pass or fail habit that already has today's answer opens the day's options, to change it (Q21, as now).
 
 ### 2. Check In with a Grade or Mood
 
@@ -410,13 +423,15 @@ In the order they'd be noticed. Anything not listed stays.
 6. A new reminder starts with the habit's days.
 7. The first launch asks nothing. The permission comes with the first reminder, and a refusal is explained where it matters.
 8. Current Focus rows open the habit, and its empty states say what's true.
-9. An empty today looks different from an empty past day.
+9. An empty today is a ring, an empty past day a dot, and the stripes before a habit's first check-in are gone (Q18). The grid says how many are left today (Q17).
 10. All text grows, and nothing breaks at the largest size.
 11. VoiceOver goes habit by habit, with actions on each.
+12. A grade or mood habit can set the lowest value that counts toward its target (Q20). One below it still answers the day: the habit isn't left today, and its reminders stop.
+13. A grade, a mood, or a pass or miss replaces what its day has instead of adding to it (Q21). Built: the grid, Current Focus, and details all replace, with Undo, and the habit form limits these types to 7 a week.
 
-## What the Grid's Wireframes Are Scored On
+## What the Grid's Wireframes Were Scored On
 
-The next step draws the grid in 4 to 8 ways. Each must pass these in every cell and row state above, in light and dark, at the three text sizes.
+Six were drawn on 2026-12-15, and Name Above was chosen. It passes all but check 6, which it passes only while names fit on one line. The built grid must pass these in every cell and row state above, in light and dark, at the three text sizes.
 
 | # | Check | Pass |
 | :---- | :---- | :---- |

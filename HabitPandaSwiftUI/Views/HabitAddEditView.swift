@@ -57,7 +57,7 @@ struct HabitAddEditView: View {
                         HStack(spacing: 0) {
                             Slider(
                                 value: $frequencySliderValue,
-                                in: 1...Float(frequencySliderOverflowThreshold),
+                                in: 1...Float(frequencySliderMaximum),
                                 step: 1
                             ) { isEditing in
                                 hideKeyboard()
@@ -125,6 +125,9 @@ struct HabitAddEditView: View {
                                 ) { type in
                                     Text(type.label).tag(type)
                                 }
+                            }
+                            .onChange(of: selectedCheckInType) {
+                                limitTargetToType()
                             }
                         }
                         .onTapGesture {
@@ -249,6 +252,8 @@ struct HabitAddEditView: View {
 
             isCheckInCooldownActive = (habitToEdit?.checkInCooldownDays ?? 0) > 0
             checkInCooldownDays = max(Int(habitToEdit?.checkInCooldownDays ?? 0), 1)
+            // A target set above 7 before that was the limit for the type.
+            limitTargetToType()
         }
         .task {
             // auto focus on name field when adding new; the field may not take focus on the first try
@@ -263,6 +268,23 @@ struct HabitAddEditView: View {
 
     func hideKeyboard() {
         focusedField = nil
+    }
+
+    /// The slider's last step is "8+", which opens a field for more, unless the type holds one answer a day: then
+    /// its last step is 7.
+    var frequencySliderMaximum: Int {
+        selectedCheckInType.holdsOneAnswerADay
+            ? CheckInType.oneAnswerADayTargetLimit : frequencySliderOverflowThreshold
+    }
+
+    /// Brings the target down to what the type allows, closing the field for more.
+    func limitTargetToType() {
+        let allowed = selectedCheckInType.allowedTarget(frequencyPerWeek)
+        guard allowed != frequencyPerWeek || Int(frequencySliderValue) > frequencySliderMaximum else { return }
+        isSliderOverflowActive = false
+        frequencyOverflow = ""
+        frequencyPerWeek = allowed
+        frequencySliderValue = Float(allowed)
     }
 
     func isValidInput() -> Bool {
@@ -295,7 +317,7 @@ struct HabitAddEditView: View {
         }
 
         habitToSave.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        habitToSave.frequencyPerWeek = Int32(frequencyPerWeek)
+        habitToSave.frequencyPerWeek = Int32(selectedCheckInType.allowedTarget(frequencyPerWeek))
         habitToSave.checkInTypeRaw = selectedCheckInType.rawValue
         habitToSave.applicableDayIndexes =
             selectedApplicableDaysOfWeek

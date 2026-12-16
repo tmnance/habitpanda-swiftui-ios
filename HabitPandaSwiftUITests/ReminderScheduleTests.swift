@@ -132,6 +132,21 @@ import UserNotifications
         #expect(try shownToday(now: time(7)) == [])
     }
 
+    /// Its day holds one answer, so a target set above 7 before that was the limit still asks for one a day: two
+    /// would never come, and the reminders would never stop.
+    @Test(
+        arguments: [
+            (CheckInType.successOrFailure, "❌"), (.letterGrade, "C"), (.sentimentEmoji, "😐"),
+        ] as [(CheckInType, String)])
+    func aHabitWhoseDayHoldsOneAnswerIsSilencedByIt(type: CheckInType, value: String) throws {
+        let habit = makeHabit(target: 14)
+        habit.checkInTypeRaw = type.rawValue
+        remind(habit, at: 20)
+        #expect(ReminderSchedule.dailyShare(of: habit) == 1)
+        store.makeCheckIn(for: habit, on: today, type: type, value: value)
+        #expect(try shownToday(now: time(7)) == [])
+    }
+
     @Test func aDayOffSilencesAnyTarget() throws {
         let habit = makeHabit(target: 21)
         remind(habit, at: 20)

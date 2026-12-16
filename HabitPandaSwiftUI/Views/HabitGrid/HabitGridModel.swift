@@ -70,10 +70,13 @@ final class HabitGridModel {
     // MARK: - Taps
 
     /// Today checks in at once. A past day opens its options, so filling one in is deliberate, and so does a graded
-    /// habit's today, to choose the value.
+    /// habit's today, to choose the value. So does a pass or fail habit's today once it has an answer, since another
+    /// pass would change nothing, and changing it to a miss is a choice.
     func tap(_ habit: Habit, on day: GridDay, context: ModelContext) {
-        if day.isToday, !habit.checkInType.asksForValue {
-            checkIn(habit, on: day, value: habit.checkInType.doneValue, context: context)
+        let type = habit.checkInType
+        let isAnswered = type.holdsOneAnswerADay && report.row(for: habit).hasCheckIn(day.offset)
+        if day.isToday, !type.asksForValue, !isAnswered {
+            checkIn(habit, on: day, value: type.doneValue, context: context)
         } else {
             open(habit, on: day)
         }
@@ -86,14 +89,9 @@ final class HabitGridModel {
     // MARK: - Actions
     // Each saves once and says what it did, with Undo. All but Remove close the day's options.
 
+    /// For a habit whose day holds one answer, the new one replaces what the day has, and Undo brings that back.
     func checkIn(_ habit: Habit, on day: GridDay, value: String?, context: ModelContext) {
-        let title =
-            switch (habit.checkInType.asksForValue, value) {
-            case (true, let value?): "Rated \(value)"
-            case (false, "❌"): "Missed"
-            default: "Checked in"
-            }
-        add(title, to: habit, on: day, context: context) {
+        add(habit.checkInType.recordedTitle(value), to: habit, on: day, context: context) {
             try habit.addCheckIn(forDate: day.date, value: value, calendar: calendar, context: context)
         }
     }

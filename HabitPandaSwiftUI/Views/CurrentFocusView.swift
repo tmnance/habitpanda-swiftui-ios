@@ -128,9 +128,7 @@ extension CurrentFocusView {
                     checkInDateOptions: [date],
                     showSnooze: Calendar.current.isDateInToday(date),
                     afterSuccess: { loadPlan() },
-                    onSuccessToast: { message in
-                        toast = FancyToast(type: .success, message: message, duration: 2, tapToDismiss: true)
-                    },
+                    onSuccessToast: { toast = $0 },
                     onErrorToast: { message in
                         toast = FancyToast.errorMessage(message)
                     }

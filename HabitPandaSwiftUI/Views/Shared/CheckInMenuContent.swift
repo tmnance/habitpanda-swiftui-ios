@@ -12,7 +12,7 @@ struct CheckInMenuContent: View {
     // Called after a successful add (either check-in or snooze)
     var afterSuccess: (() -> Void)? = nil
     // Toast helpers
-    var onSuccessToast: ((String) -> Void)? = nil
+    var onSuccessToast: ((FancyToast) -> Void)? = nil
     var onErrorToast: ((String) -> Void)? = nil
 
     var body: some View {
@@ -75,9 +75,11 @@ struct CheckInMenuContent: View {
         }
     }
 
+    /// A check-in that replaced what its day had (a day off, or the day's answer) offers Undo, to bring that back.
     private func checkIn(on date: Date, value: String? = nil) {
+        let added: Habit.Added
         do {
-            try habit.addCheckIn(forDate: date, value: value, context: modelContext)
+            added = try habit.addCheckIn(forDate: date, value: value, context: modelContext)
         } catch {
             onErrorToast?(error.localizedDescription)
             return
@@ -85,7 +87,26 @@ struct CheckInMenuContent: View {
         // The day may be done, which silences its remaining reminders, or be open again.
         ReminderNotificationService.refreshNotificationsForAllReminders()
         afterSuccess?()
-        onSuccessToast?("Check-in added")
+        guard added.replacedAny else {
+            onSuccessToast?(FancyToast(type: .success, message: "Check-in added", duration: 2, tapToDismiss: true))
+            return
+        }
+        let message = "\(habit.name) · \(DateHelper.getDateString(date))"
+        onSuccessToast?(
+            .undoable(habit.checkInType.recordedTitle(value), message: message) { [habit, modelContext] in
+                undo(added, of: habit, context: modelContext)
+            })
+    }
+
+    private func undo(_ added: Habit.Added, of habit: Habit, context: ModelContext) {
+        do {
+            try habit.undo(added, context: context)
+        } catch {
+            onErrorToast?(error.localizedDescription)
+            return
+        }
+        ReminderNotificationService.refreshNotificationsForAllReminders()
+        afterSuccess?()
     }
 
     private func snoozeForToday() {
@@ -97,7 +118,8 @@ struct CheckInMenuContent: View {
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()
         afterSuccess?()
-        onSuccessToast?("Snoozed habit for today")
+        onSuccessToast?(
+            FancyToast(type: .success, message: "Snoozed habit for today", duration: 2, tapToDismiss: true))
     }
 }
 
