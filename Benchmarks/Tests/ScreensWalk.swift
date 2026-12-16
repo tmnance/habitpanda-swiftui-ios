@@ -1,0 +1,193 @@
+import XCTest
+
+/// Opens every screen of the HabitPanda that scripts/screens.sh installed and saves a screenshot of each, for
+/// `make screens`. The script sets the simulator's appearance and text size between runs, and each run seeds the
+/// same synthetic data, so runs before and after a change show the same thing. The walk only looks: every menu,
+/// sheet, form, and alert it opens, it closes without acting.
+@MainActor
+final class ScreensWalk: XCTestCase {
+    private let app = XCUIApplication(bundleIdentifier: "nyc.tmn.HabitPandaSwiftUI")
+    /// Where the screenshots go (TEST_RUNNER_SCREENS_DIR).
+    private let folder = URL(filePath: ProcessInfo.processInfo.environment["SCREENS_DIR"] ?? NSTemporaryDirectory())
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    override func setUp() async throws {
+        // A step that missed would leave the next tap on the wrong screen, where it could change the data.
+        continueAfterFailure = false
+    }
+
+    /// A fresh install: the notification prompt, then the empty grid and Current Focus.
+    func testFirstLaunch() {
+        app.launchArguments = []
+        app.launch()
+        let allow = springboard.alerts.buttons["Allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 30), "the notification prompt of a first launch")
+        capture("00a-first-launch-permission")
+        allow.tap()
+        // The app asks twice at launch; the second may follow the first.
+        if allow.waitForExistence(timeout: 2) { allow.tap() }
+        XCTAssertTrue(gridTitle.waitForExistence(timeout: 30), "the grid")
+        capture("00b-first-launch-grid")
+        tab("Current Focus")
+        capture("00c-first-launch-focus")
+    }
+
+    func testEveryScreen() {
+        AppDriver().seed()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(gridTitle.waitForExistence(timeout: 30), "the grid")
+        capture("01-grid")
+
+        title("Meditate").press(forDuration: 1)
+        let snooze = app.buttons["Snooze for today"]
+        XCTAssertTrue(snooze.waitForExistence(timeout: 5), "the habit's actions")
+        capture("02-grid-habit-actions")
+        dismissMenu(until: snooze)
+
+        cell("Meditate", yesterday).tap()
+        capture("03-day-sheet-past", after: app.buttons["Day off"])
+        closeSheet()
+        cell("Journal", "today").tap()
+        capture("04-day-sheet-values-today", after: app.buttons["😄"])
+        closeSheet()
+
+        title("Meditate").tap()
+        capture("05-details-summary", after: app.buttons["Delete Habit"])
+        tap(app.buttons["Delete Habit"])
+        capture("06-details-delete-alert", after: app.alerts.firstMatch)
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "the alert closes")
+        tap(app.buttons["Check In!"].firstMatch)
+        capture("07-details-checkin-menu", after: snooze)
+        dismissMenu(until: snooze)
+        tap(app.buttons["Check-ins"])
+        let bulkDelete = app.buttons["Bulk Delete Check-Ins"]
+        capture("08-details-checkins", after: bulkDelete)
+        bulkDelete.tap()
+        let throughDate = app.buttons["Delete Through Date"]
+        capture("09-details-bulk-delete", after: throughDate)
+        // The dialog has no Cancel, and at the largest text it covers the title, but never its own button.
+        dismissMenu(until: throughDate, tapping: bulkDelete)
+        tap(app.buttons["Reminders"])
+        capture("10-details-reminders", after: app.buttons["Add reminder"])
+        tap(app.buttons["Add reminder"])
+        capture("11-reminder-add", after: app.staticTexts["Add Reminder"])
+        cancel()
+        tap(app.navigationBars.buttons["Edit"])
+        capture("12-habit-edit", after: app.staticTexts["Edit Habit"])
+        app.swipeUp()
+        capture("13-habit-edit-lower")
+        cancel()
+        back()
+
+        title("Take vitamins").tap()
+        tap(app.buttons["Reminders"])
+        capture("14-details-reminders-none", after: app.buttons["Add reminder"])
+        back()
+
+        tap(app.buttons["Add Habit"])
+        XCTAssertTrue(app.staticTexts["Add Habit"].waitForExistence(timeout: 5), "Add Habit")
+        // The keyboard explains swipe typing the first time it shows.
+        let keyboardTip = app.buttons["Continue"]
+        if keyboardTip.waitForExistence(timeout: 2) { keyboardTip.tap() }
+        capture("15-habit-add")
+        cancel()
+        tap(app.buttons["Reorder Habits"])
+        capture("16-reorder", after: app.staticTexts["Reorder Habits"])
+        cancel()
+
+        tap(app.buttons["About"])
+        let backup = app.staticTexts["Backup"].firstMatch
+        capture("17-about", after: backup)
+        // The row's link is transparent, so it's tapped where the row is.
+        backup.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        capture("18-backup", after: app.buttons["Back up now"])
+        back()
+        back()
+
+        tab("Current Focus")
+        let checkIn = app.buttons["Check In!"].firstMatch
+        capture("19-focus", after: checkIn)
+        checkIn.tap()
+        capture("20-focus-checkin-menu", after: snooze)
+        dismissMenu(until: snooze)
+        tab("All Habits")
+    }
+
+    // MARK: - Steps
+
+    private var gridTitle: XCUIElement { app.staticTexts["HabitPanda 🐼"] }
+
+    /// Waits for `element`, which shows the screen is up, then for the animations to end, and saves the screen.
+    private func capture(_ name: String, after element: XCUIElement? = nil) {
+        if let element {
+            XCTAssertTrue(element.waitForExistence(timeout: 10), "\(name): \(element)")
+        }
+        sleep(1)
+        do {
+            try XCUIScreen.main.screenshot().pngRepresentation.write(to: folder.appending(path: "\(name).png"))
+        } catch {
+            XCTFail("\(name): \(error)")
+        }
+    }
+
+    private func title(_ habit: String) -> XCUIElement {
+        // Its days' labels start with the name, and the title's ends with it.
+        let title = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", habit)).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 10), habit)
+        return title
+    }
+
+    private func tap(_ element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element)")
+        element.tap()
+    }
+
+    private func cell(_ habit: String, _ day: String) -> XCUIElement {
+        let cell = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(habit), \(day),")).firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 10), "\(habit), \(day)")
+        return cell
+    }
+
+    /// How a cell names yesterday (`GridDay.spoken`).
+    private var yesterday: String {
+        let date = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
+        return date.formatted(.dateTime.weekday(.wide).month(.wide).day())
+    }
+
+    /// Closes a menu by tapping outside it, and waits until `item` is gone, so the next tap can't land on the menu.
+    /// Menus have no element to tap for this, and a tap in the status bar doesn't reach them, so the tap goes on
+    /// `outside` (a control the menu never covers), or else on the navigation title.
+    private func dismissMenu(until item: XCUIElement, tapping outside: XCUIElement? = nil) {
+        let point = outside ?? app
+        point.coordinate(
+            withNormalizedOffset: outside == nil ? CGVector(dx: 0.3, dy: 0.12) : CGVector(dx: 0.5, dy: 0.5)
+        )
+        .tap()
+        XCTAssertTrue(item.waitForNonExistence(timeout: 5), "the menu closes")
+    }
+
+    private func closeSheet() {
+        let close = app.buttons["Close"].firstMatch
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5), "the sheet closes")
+    }
+
+    private func cancel() {
+        let cancel = app.buttons["Cancel"].firstMatch
+        cancel.tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 5), "the form closes")
+    }
+
+    private func back() {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        sleep(1)
+    }
+
+    private func tab(_ name: String) {
+        let tabBarButton = app.tabBars.buttons[name]
+        (tabBarButton.exists ? tabBarButton : app.buttons[name].firstMatch).tap()
+        sleep(1)
+    }
+}

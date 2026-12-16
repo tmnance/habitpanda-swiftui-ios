@@ -1,5 +1,6 @@
-# XcodeGen spec for the benchmark harness that `make bench` runs (scripts/bench.sh). It is its own project so the
-# app's scheme and `make check` stay as they are. The tests drive the installed app by bundle ID; BenchmarkHost is
+# XcodeGen spec for the UI harness: the benchmarks `make bench` runs (scripts/bench.sh), and the walk through every
+# screen `make screens` runs (scripts/screens.sh). It is its own project so the app's scheme and `make check` stay
+# as they are. The tests drive the installed app by bundle ID; BenchmarkHost is
 # an empty app only because a UI test bundle needs one. HabitPandaBenchmarks.xcodeproj is generated and gitignored.
 name: HabitPandaBenchmarks
 

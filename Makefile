@@ -29,11 +29,13 @@ BACKUPS ?= Backups
 # Years of synthetic data `make bench` measures, and the name its report gets in Benchmarks/Results.
 BENCH_YEARS ?= 1 10
 BENCH_LABEL ?= $(shell git rev-parse --short HEAD)
+# The name of the folder `make screens` writes in Design/Screens: the commit, marked when the app's code differs.
+SCREENS_LABEL ?= $(shell git rev-parse --short HEAD)$(if $(shell git status --porcelain -- HabitPandaSwiftUI),-changed,)
 
 # Apple's skills for Claude that `make skills` takes from Xcode. Gitignored: they are Apple's files, not this repo's.
 SKILLS := swiftui-specialist swiftui-whats-new-27
 
-.PHONY: help project open lsp build test bench run device backup feedback format lint skills check clean
+.PHONY: help project open lsp build test bench screens run device backup feedback format lint skills check clean
 
 help: ## List the targets
 	@$(STRICT) grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-10s %s\n", $$1, $$2}'
@@ -65,6 +67,11 @@ test: $(PROJECT)/project.pbxproj ## Run the tests on the simulator
 # 15 minutes. Compare runs made on the same Mac, ideally the same day (Benchmarks/Results).
 bench: $(PROJECT)/project.pbxproj ## Measure SQL, CPU time and memory per action on 1 and 10 years of synthetic data
 	$(STRICT) scripts/bench.sh "$(SIM)" "$(BENCH_YEARS)" "$(BENCH_LABEL)"
+
+# Reinstalls the simulator's app, so its data is replaced: first an empty store, then BenchmarkData's synthetic year.
+# The phone is never touched. Takes about 10 minutes; open the folder's index.html to see the screens side by side.
+screens: $(PROJECT)/project.pbxproj ## Screenshot every screen in light, dark, and the largest text into Design/Screens/
+	$(STRICT) scripts/screens.sh "$(SIM)" "$(SCREENS_LABEL)"
 
 # The simulator keeps its own store, apart from the phone's. To fill it, use About > Admin (DEBUG builds).
 # Xcode 27 shows simulators in DeviceHub; older Xcodes in Simulator.app. Showing the window is optional.

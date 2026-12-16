@@ -82,6 +82,9 @@ Benchmarks/HabitPandaBenchmarks.xcodeproj/
 # matter go in the backlog.
 /Benchmarks/Results/
 
+# Design work: screenshots from `make screens` and judging pages. Screenshots are made again from the code as needed.
+/Design/
+
 # Machine-local VS Code language-server config, written by `make lsp`.
 buildServer.json
 
