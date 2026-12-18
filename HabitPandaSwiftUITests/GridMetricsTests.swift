@@ -20,6 +20,16 @@ import Testing
         #expect(sizes(.accessibility5) == [134, 88, 54, 68, 10])
     }
 
+    /// A tile in the day's options, and a row there. At the accessibility sizes a tile is a row, so it's lower than at
+    /// the largest standard size.
+    @Test func theDayOptionsKeepTheirDrawnSizes() {
+        func sizes(_ size: DynamicTypeSize) -> [CGFloat] { [GridMetrics(size).tile, GridMetrics(size).row] }
+        #expect(sizes(.large) == [86, 52])
+        #expect(sizes(.xxxLarge) == [104, 64])
+        #expect(sizes(.accessibility5) == [88, 88])
+        #expect(DynamicTypeSize.allCases.allSatisfy { GridMetrics($0).row >= 44 })
+    }
+
     @Test func everyCellCanBeTouched() {
         for size in DynamicTypeSize.allCases {
             let metrics = GridMetrics(size)

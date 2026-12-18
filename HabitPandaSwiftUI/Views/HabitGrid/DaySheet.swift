@@ -1,16 +1,20 @@
 import SwiftData
 import SwiftUI
 
-/// One day's options for a habit, from the grid: check in, or the values for a graded habit; missed, for a pass or
-/// fail habit; day off; and the day's check-ins, each with Remove. The day's answer is marked among them.
+/// One day's options for a habit, from the grid, as tiles that show the mark each leaves: Check In, or a grade or mood
+/// habit's five values; Missed, for a pass or fail habit; and Day Off, which says why when it can't be tapped. Then the
+/// day's check-ins, each with Remove. The day's answer is a filled tile with a ring. Every action closes the sheet, and
+/// its toast shows on the grid. The sheet is as tall as what it holds, and scrolls when that's more than the screen.
 struct DaySheet: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let habit: Habit
     let day: GridDay
     let grid: HabitGridModel
-    /// The day's check-ins, live, so a removed one leaves the list.
+    /// The day's check-ins, a day off taken by hand among them.
     @Query private var checkIns: [CheckIn]
+    @State private var height: CGFloat = 0
 
     init(openDay: HabitGridModel.OpenDay, grid: HabitGridModel) {
         habit = openDay.habit
@@ -20,101 +24,285 @@ struct DaySheet: View {
     }
 
     var body: some View {
+        let metrics = GridMetrics(dynamicTypeSize)
+        let isStacked = dynamicTypeSize.isAccessibilitySize
         let type = habit.checkInType
-        let canTakeDayOff = grid.report.row(for: habit).canTakeDayOff(day.offset)
-        // A grade, a sentiment, or a pass or a miss is the day's one answer, marked here; picking another replaces it.
+        let noDayOff = grid.report.row(for: habit).noDayOff(day.offset)
+        // A grade, a mood, or a pass or a miss is the day's one answer, marked here; picking another replaces it.
         let answers = type.holdsOneAnswerADay ? type.answers(in: checkIns) : []
-        NavigationStack {
-            List {
-                Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                header(isStacked: isStacked)
+                VStack(spacing: 8) {
                     if type.asksForValue {
-                        HStack {
+                        tiles(isStacked: isStacked) {
                             ForEach(type.options, id: \.self) { value in
-                                valueButton(value, isAnswer: answers.contains(value))
+                                valueTile(value, of: type, isAnswer: answers.contains(value), metrics, isStacked)
                             }
                         }
+                        dayOffTile(isEnabled: noDayOff == nil, isWide: !isStacked, metrics, isStacked)
                     } else {
-                        Button("Check in", systemImage: "checkmark") {
-                            grid.checkIn(habit, on: day, value: type.doneValue, context: modelContext)
+                        tiles(isStacked: isStacked) {
+                            let done = type.doneValue
+                            tile("Check In", isAnswer: done.map(answers.contains) ?? false, metrics, isStacked) {
+                                grid.checkIn(habit, on: day, value: done, context: modelContext)
+                            } mark: { color in
+                                MarkSymbol(name: "checkmark", size: metrics.disc, color: color ?? .doneDrawn)
+                            }
+                            if type == .successOrFailure {
+                                tile("Missed", isAnswer: answers.contains("❌"), metrics, isStacked) {
+                                    grid.checkIn(habit, on: day, value: "❌", context: modelContext)
+                                } mark: { color in
+                                    MarkSymbol(name: "xmark", size: metrics.disc, color: color ?? .missed)
+                                }
+                            }
+                            dayOffTile(isEnabled: noDayOff == nil, isWide: false, metrics, isStacked)
                         }
-                        .markedAsAnswer(type.doneValue.map(answers.contains) ?? false)
                     }
-                    if type == .successOrFailure {
-                        Button("Missed", systemImage: "xmark") {
-                            grid.checkIn(habit, on: day, value: "❌", context: modelContext)
-                        }
-                        .markedAsAnswer(answers.contains("❌"))
-                    }
-                    Button("Day off", systemImage: "zzz") {
-                        grid.takeDayOff(habit, on: day, context: modelContext)
-                    }
-                    .disabled(!canTakeDayOff)
-                    .foregroundStyle(.tint.opacity(canTakeDayOff ? 1 : Theme.disabledOpacity))
+                }
+                .padding(.horizontal, 16)
+                if let noDayOff {
+                    Text(
+                        noDayOff.sentence(offset: day.offset, date: day.date, isToday: day.isToday, calendar: .current)
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.smallText)
+                    .padding(.top, 9)
+                    .padding(.horizontal, 32)
                 }
                 if !checkIns.isEmpty {
-                    Section("This day") {
-                        ForEach(checkIns) { checkIn in
-                            HStack {
-                                Text(checkIn.type.descriptionWithCheckInValue(checkIn.value))
-                                Spacer()
-                                Button("Remove", role: .destructive) {
-                                    grid.remove(checkIn, from: habit, context: modelContext)
-                                }
-                                .buttonStyle(.borderless)
-                            }
-                        }
-                    }
+                    DayCheckIns(checkIns: checkIns, habit: habit, isToday: day.isToday, metrics: metrics, grid: grid)
                 }
             }
-            .navigationTitle(habit.name)
-            .navigationSubtitle(day.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .close) {
-                        grid.openDay = nil
-                    }
-                }
+            .padding(.bottom, 20)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                height = $0
             }
         }
-        .toastView(toast: Bindable(grid).dayToast)
-        .onDisappear { grid.dayToast = nil }
-        .presentationDetents([.medium, .large])
+        .scrollBounceBehavior(.basedOnSize)
+        .presentationDetents([.height(height)])
+        .presentationBackground(.page)
     }
 
-    /// A grade or sentiment, filled in when it's the day's answer.
-    @ViewBuilder
-    private func valueButton(_ value: String, isAnswer: Bool) -> some View {
-        let button = Button {
+    /// The habit and the day at the top left, and the close button at the top right.
+    private func header(isStacked: Bool) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(habit.name)
+                    .font(.title3.bold())
+                    .foregroundStyle(.text)
+                    .accessibilityAddTraits(.isHeader)
+                Text(isStacked ? day.shortTitle : day.title)
+                    .font(.subheadline)
+                    .foregroundStyle(.smallText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(role: .close) {
+                grid.openDay = nil
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .controlSize(.large)
+        }
+        .padding(.leading, 24)
+        .padding(.trailing, 16)
+        .padding(.top, 16)
+        .padding(.bottom, 14)
+    }
+
+    /// Tiles side by side, each as wide as the others and as tall as the tallest; at the accessibility sizes, a column
+    /// of rows.
+    private func tiles(isStacked: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+        let layout = isStacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout { content() }
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A tile with its mark above its name, or beside it at the accessibility sizes. `mark` gets the color a mark
+    /// takes on the day's answer, or nil for its own.
+    private func tile(
+        _ name: String, isAnswer: Bool, _ metrics: GridMetrics, _ isStacked: Bool, action: @escaping () -> Void,
+        @ViewBuilder mark: (Color?) -> some View
+    ) -> some View {
+        Button(action: action) {
+            TileLabel(isStacked: isStacked, minHeight: metrics.tile) {
+                mark(isAnswer ? .onDoneFilled : nil)
+                Text(name)
+                    .font(.subheadline.weight(.semibold))
+            }
+        }
+        .buttonStyle(.tile(isAnswer: isAnswer))
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(isAnswer ? .isSelected : [])
+    }
+
+    /// A grade's letter, or a mood's face with its word under it, which is what VoiceOver reads.
+    private func valueTile(
+        _ value: String, of type: CheckInType, isAnswer: Bool, _ metrics: GridMetrics, _ isStacked: Bool
+    ) -> some View {
+        let word = type == .sentimentEmoji ? CheckInType.moodWords[value] : nil
+        return Button {
             grid.checkIn(habit, on: day, value: value, context: modelContext)
         } label: {
-            Text(value)
-                .font(.title2)
-                .frame(maxWidth: .infinity, minHeight: Constants.minTappableDimension)
+            TileLabel(isStacked: isStacked, minHeight: metrics.tile) {
+                Text(value)
+                    .font(.title2.bold())
+                if let word {
+                    Text(word)
+                        .font(.caption.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
         }
+        .buttonStyle(.tile(isAnswer: isAnswer))
+        .accessibilityLabel(word ?? value)
         .accessibilityAddTraits(isAnswer ? .isSelected : [])
-        if isAnswer {
-            button.buttonStyle(.borderedProminent)
-        } else {
-            button.buttonStyle(.bordered)
+    }
+
+    /// Day Off: one tile among the others, or under a grade or mood habit's values, across the sheet, with its mark
+    /// beside its name.
+    private func dayOffTile(isEnabled: Bool, isWide: Bool, _ metrics: GridMetrics, _ isStacked: Bool) -> some View {
+        Button {
+            grid.takeDayOff(habit, on: day, context: modelContext)
+        } label: {
+            if isWide {
+                HStack(spacing: 10) {
+                    MarkSymbol(name: "zzz", size: metrics.mark, color: .dayOff)
+                    Text("Day Off")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity, minHeight: metrics.row)
+            } else {
+                TileLabel(isStacked: isStacked, minHeight: metrics.tile) {
+                    MarkSymbol(name: "zzz", size: metrics.disc, color: .dayOff)
+                    Text("Day Off")
+                        .font(.subheadline.weight(.semibold))
+                }
+            }
         }
+        .buttonStyle(.tile(isAnswer: false))
+        .disabled(!isEnabled)
+        .accessibilityLabel("Day Off")
     }
 }
 
-extension View {
-    /// Marks the day's answer among the options of a pass or fail habit.
-    @ViewBuilder
-    fileprivate func markedAsAnswer(_ isAnswer: Bool) -> some View {
-        if isAnswer {
-            badge("Current").accessibilityAddTraits(.isSelected)
-        } else {
-            self
-        }
+/// What a tile holds: a column centered in the tile, or at the accessibility sizes a row from the leading edge.
+private struct TileLabel<Content: View>: View {
+    let isStacked: Bool
+    let minHeight: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let layout = isStacked ? AnyLayout(HStackLayout(spacing: 22)) : AnyLayout(VStackLayout(spacing: 6))
+        layout { content }
+            .multilineTextAlignment(isStacked ? .leading : .center)
+            .padding(.horizontal, isStacked ? 22 : 2)
+            .padding(.vertical, isStacked ? 8 : 6)
+            .frame(
+                maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity,
+                alignment: isStacked ? .leading : .center)
     }
 }
 
-#Preview {
+/// The day's check-ins under This Day, or Today, each with Remove. A day off taken by hand is one of them.
+private struct DayCheckIns: View {
+    @Environment(\.modelContext) private var modelContext
+
+    let checkIns: [CheckIn]
+    let habit: Habit
+    let isToday: Bool
+    let metrics: GridMetrics
+    let grid: HabitGridModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(isToday ? "Today" : "This Day")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.text)
+                .padding(.horizontal, 32)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(checkIns) { checkIn in
+                    row(checkIn)
+                        .overlay(alignment: .top) {
+                            if checkIn.id != checkIns.first?.id {
+                                Rectangle().fill(.hairline).frame(height: 1).padding(.leading, 16)
+                            }
+                        }
+                }
+            }
+            .background(.card, in: .rect(cornerRadius: 26))
+            .padding(.horizontal, 16)
+        }
+        .padding(.top, 18)
+    }
+
+    /// What was recorded, and Remove beside it, or under it once they don't fit side by side.
+    private func row(_ checkIn: CheckIn) -> some View {
+        let name = Text(checkIn.type.name(of: checkIn.value))
+            .foregroundStyle(.text)
+        let remove = Button("Remove") {
+            grid.remove(checkIn, from: habit, context: modelContext)
+        }
+        .buttonStyle(.second)
+        .controlSize(.small)
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                name
+                Spacer(minLength: 0)
+                remove
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                name
+                remove
+            }
+        }
+        // Stacked, the card still spans the sheet.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(minHeight: metrics.row)
+    }
+}
+
+// MARK: - Previews
+
+/// The sheet for a new habit of `type` in the preview store, today or yesterday, with `values` checked in that day.
+private func previewSheet(_ name: String, _ type: CheckInType, values: [String?], isToday: Bool = true) -> some View {
+    let context = ModelContainer.preview.mainContext
+    let habit = Habit(name: name)
+    habit.checkInTypeRaw = type.rawValue
+    context.insert(habit)
     let days = GridDay.days(from: .yesterday, through: .today, calendar: .current)
-    DaySheet(openDay: .init(habit: PreviewData.habit, day: days[1]), grid: HabitGridModel())
+    let day = days[isToday ? 1 : 0]
+    for value in values {
+        _ = try? habit.addCheckIn(forDate: day.date, value: value, calendar: .current, context: context)
+    }
+    let grid = HabitGridModel(refreshReminders: {})
+    grid.load(habits: [habit], days: days, context: context)
+    return DaySheet(openDay: .init(habit: habit, day: day), grid: grid)
         .modelContainer(.preview)
+        .background(.page)
+        .fontDesign(.rounded)
+}
+
+#Preview("Plain, checked in twice yesterday") {
+    previewSheet("Make the bed", .success, values: [nil, nil], isToday: false)
+}
+
+#Preview("Pass or fail, missed today") {
+    previewSheet("No sugar", .successOrFailure, values: ["❌"])
+}
+
+#Preview("Mood, answered") {
+    previewSheet("Journal", .sentimentEmoji, values: ["🙂"])
+}
+
+#Preview("Grade, largest text") {
+    previewSheet("Deep work block", .letterGrade, values: ["B"])
+        .dynamicTypeSize(.accessibility5)
 }

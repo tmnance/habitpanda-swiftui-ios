@@ -1,6 +1,6 @@
 # HabitPanda Theme Guidelines
 
-**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, and the grid, with its marks and its sizes at every text size. The marks on other screens, the other screens, and the app icon are not.
+**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, and the day's options, with their tiles. The marks on other screens, the other screens, and the app icon are not.
 
 **What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, type, shapes, and marks. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
 
@@ -113,6 +113,7 @@ The pairs the test holds, each as what's drawn on what:
   * Small text on the grid, a card, the page, and a weekend.
   * The tint on the grid, a card, the page, and a tinted button's fill.
   * The text on the main button, and on today's date.
+  * The text on the day's answer among the tiles.
   * The delete color on a card, and on a control's fill, where the iPhone's alert puts it. The text on the delete color.
   * Text on a control's fill, on a card and on the page.
   * The text on each of the four toasts.
@@ -124,7 +125,7 @@ The pairs the test holds, each as what's drawn on what:
   * A dot on the grid and a weekend.
   * A control's border on a card and on the grid.
 
-One pair wasn't on the judging page and belongs in the test: the cross on today's miss mark, which is the grid's color on the miss's gray. It's 6.4 to 1 in light and 8.4 in dark.
+Two pairs weren't on the judging page and belong in the test. The cross on today's miss mark, which is the grid's color on the miss's gray, is 6.4 to 1 in light and 8.4 in dark. The text on the day's answer among the tiles, such as Check In or a mood's word, is 4.96 to 1 in light and 10.1 in dark: the judging page held its mark to 3 to 1, but its words are text.
 
 ### Type
 

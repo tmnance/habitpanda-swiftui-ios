@@ -260,8 +260,19 @@ private struct HabitGridMark: View {
             .overlay { mark() }
     }
 
-    /// A mark drawn in a box of `size`, at the weight that gives it a line about an eighth of the box.
     private func symbol(_ name: String, in size: CGFloat, color: Color) -> some View {
+        MarkSymbol(name: name, size: size, color: color)
+    }
+}
+
+/// A mark drawn in a box of `size`, at the weight that gives it a line about an eighth of the box: on the grid, and on
+/// a tile in the day's options. What it means is in the label of what holds it.
+struct MarkSymbol: View {
+    let name: String
+    let size: CGFloat
+    let color: Color
+
+    var body: some View {
         Image(systemName: name)
             .resizable()
             .scaledToFit()
@@ -269,5 +280,6 @@ private struct HabitGridMark: View {
             .foregroundStyle(color)
             .frame(width: size * 0.62, height: size * 0.62)
             .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }

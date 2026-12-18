@@ -150,7 +150,8 @@ import Testing
         #expect(cell(habit, today) == .beforeStart)
     }
 
-    @Test func removingACheckInKeepsTheDayOpen() throws {
+    /// Remove closes the day's options, as every action there does, so its Undo is on the grid.
+    @Test func removingACheckInClosesTheDay() throws {
         let habit = try makeHabit(.success)
         grid.tap(habit, on: today, context: store.context)
         grid.open(habit, on: today)
@@ -158,7 +159,8 @@ import Testing
 
         grid.remove(checkIn, from: habit, context: store.context)
 
-        #expect(grid.openDay != nil)
+        #expect(grid.openDay == nil)
+        #expect(grid.toast?.title == "Removed")
         #expect(try store.checkIns().isEmpty)
         #expect(cell(habit, today) == .beforeStart)
     }
@@ -193,7 +195,6 @@ import Testing
         #expect(grid.openDay == nil)
     }
 
-    /// The options stay open on the day, so Undo is in their own toast.
     @Test func removingFromTheDayCanBeUndone() throws {
         let habit = try makeHabit(.success)
         let checkIn = store.makeCheckIn(for: habit, on: yesterday.date, type: .success, value: nil)
@@ -203,10 +204,9 @@ import Testing
 
         grid.remove(checkIn, from: habit, context: store.context)
 
-        #expect(grid.openDay != nil)
-        #expect(grid.toast == nil)
+        #expect(grid.openDay == nil)
         #expect(cell(habit, yesterday) != .done(1))
-        let undo = try #require(grid.dayToast?.undo)
+        let undo = try #require(grid.toast?.undo)
         undo()
         #expect(cell(habit, yesterday) == .done(1))
         #expect(try store.checkIns(of: habit).count == 1)
@@ -243,5 +243,30 @@ import Testing
         let listed = try store.context.fetch(CheckIn.onDay(yesterday.date, of: habit, calendar: calendar))
 
         #expect(listed == [first, second])
+    }
+
+    /// The top of a day's options, in full and shortened for the accessibility sizes.
+    @Test func aDayIsTitledFromToday() {
+        #expect(today.title == "Today, Tuesday, March 10")
+        #expect(yesterday.title == "Yesterday, Monday, March 9")
+        #expect(days[0].title == "Wednesday, March 4")
+        #expect(today.shortTitle == "Today, Tue, Mar 10")
+        #expect(days[0].shortTitle == "Wed, Mar 4")
+    }
+
+    /// How the day's options list what was recorded, and the word under each mood, which VoiceOver reads.
+    @Test func aCheckInIsNamedInWords() {
+        #expect(CheckInType.success.name(of: nil) == "Done")
+        #expect(CheckInType.successOrFailure.name(of: "✅") == "Done")
+        #expect(CheckInType.successOrFailure.name(of: nil) == "Done")
+        #expect(CheckInType.successOrFailure.name(of: "❌") == "Missed")
+        #expect(CheckInType.dayOff.name(of: nil) == "Day Off")
+        #expect(CheckInType.letterGrade.name(of: "B") == "B")
+        #expect(CheckInType.letterGrade.name(of: nil) == "Done")
+        #expect(
+            CheckInType.sentimentEmoji.options.map { CheckInType.sentimentEmoji.name(of: $0) } == [
+                "Great", "Good", "Okay", "Bad", "Awful",
+            ])
+        #expect(CheckInType.sentimentEmoji.name(of: nil) == "Done")
     }
 }

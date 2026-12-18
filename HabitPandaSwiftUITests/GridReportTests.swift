@@ -146,6 +146,41 @@ import Testing
         #expect((0..<7).filter(row.canTakeDayOff) == [0, 4, 5])
     }
 
+    /// The day's options say why Day Off can't be tapped. A day off taken by hand comes first, since the day's options
+    /// list it with Remove, even on a day that would be off anyway.
+    @Test func whyADayOffCanNotBeTaken() {
+        let habit = store.makeHabit(name: "Weekdays", activeDays: Array(1...5))
+        habit.checkInCooldownDays = 2
+        store.makeCheckIn(for: habit, on: day(1), type: .success, value: nil)
+        store.makeCheckIn(for: habit, on: day(4), type: .dayOff, value: nil)
+        let takenOnASkippedDay = store.makeHabit(name: "Taken on a Saturday", activeDays: Array(1...5))
+        store.makeCheckIn(for: takenOnASkippedDay, on: day(1), type: .success, value: nil)
+        store.makeCheckIn(for: takenOnASkippedDay, on: day(6), type: .dayOff, value: nil)
+
+        let report = report([habit, takenOnASkippedDay])
+        let row = report.row(for: habit)
+
+        #expect(
+            (0..<7).map(row.noDayOff) == [
+                nil, .checkedIn, .coolingDown(dueAgain: 4), .coolingDown(dueAgain: 4), .taken, nil, .notOneOfItsDays,
+            ])
+        #expect(report.row(for: takenOnASkippedDay).noDayOff(6) == .taken)
+    }
+
+    @Test func whyADayOffCanNotBeTakenIsSaid() {
+        func sentence(_ reason: GridReport.NoDayOff, _ offset: Int, isToday: Bool = false) -> String {
+            reason.sentence(offset: offset, date: day(offset), isToday: isToday, calendar: calendar)
+        }
+        #expect(sentence(.checkedIn, 1) == "A day with a check-in can't be a day off.")
+        #expect(sentence(.taken, 6, isToday: true) == "You took today off.")
+        #expect(sentence(.taken, 4) == "This is already a day off. You took it.")
+        // Day 6 is a Saturday, and day 4 a Thursday.
+        #expect(sentence(.notOneOfItsDays, 6) == "Saturday isn't one of its days, so it's a day off.")
+        #expect(sentence(.coolingDown(dueAgain: 4), 2) == "Cooling down until Thursday.")
+        #expect(sentence(.coolingDown(dueAgain: 4), 3, isToday: true) == "Cooling down until tomorrow.")
+        #expect(sentence(.coolingDown(dueAgain: 4), 2, isToday: true) == "Cooling down until Thursday.")
+    }
+
     @Test func aCellIsSpoken() {
         #expect(GridReport.Cell.done(1).spoken == "checked in")
         #expect(GridReport.Cell.done(2).spoken == "checked in 2 times")

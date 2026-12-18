@@ -70,6 +70,19 @@ nonisolated enum CheckInType: String, Hashable {
     func answers(in checkIns: [CheckIn]) -> Set<String> {
         Set(checkIns.filter { $0.type == self }.compactMap { self == .successOrFailure ? $0.value ?? "✅" : $0.value })
     }
+    /// Each mood's word, which shows under its face in the day's options and is what VoiceOver reads for it.
+    static let moodWords = ["😄": "Great", "🙂": "Good", "😐": "Okay", "😟": "Bad", "😢": "Awful"]
+    /// What a check-in of this type holding `value` is called in the day's options: Done, Missed, Day Off, a grade's
+    /// letter, or a mood's word. A grade or mood stored without a value, from before one was asked for, is Done.
+    func name(of value: String?) -> String {
+        switch self {
+        case .success: "Done"
+        case .successOrFailure: value == "❌" ? "Missed" : "Done"
+        case .dayOff: "Day Off"
+        case .letterGrade: value ?? "Done"
+        case .sentimentEmoji: value.map { Self.moodWords[$0] ?? $0 } ?? "Done"
+        }
+    }
     /// What a toast says was recorded.
     func recordedTitle(_ value: String?) -> String {
         switch (asksForValue, value) {

@@ -56,6 +56,7 @@ import Testing
         text("The tint on a tinted button's fill", .role(.accent), on: .tintedFill),
         text("The text on the main button", .role(.onMainButton), on: .role(.mainButton)),
         text("The text on today's date", .role(.onTodayDate), on: .role(.todayDate)),
+        text("The text on the day's answer among the tiles", .role(.onDoneFilled), on: .role(.doneFilled)),
         text("The delete color on a card", .role(.delete), on: .role(.card)),
         text("The delete color on a control's fill, as the alert has it", .role(.delete), on: .controlFill(on: .card)),
         text("The text on the delete color, on a button and an error's toast", .role(.onDelete), on: .role(.delete)),
@@ -86,7 +87,7 @@ import Testing
     ]
 
     @Test func everyPairMeetsItsFloor() {
-        #expect(Self.pairs.count == 42)
+        #expect(Self.pairs.count == 43)
         for scheme in [ColorScheme.light, .dark] {
             for pair in Self.pairs {
                 let ratio = Self.contrast(Self.resolve(pair.drawn, in: scheme), Self.resolve(pair.on, in: scheme))

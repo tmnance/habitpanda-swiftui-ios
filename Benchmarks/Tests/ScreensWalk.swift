@@ -48,10 +48,11 @@ final class ScreensWalk: XCTestCase {
         let snooze = app.buttons["Snooze for today"]
 
         cell("Meditate", yesterday).tap()
-        capture("03-day-sheet-past", after: app.buttons["Day off"])
+        capture("03-day-sheet-past", after: app.buttons["Day Off"])
         closeSheet()
         cell("Journal", "today").tap()
-        capture("04-day-sheet-values-today", after: app.buttons["😄"])
+        // A mood is named by its word.
+        capture("04-day-sheet-values-today", after: app.buttons["Great"])
         closeSheet()
 
         line("Meditate").tap()

@@ -34,12 +34,50 @@ struct GridReport {
         }
     }
 
+    /// Why Day Off can't be tapped on a day, which the day's options say.
+    enum NoDayOff: Equatable {
+        /// The day has a check-in, which would hide a day off.
+        case checkedIn
+        /// A day off taken by hand. It's listed with the day's check-ins, so it can be removed.
+        case taken
+        /// A weekday the habit skips.
+        case notOneOfItsDays
+        /// Cooling down after a check-in, until the shown day `dueAgain`, which can be after today.
+        case coolingDown(dueAgain: Int)
+
+        /// What the day's options say under Day Off, for the shown day `offset`, which is `date`.
+        func sentence(offset: Int, date: Date, isToday: Bool, calendar: Calendar) -> String {
+            let weekday = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.wide)
+            switch self {
+            case .checkedIn:
+                return "A day with a check-in can't be a day off."
+            case .taken:
+                return isToday ? "You took today off." : "This is already a day off. You took it."
+            case .notOneOfItsDays:
+                return "\(date.formatted(weekday)) isn't one of its days, so it's a day off."
+            case .coolingDown(let dueAgain):
+                let days = dueAgain - offset
+                if isToday, days == 1 {
+                    return "Cooling down until tomorrow."
+                }
+                let due = calendar.date(byAdding: .day, value: days, to: date) ?? date
+                return "Cooling down until \(due.formatted(weekday))."
+            }
+        }
+    }
+
     struct Row: Equatable {
         /// Each shown day, the first shown day first.
         var days: [Day]
         /// The shown day of the habit's first check-in: negative when it falls before the first day shown, nil when
         /// the habit has none.
         var firstCheckInOffset: Int?
+        /// The shown days with a day off taken by hand.
+        var taken: Set<Int> = []
+        /// The shown days the habit skips, from the day after its first check-in.
+        var skipped: Set<Int> = []
+        /// The days of the cooldown after the latest check-in, as shown days: it can run past today.
+        var cooldown: ClosedRange<Int>?
 
         /// The check-ins that count toward the target in the last 7 days shown, today's included: every one but a day
         /// off and a miss, as the details chart counts them.
@@ -70,6 +108,23 @@ struct GridReport {
         /// already, whether taken or the habit's inactive weekday or cooldown.
         func canTakeDayOff(_ offset: Int) -> Bool {
             day(offset).isEmpty
+        }
+
+        /// Why a day off can't be added, or nil when it can. One taken by hand comes first, since it can be removed.
+        func noDayOff(_ offset: Int) -> NoDayOff? {
+            if canTakeDayOff(offset) {
+                return nil
+            }
+            if hasCheckIn(offset) {
+                return .checkedIn
+            }
+            if skipped.contains(offset), !taken.contains(offset) {
+                return .notOneOfItsDays
+            }
+            if let cooldown, cooldown.contains(offset), !taken.contains(offset) {
+                return .coolingDown(dueAgain: cooldown.upperBound + 1)
+            }
+            return .taken
         }
 
         /// Whether the day has a check-in other than a day off.
@@ -146,6 +201,9 @@ struct GridReport {
             }
             if (0..<dayCount).contains(dayOffset) {
                 rows[habitID]!.days[dayOffset][checkIn.type, default: []].append(checkIn.value)
+                if checkIn.type == .dayOff {
+                    rows[habitID]!.taken.insert(dayOffset)
+                }
             }
         }
 
@@ -160,6 +218,7 @@ struct GridReport {
                 for dayOffset in afterFirstCheckIn..<dayCount
                 where !habit.isActiveOnDay(DayOfWeek.offset(addingDays: dayOffset, to: startWeekday)) {
                     row.days[dayOffset][.dayOff, default: []].append(nil)
+                    row.skipped.insert(dayOffset)
                 }
             }
             // So are the cooldown days after the latest check-in that isn't a day off.
@@ -169,6 +228,7 @@ struct GridReport {
                 for dayOffset in cooldown where (0..<dayCount).contains(dayOffset) {
                     row.days[dayOffset][.dayOff, default: []].append(nil)
                 }
+                row.cooldown = cooldown
             }
             rows[habit.persistentModelID] = row
         }

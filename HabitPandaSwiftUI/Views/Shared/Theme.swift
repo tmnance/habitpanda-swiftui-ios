@@ -21,6 +21,11 @@ enum Theme {
     static let tallButtonCorner: CGFloat = 30
     /// A chip's corner at the accessibility text sizes: a capsule's at its least height of 44.
     static let tallChipCorner: CGFloat = 22
+    /// A tile's corner, in the day's options.
+    static let tileCorner: CGFloat = 20
+    /// The ring around the day's answer among the tiles: how far out it reaches, past a gap of 2, and how thick it is.
+    static let answerRingOutset: CGFloat = 4.5
+    static let answerRingWidth: CGFloat = 2.5
 
     static func buttonShape(_ size: DynamicTypeSize) -> AnyShape {
         size.isAccessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: tallButtonCorner)) : AnyShape(Capsule())
@@ -82,6 +87,21 @@ struct RowButtonStyle: ButtonStyle {
             .contentShape(.rect)
             .background(configuration.isPressed ? Color.controlFill : .clear)
     }
+}
+
+/// A tile in the day's options: a rounded rectangle in the card's color with a hairline border, and a control's fill
+/// while it's pressed. The day's answer is filled with done, filled, with a ring around it, so it's marked by shape as
+/// well as color. The label lays out the mark and the name; text in it takes the tile's text color.
+struct TileButtonStyle: ButtonStyle {
+    var isAnswer = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        TileButton(configuration: configuration, isAnswer: isAnswer)
+    }
+}
+
+extension ButtonStyle where Self == TileButtonStyle {
+    static func tile(isAnswer: Bool) -> TileButtonStyle { TileButtonStyle(isAnswer: isAnswer) }
 }
 
 extension ButtonStyle where Self == MainButtonStyle {
@@ -166,6 +186,38 @@ private struct TextButton: View {
             .frame(minWidth: Constants.minTappableDimension, minHeight: Constants.minTappableDimension)
             .contentShape(.rect)
             .opacity(isEnabled ? (configuration.isPressed ? Theme.pressedOpacity : 1) : Theme.disabledOpacity)
+    }
+}
+
+private struct TileButton: View {
+    @Environment(\.isEnabled) private var isEnabled
+
+    let configuration: ButtonStyleConfiguration
+    let isAnswer: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.tileCorner)
+        configuration.label
+            .foregroundStyle(isAnswer ? Color.onDoneFilled : Color.text)
+            .background(isAnswer ? Color.doneFilled : Color.card, in: shape)
+            .overlay {
+                if configuration.isPressed {
+                    shape.fill(.controlFill)
+                }
+            }
+            .overlay {
+                shape.strokeBorder(isAnswer ? Color.doneFilled : Color.hairline, lineWidth: 1)
+            }
+            .overlay {
+                // A gap the page shows through, then the ring.
+                if isAnswer {
+                    RoundedRectangle(cornerRadius: Theme.tileCorner + Theme.answerRingOutset)
+                        .strokeBorder(.doneFilled, lineWidth: Theme.answerRingWidth)
+                        .padding(-Theme.answerRingOutset)
+                }
+            }
+            .contentShape(shape)
+            .opacity(isEnabled ? 1 : Theme.disabledOpacity)
     }
 }
 

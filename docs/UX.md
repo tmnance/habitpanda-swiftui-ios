@@ -138,7 +138,7 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | Grade | A, B, C, D, F, and Day Off |
 | Mood | Five moods, and Day Off |
 
-**Arrangement:** chosen by the owner from three wireframes on 2026-12-15 (Tiles).
+**Arrangement:** chosen by the owner from three wireframes on 2026-12-15 (Tiles). Built, with a day off's reasons and Remove closing the sheet.
 * A sheet only as tall as what it holds, with the screen it came from behind it. The habit's name and the date are at the top left, and a close button at the top right.
 * Each action is a tile, side by side, with the mark it leaves on the grid above its name. The tiles are 86 high at the default text size.
 * A grade or mood habit has its five values in a row, with a word under each mood, and Day Off across the sheet under them.

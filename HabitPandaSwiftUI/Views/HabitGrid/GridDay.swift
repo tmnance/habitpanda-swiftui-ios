@@ -9,6 +9,11 @@ struct GridDay: Equatable, Identifiable {
     let header: String
     /// How VoiceOver says the day.
     let spoken: String
+    /// The day at the top of its options: "Today, Tuesday, March 10", "Yesterday, Monday, March 9", or "Wednesday,
+    /// March 4".
+    let title: String
+    /// The same, shortened for the accessibility text sizes: "Today, Tue, Mar 10".
+    let shortTitle: String
     let background: Color
 
     var id: Int { offset }
@@ -32,15 +37,19 @@ struct GridDay: Equatable, Identifiable {
     static func days(from start: Date, through today: Date, calendar: Calendar) -> [GridDay] {
         let last = calendar.dateComponents([.day], from: start, to: today).day ?? 0
         guard last >= 0 else { return [] }
+        let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
         return (0...last).compactMap { offset in
             guard let date = calendar.date(byAdding: .day, value: offset, to: start) else { return nil }
             let isToday = offset == last
+            let relative = isToday ? "Today, " : offset == last - 1 ? "Yesterday, " : ""
             return GridDay(
                 offset: offset,
                 date: date,
                 isToday: isToday,
                 header: (isToday ? todayHeaderFormatter : headerFormatter).string(from: date),
                 spoken: isToday ? "today" : date.formatted(.dateTime.weekday(.wide).month(.wide).day()),
+                title: relative + date.formatted(style.weekday(.wide).month(.wide).day()),
+                shortTitle: relative + date.formatted(style.weekday(.abbreviated).month(.abbreviated).day()),
                 background: background(isToday: isToday, weekday: calendar.component(.weekday, from: date)))
         }
     }
