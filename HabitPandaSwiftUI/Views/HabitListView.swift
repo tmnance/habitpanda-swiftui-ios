@@ -8,14 +8,11 @@
 import SwiftData
 import SwiftUI
 
+/// The All Habits tab: the grid, from 30 days ago through today, moving along at each new day.
 struct HabitListView: View {
-    typealias CheckInGridOffsetMap = [Int: Int]
-    @Environment(\.modelContext) private var modelContext
     static let daysToDisplay = 30
 
     @Environment(Router.self) private var router
-    @State private var isAddHabitViewPresented = false
-    @State private var isReorderHabitsViewPresented = false
     @State private var currentDate = Date().stripTime()
 
     var body: some View {
@@ -33,34 +30,6 @@ struct HabitListView: View {
                     withAnimation {
                         currentDate = Date().stripTime()
                     }
-                }
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        NavigationLink {
-                            AboutView()
-                        } label: {
-                            Text("About")
-                        }
-                    }
-
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Reorder Habits", systemImage: "arrow.up.arrow.down") {
-                            isReorderHabitsViewPresented.toggle()
-                        }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Add Habit", systemImage: "plus") {
-                            isAddHabitViewPresented.toggle()
-                        }
-                    }
-                }
-                .navigationTitle("HabitPanda 🐼")
-                .navigationBarTitleDisplayMode(.inline)
-                .fullScreenCover(isPresented: $isAddHabitViewPresented) {
-                    HabitAddEditView()
-                }
-                .fullScreenCover(isPresented: $isReorderHabitsViewPresented) {
-                    HabitReorderView()
                 }
         }
     }

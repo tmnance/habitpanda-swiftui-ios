@@ -10,9 +10,12 @@ import SwiftUI
 
 struct HabitListCheckInGridView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var grid = HabitGridModel()
     @State private var isFirstLoad = true
+    @State private var isAddHabitViewPresented = false
+    @State private var isReorderHabitsViewPresented = false
 
     /// The habits in order. SwiftData loads which time windows each habit has with them, in one query, and each
     /// window the first time a row draws it. Prefetching the windows saves those at launch but adds queries each time
@@ -26,14 +29,10 @@ struct HabitListCheckInGridView: View {
     }
 
     var body: some View {
+        let metrics = GridMetrics(dynamicTypeSize)
         ZStack(alignment: .topLeading) {
             if habits.isEmpty {
-                VStack {
-                    Text("🥺")
-                    Text("No habits found").font(.title2)
-                    Text("Tap the + button above to create your first habit!").font(.footnote)
-                    Spacer()
-                }
+                NoHabitsYet { isAddHabitViewPresented = true }
             } else {
                 GeometryReader { geometry in
                     ScrollViewReader { proxy in
@@ -50,18 +49,18 @@ struct HabitListCheckInGridView: View {
                                             row: grid.report.row(for: habit),
                                             days: days,
                                             openDayOffset: openDayOffset(of: habit),
-                                            scrollWindowWidth: geometry.size.width,
+                                            metrics: metrics,
+                                            visibleWidth: geometry.size.width,
                                             grid: grid
                                         )
                                     }
                                 } header: {
-                                    HabitGridHeader(days: days)
+                                    HabitGridHeader(days: days, metrics: metrics)
                                 }
                             }
                             .frame(minHeight: geometry.size.height, alignment: .top)
                             .id("checkInGrid")
                         }
-                        .coordinateSpace(.named("ScrollViewSpace"))
                         .onAppear {
                             // grid should initially appear scrolled all the way to the right to show the current date
                             if isFirstLoad {
@@ -73,6 +72,10 @@ struct HabitListCheckInGridView: View {
                                     proxy.scrollTo("checkInGrid", anchor: .topTrailing)
                                 }
                             }
+                        }
+                        // The columns change width, so the days scrolled to are no longer in view: back to today.
+                        .onChange(of: dynamicTypeSize) {
+                            proxy.scrollTo("checkInGrid", anchor: .topTrailing)
                         }
                     }
                 }
@@ -98,8 +101,40 @@ struct HabitListCheckInGridView: View {
         }
         .scrollEdgeEffectStyle(.hard, for: .top)
         // Clear of today's column, so a check-in's toast doesn't cover the next one to tap.
-        .toastView(toast: $grid.toast, trailingClearance: 50)
+        .toastView(toast: $grid.toast, trailingClearance: metrics.cellWidth)
         .background(.grid)
+        // The navigation title names the screen for VoiceOver; the title item draws it, in the app's rounded type.
+        .navigationTitle("HabitPanda 🐼")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .title) {
+                Text("HabitPanda 🐼")
+                    .font(.headline)
+            }
+            if !habits.isEmpty {
+                ToolbarItem(placement: .subtitle) {
+                    LeftToday(report: grid.report)
+                }
+            }
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink {
+                    AboutView()
+                } label: {
+                    Text("About")
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Reorder Habits", systemImage: "arrow.up.arrow.down") {
+                    isReorderHabitsViewPresented = true
+                }
+                .disabled(habits.count < 2)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Add Habit", systemImage: "plus") {
+                    isAddHabitViewPresented = true
+                }
+            }
+        }
         .sheet(item: $grid.openDay) { openDay in
             DaySheet(openDay: openDay, grid: grid)
         }
@@ -107,6 +142,12 @@ struct HabitListCheckInGridView: View {
         // An edit can change which days are off.
         .fullScreenCover(item: $grid.habitToEdit, onDismiss: load) { habit in
             HabitAddEditView(habitToEdit: habit)
+        }
+        .fullScreenCover(isPresented: $isAddHabitViewPresented) {
+            HabitAddEditView()
+        }
+        .fullScreenCover(isPresented: $isReorderHabitsViewPresented) {
+            HabitReorderView()
         }
     }
 
@@ -130,21 +171,74 @@ private struct DayCloser: ViewModifier {
     }
 }
 
+/// How many habits are left today, under the title, until the grid has loaded.
+private struct LeftToday: View {
+    let report: GridReport
+
+    var body: some View {
+        if report.dayCount > 0 {
+            Text(report.leftToday == 0 ? "All done today" : "\(report.leftToday) left today")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.smallText)
+        }
+    }
+}
+
+/// The dates above the columns, pinned while the rows scroll. Today's says "Today" on a filled chip.
 private struct HabitGridHeader: View {
     let days: [GridDay]
+    let metrics: GridMetrics
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(days) { day in
-                Text(day.header)
-                    .font(.system(size: 15, weight: day.isToday ? .bold : .regular))
-                    .foregroundStyle(day.isToday ? AnyShapeStyle(.tint) : AnyShapeStyle(.text))
-                    .multilineTextAlignment(.center)
-                    .frame(width: 50, height: 50)
-                    .background(day.background)
+                Group {
+                    if day.isToday {
+                        Text(day.header)
+                            .bold()
+                            .foregroundStyle(.onTodayDate)
+                            .padding(.vertical, 3)
+                            .frame(width: metrics.cellWidth - 4)
+                            .background(.todayDate, in: .rect(cornerRadius: 9))
+                    } else {
+                        Text(day.header)
+                            .foregroundStyle(.smallText)
+                    }
+                }
+                .font(.caption)
+                .monospacedDigit()
+                .multilineTextAlignment(.center)
+                .frame(width: metrics.cellWidth)
+                .frame(minHeight: Constants.minTappableDimension, maxHeight: .infinity)
+                // Today's column takes its fill below the chip.
+                .background(day.isToday ? .grid : day.background)
             }
-            .overlay(alignment: .bottom) { GridRowDivider() }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .background(.grid)
+        .overlay(alignment: .bottom) { GridRowDivider() }
+    }
+}
+
+/// The grid with no habits: what's true, and the way to add one.
+private struct NoHabitsYet: View {
+    let addHabit: () -> Void
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("No Habits Yet")
+                .font(.title2.bold())
+                .foregroundStyle(.text)
+            Button(action: addHabit) {
+                Text("Add Habit")
+                    .frame(minWidth: 138)
+            }
+            .buttonStyle(.main)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

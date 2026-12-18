@@ -20,6 +20,14 @@ struct GridDay: Equatable, Identifiable {
         return df
     }()
 
+    /// Today's column says "Today" in place of the weekday.
+    private static let todayHeaderFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.locale = .current
+        df.dateFormat = "'Today\n'M'/'d"
+        return df
+    }()
+
     /// The days from `start` through `today`, each at the start of the day.
     static func days(from start: Date, through today: Date, calendar: Calendar) -> [GridDay] {
         let last = calendar.dateComponents([.day], from: start, to: today).day ?? 0
@@ -31,14 +39,15 @@ struct GridDay: Equatable, Identifiable {
                 offset: offset,
                 date: date,
                 isToday: isToday,
-                header: headerFormatter.string(from: date),
+                header: (isToday ? todayHeaderFormatter : headerFormatter).string(from: date),
                 spoken: isToday ? "today" : date.formatted(.dateTime.weekday(.wide).month(.wide).day()),
-                background: background(weekday: calendar.component(.weekday, from: date)))
+                background: background(isToday: isToday, weekday: calendar.component(.weekday, from: date)))
         }
     }
 
-    /// A weekend has a fill of its own, from top to bottom. `weekday` is the calendar's, with Sunday as 1.
-    private static func background(weekday: Int) -> Color {
-        weekday % 7 <= 1 ? .weekend : .grid
+    /// Today's column and a weekend's each have a fill of their own, from top to bottom, today's over a weekend's.
+    /// `weekday` is the calendar's, with Sunday as 1.
+    private static func background(isToday: Bool, weekday: Int) -> Color {
+        isToday ? .todayColumn : weekday % 7 <= 1 ? .weekend : .grid
     }
 }

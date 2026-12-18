@@ -100,7 +100,7 @@ import Testing
         #expect(try again.fetchCount(FetchDescriptor<CheckIn>()) == 3)
         #expect(try again.fetchCount(FetchDescriptor<Reminder>()) == 2)
         #expect(try again.fetchCount(FetchDescriptor<TimeWindow>()) == 2)
-        // The grid's stripes start at the earliest check-in again.
+        // Each habit's days on the grid start at its earliest check-in again.
         let firstDays = try Habit.getAll(sortBy: [SortDescriptor(\.name)], context: again).map(\.firstCheckInDate)
         #expect(firstDays == [Self.calendar.adding(days: -1, to: Self.day), nil])
     }

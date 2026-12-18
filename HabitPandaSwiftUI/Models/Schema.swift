@@ -95,7 +95,7 @@ enum SchemaV2: VersionedSchema {
         var checkInCooldownDays: Int32? = 0
         var checkInTypeRaw: String?
         var createdAt: Date
-        /// The day of the habit's earliest check-in, of any type: where the grid's stripes run until. Kept by the
+        /// The day of the habit's earliest check-in, of any type: where its days start on the grid. Kept by the
         /// check-in functions in `Habit.swift`.
         var firstCheckInDate: Date?
         var frequencyPerWeek: Int32 = 1

@@ -112,7 +112,7 @@ import Testing
 
         grid.checkIn(habit, on: yesterday, value: "B", context: store.context)
 
-        #expect(cell(habit, yesterday) == .value("B"))
+        #expect(cell(habit, yesterday) == .grade("B"))
         #expect(try store.checkIns(of: habit).map(\.value) == ["B"])
     }
 
@@ -134,7 +134,7 @@ import Testing
         grid.checkIn(habit, on: today, value: value, context: store.context)
 
         #expect(grid.openDay == nil)
-        #expect(cell(habit, today) == .value(value))
+        #expect(cell(habit, today) == (type == .letterGrade ? .grade(value) : .mood(value)))
         #expect(grid.toast?.title == "Rated \(value)")
     }
 

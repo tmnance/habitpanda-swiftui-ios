@@ -13,11 +13,13 @@ struct GridReport {
         case done(Int)
         /// Missed that many times, with no pass that day.
         case missed(Int)
-        /// A graded habit's grade or sentiment.
-        case value(String)
+        /// A letter grade, drawn as its letter.
+        case grade(String)
+        /// A mood, drawn as its emoji.
+        case mood(String)
         case dayOff
         case empty
-        /// A day before the habit's first check-in, drawn striped.
+        /// A day before the habit's first check-in: nothing on a past day, and a ring today, as on any empty today.
         case beforeStart
 
         /// How VoiceOver says it, after the habit and the day.
@@ -25,7 +27,7 @@ struct GridReport {
             switch self {
             case .done(let count): count > 1 ? "checked in \(count) times" : "checked in"
             case .missed(let count): count > 1 ? "missed \(count) times" : "missed"
-            case .value(let value): value.isEmpty ? "checked in" : "rated \(value)"
+            case .grade(let value), .mood(let value): value.isEmpty ? "checked in" : "rated \(value)"
             case .dayOff: "day off"
             case .empty, .beforeStart: "not checked in"
             }
@@ -39,7 +41,22 @@ struct GridReport {
         /// the habit has none.
         var firstCheckInOffset: Int?
 
-        /// Days before the habit's first check-in are drawn striped.
+        /// The check-ins that count toward the target in the last 7 days shown, today's included: every one but a day
+        /// off and a miss, as the details chart counts them.
+        var progress: Int {
+            days.suffix(7).reduce(0) { total, day in
+                total
+                    + day.reduce(0) { count, entry in
+                        switch entry.key {
+                        case .dayOff: count
+                        case .successOrFailure: count + entry.value.count { $0 != "❌" }
+                        default: count + entry.value.count
+                        }
+                    }
+            }
+        }
+
+        /// A day before the habit's first check-in shows nothing.
         func isBeforeFirstCheckIn(_ offset: Int) -> Bool {
             guard let firstCheckInOffset else { return true }
             return offset < firstCheckInOffset
@@ -70,8 +87,11 @@ struct GridReport {
                 let passes = values.count { $0 == "✅" }
                 return passes > 0 ? .done(passes) : .missed(values.count { $0 == "❌" })
             }
-            if let value = day[.sentimentEmoji]?.last ?? day[.letterGrade]?.last {
-                return .value(value ?? "")
+            if let value = day[.sentimentEmoji]?.last {
+                return .mood(value ?? "")
+            }
+            if let value = day[.letterGrade]?.last {
+                return .grade(value ?? "")
             }
             if day[.dayOff] != nil {
                 return .dayOff
@@ -81,12 +101,16 @@ struct GridReport {
     }
 
     let dayCount: Int
+    /// How many habits are left on the last day shown, which is today, as Current Focus counts them: active that
+    /// weekday, with nothing recorded, not even a day off, and out of their cooldown.
+    let leftToday: Int
     private let rows: [PersistentIdentifier: Row]
 
-    static let empty = GridReport(dayCount: 0, rows: [:])
+    static let empty = GridReport(dayCount: 0, leftToday: 0, rows: [:])
 
-    private init(dayCount: Int, rows: [PersistentIdentifier: Row]) {
+    private init(dayCount: Int, leftToday: Int, rows: [PersistentIdentifier: Row]) {
         self.dayCount = dayCount
+        self.leftToday = leftToday
         self.rows = rows
     }
 
@@ -149,5 +173,12 @@ struct GridReport {
             rows[habit.persistentModelID] = row
         }
         self.rows = rows
+
+        // A cooldown day and a weekday the habit skips are days off in its row already, once it has a check-in.
+        let today = dayCount - 1
+        let todayWeekday = DayOfWeek.offset(addingDays: today, to: startWeekday)
+        leftToday = habits.count { habit in
+            habit.isActiveOnDay(todayWeekday) && rows[habit.persistentModelID]?.day(today).isEmpty != false
+        }
     }
 }

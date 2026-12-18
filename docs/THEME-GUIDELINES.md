@@ -1,6 +1,6 @@
 # HabitPanda Theme Guidelines
 
-**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, and the contrast test. The marks, the screens, and the app icon are not.
+**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, and the grid, with its marks and its sizes at every text size. The marks on other screens, the other screens, and the app icon are not.
 
 **What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, type, shapes, and marks. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
 
@@ -220,7 +220,7 @@ The mark is on a circle of the toast's text color at 20 percent. Undo is bold an
 
 ### Sizes at the Three Text Sizes
 
-As drawn, in points. The text sizes are the iPhone's own for each style; the rest grow with them.
+As drawn, in points. The text sizes are the iPhone's own for each style; the rest grow with them. Between two drawn sizes, a size follows the body text's size in proportion, and a cell is never under 44 either way.
 
 | | Default | Largest standard | Largest accessibility |
 | :---- | :---- | :---- | :---- |
@@ -256,7 +256,7 @@ The master drawing is `docs/app-icon.svg`: a square of 1,024 points with no roun
 ## To Confirm When Building
 
 1. **The top bar's title and the tab bar's labels in SF Rounded.** Confirmed: the title is set per screen, and the tab bar stays in SF Pro (see Type).
-2. **A pressed cell and a pressed row.** `docs/UX.md` asks that every control show when it's pressed. It wasn't drawn: a control's fill, the text at 9 percent, is the starting point.
+2. **A pressed cell and a pressed row.** `docs/UX.md` asks that every control show when it's pressed. It wasn't drawn: a control's fill, the text at 9 percent, is the starting point. Built on the grid: a pressed cell and a pressed habit's line take a control's fill, and a day whose options are open keeps it, with a border in the tint.
 3. **The launch screen.** Not drawn. The grid's color, so the first frame matches the first screen. Built: the launch screen is the grid role.
 4. **The largest accessibility size on the screens not drawn at it:** the forms, All Check-Ins, Settings, Backup, and Reorder.
 5. **The colors on the iPhone itself,** in bright light and in a dark room. They've only been judged on a Mac's screen.

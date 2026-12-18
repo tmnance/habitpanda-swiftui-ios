@@ -35,7 +35,7 @@ import Testing
         #expect(row.day(5) == [.successOrFailure: ["❌"]])
     }
 
-    @Test func stripesRunUntilTheFirstCheckIn() {
+    @Test func nothingShowsBeforeTheFirstCheckIn() {
         let startsInside = store.makeHabit(name: "Starts inside")
         store.makeCheckIn(for: startsInside, on: day(2), type: .success, value: nil)
         let startsBefore = store.makeHabit(name: "Starts before")
@@ -51,7 +51,7 @@ import Testing
     }
 
     /// A habit added after the report was built is drawn as one with no check-ins until the next load.
-    @Test func aHabitTheReportDoesNotKnowIsStriped() {
+    @Test func aHabitTheReportDoesNotKnowHasNotStarted() {
         let habit = store.makeHabit()
         let row = report([]).row(for: habit)
         #expect(row.day(0).isEmpty)
@@ -124,9 +124,9 @@ import Testing
         // A pass hides that day's misses, and any check-in hides a day off.
         #expect(cell([.successOrFailure: ["❌", "✅"]]) == .done(1))
         #expect(cell([.successOrFailure: ["❌", "❌"], .dayOff: [nil]]) == .missed(2))
-        #expect(cell([.letterGrade: ["A", "C"]]) == .value("C"))
-        #expect(cell([.sentimentEmoji: ["🙂"], .letterGrade: ["C"]]) == .value("🙂"))
-        #expect(cell([.letterGrade: [nil]]) == .value(""))
+        #expect(cell([.letterGrade: ["A", "C"]]) == .grade("C"))
+        #expect(cell([.sentimentEmoji: ["🙂"], .letterGrade: ["C"]]) == .mood("🙂"))
+        #expect(cell([.letterGrade: [nil]]) == .grade(""))
         #expect(cell([.dayOff: [nil]]) == .dayOff)
         #expect(cell([:]) == .empty)
         #expect(cell([:], first: 2) == .beforeStart)
@@ -150,8 +150,51 @@ import Testing
         #expect(GridReport.Cell.done(1).spoken == "checked in")
         #expect(GridReport.Cell.done(2).spoken == "checked in 2 times")
         #expect(GridReport.Cell.missed(1).spoken == "missed")
-        #expect(GridReport.Cell.value("B").spoken == "rated B")
-        #expect(GridReport.Cell.value("").spoken == "checked in")
+        #expect(GridReport.Cell.grade("B").spoken == "rated B")
+        #expect(GridReport.Cell.mood("").spoken == "checked in")
         #expect(GridReport.Cell.beforeStart.spoken == "not checked in")
+    }
+
+    /// Progress beside the target: every check-in of the last 7 days, today's included, but a day off and a miss.
+    @Test func progressCountsTheLastSevenDays() {
+        let habit = store.makeHabit()
+        habit.checkInCooldownDays = 1
+        store.makeCheckIn(for: habit, on: day(6), type: .success, value: nil)
+        store.makeCheckIn(for: habit, on: day(7), type: .success, value: nil)
+        store.makeCheckIn(for: habit, on: day(8), type: .successOrFailure, value: "✅")
+        store.makeCheckIn(for: habit, on: day(9), type: .successOrFailure, value: "❌")
+        store.makeCheckIn(for: habit, on: day(10), type: .dayOff, value: nil)
+        store.makeCheckIn(for: habit, on: day(11), type: .letterGrade, value: "D")
+        store.makeCheckIn(for: habit, on: day(12), type: .sentimentEmoji, value: "😢")
+        store.makeCheckIn(for: habit, on: day(13), type: .success, value: nil)
+        store.makeCheckIn(for: habit, on: day(13), type: .success, value: nil)
+
+        // Day 6 is before the last 7 of 14. The cooldown adds days off, which count for nothing either.
+        #expect(report([habit], days: 14).row(for: habit).progress == 6)
+    }
+
+    /// The grid's "left today" agrees with Current Focus: a habit is left when it's active today, nothing is recorded
+    /// today, and it's out of its cooldown. Day 6 is a Saturday.
+    @Test func leftTodayCountsAsCurrentFocusDoes() throws {
+        let weekdays = Array(1...5)
+        let open = store.makeHabit(name: "Open")
+        let checkedIn = store.makeHabit(name: "Checked in")
+        store.makeCheckIn(for: checkedIn, on: day(6), type: .success, value: nil)
+        let missed = store.makeHabit(name: "Missed")
+        store.makeCheckIn(for: missed, on: day(6), type: .successOrFailure, value: "❌")
+        let dayOff = store.makeHabit(name: "Day off")
+        store.makeCheckIn(for: dayOff, on: day(6), type: .dayOff, value: nil)
+        let notStartedWeekdays = store.makeHabit(name: "Weekdays, never checked in", activeDays: weekdays)
+        let startedWeekdays = store.makeHabit(name: "Weekdays", activeDays: weekdays)
+        store.makeCheckIn(for: startedWeekdays, on: day(1), type: .success, value: nil)
+        let coolingDown = store.makeHabit(name: "Cooling down")
+        coolingDown.checkInCooldownDays = 2
+        store.makeCheckIn(for: coolingDown, on: day(5), type: .success, value: nil)
+        try store.save()
+
+        let all = [open, checkedIn, missed, dayOff, notStartedWeekdays, startedWeekdays, coolingDown]
+        #expect(report(all).leftToday == 1)
+        #expect(report([checkedIn]).leftToday == 0)
+        #expect(GridReport.empty.leftToday == 0)
     }
 }

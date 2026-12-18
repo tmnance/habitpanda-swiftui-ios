@@ -74,8 +74,22 @@ struct TextButtonStyle: ButtonStyle {
     }
 }
 
+/// A row that opens something, such as a habit's line on the grid: drawn as its content, with a control's fill behind
+/// it while it's pressed.
+struct RowButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(.rect)
+            .background(configuration.isPressed ? Color.controlFill : .clear)
+    }
+}
+
 extension ButtonStyle where Self == MainButtonStyle {
     static var main: MainButtonStyle { MainButtonStyle() }
+}
+
+extension ButtonStyle where Self == RowButtonStyle {
+    static var row: RowButtonStyle { RowButtonStyle() }
 }
 
 extension ButtonStyle where Self == SecondButtonStyle {

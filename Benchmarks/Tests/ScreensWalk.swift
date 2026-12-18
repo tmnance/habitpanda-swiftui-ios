@@ -39,11 +39,13 @@ final class ScreensWalk: XCTestCase {
         XCTAssertTrue(gridTitle.waitForExistence(timeout: 30), "the grid")
         capture("01-grid")
 
-        title("Meditate").press(forDuration: 1)
-        let snooze = app.buttons["Snooze for today"]
-        XCTAssertTrue(snooze.waitForExistence(timeout: 5), "the habit's actions")
+        line("Meditate").press(forDuration: 1)
+        let dayOff = app.buttons["Day Off"]
+        XCTAssertTrue(dayOff.waitForExistence(timeout: 5), "the habit's actions")
         capture("02-grid-habit-actions")
-        dismissMenu(until: snooze)
+        dismissMenu(until: dayOff)
+        // The Check In menus on details and Current Focus still say it this way.
+        let snooze = app.buttons["Snooze for today"]
 
         cell("Meditate", yesterday).tap()
         capture("03-day-sheet-past", after: app.buttons["Day off"])
@@ -52,7 +54,7 @@ final class ScreensWalk: XCTestCase {
         capture("04-day-sheet-values-today", after: app.buttons["😄"])
         closeSheet()
 
-        title("Meditate").tap()
+        line("Meditate").tap()
         capture("05-details-summary", after: app.buttons["Delete Habit"])
         tap(app.buttons["Delete Habit"])
         capture("06-details-delete-alert", after: app.alerts.firstMatch)
@@ -81,7 +83,7 @@ final class ScreensWalk: XCTestCase {
         cancel()
         back()
 
-        title("Take vitamins").tap()
+        line("Take vitamins").tap()
         tap(app.buttons["Reminders"])
         capture("14-details-reminders-none", after: app.buttons["Add reminder"])
         back()
@@ -132,11 +134,16 @@ final class ScreensWalk: XCTestCase {
         }
     }
 
-    private func title(_ habit: String) -> XCUIElement {
-        // Its days' labels start with the name, and the title's ends with it.
-        let title = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", habit)).firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), habit)
-        return title
+    /// A habit's line on the grid, scrolled out from under the top bar, which would take a tap meant for it.
+    private func line(_ habit: String) -> XCUIElement {
+        // Its days' labels start with the name, and the line's is the name.
+        let line = app.buttons[habit]
+        XCTAssertTrue(line.waitForExistence(timeout: 10), habit)
+        let bar = app.navigationBars.firstMatch
+        for _ in 0..<5 where line.frame.minY < bar.frame.maxY {
+            app.scrollViews.firstMatch.swipeDown()
+        }
+        return line
     }
 
     private func tap(_ element: XCUIElement) {

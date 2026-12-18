@@ -486,21 +486,21 @@ In the order they'd be noticed. Anything not listed stays.
 
 1. Current Focus and details check in with one tap and Undo, not through a menu (Q12).
 2. Habit details is one page, as a grouped list. Delete Habit is at its end, the history is a screen of its own (Q13), and a grade or mood is recorded on the page itself (Q22).
-3. Progress shows beside the target (Q14).
+3. Progress shows beside the target (Q14). Built on the grid.
 4. About becomes Settings (Q15), and "Snooze for today" becomes "Day Off" (Q16).
 5. Forms are sheets, and ask before discarding a change. The habit form is one row for each field, on one screen, and the reminder form is a short sheet.
 6. A new reminder starts with the habit's days.
 7. The first launch asks nothing. The permission comes with the first reminder, and a refusal is explained where it matters.
 8. Current Focus checks in with the grid's ring, and Finish Up stays above the tab bar. Its rows open the habit, and its empty states say what's true, including how many habits are left once the day is finished (Q28).
-9. An empty today is a ring, an empty past day a dot, and the stripes before a habit's first check-in are gone (Q18). The grid says how many are left today (Q17).
+9. An empty today is a ring, an empty past day a dot, and the stripes before a habit's first check-in are gone (Q18). The grid says how many are left today (Q17). Built.
 10. All text grows, and nothing breaks at the largest size.
-11. VoiceOver goes habit by habit, with actions on each.
+11. VoiceOver goes habit by habit, with actions on each. Built on the grid.
 12. A grade or mood habit can set the lowest value that counts toward its target (Q20), under Tracking (Q25). One below it still answers the day: the habit isn't left today, and its reminders stop.
 13. A grade, a mood, or a pass or miss replaces what its day has instead of adding to it (Q21). Built: the grid, Current Focus, and details all replace, with Undo, and the habit form limits these types to 7 a week.
 14. All Check-Ins is one card a month, with the mark and its word on each check-in. Delete Check-Ins is one sheet with the number on its button, and it asks once more (Q30).
 15. A toast is a card with the mark it recorded, in that mark's color.
 16. Settings keeps About's order and adds the date of the last backup (Q31). Backup's buttons are in title case, and its note is shorter.
-17. With no habits, the grid and Current Focus say only "No Habits Yet", over Add Habit, and Reorder is dimmed until there are two habits.
+17. With no habits, the grid and Current Focus say only "No Habits Yet", over Add Habit, and Reorder is dimmed until there are two habits. Built on the grid.
 
 ## What the Grid's Wireframes Were Scored On
 
