@@ -61,7 +61,7 @@ final class HabitGridModel {
                 habits: habits, checkIns: try CheckIn.forGrid(from: start, context: context), startDate: start,
                 dayCount: days.count, calendar: calendar)
         } catch {
-            fail(error)
+            fail(.couldNotLoad(error))
         }
     }
 
@@ -89,30 +89,31 @@ final class HabitGridModel {
 
     /// For a habit whose day holds one answer, the new one replaces what the day has, and Undo brings that back.
     func checkIn(_ habit: Habit, on day: GridDay, value: String?, context: ModelContext) {
-        add(habit.checkInType.recordedTitle(value), to: habit, on: day, context: context) {
+        add(habit.checkInType, value: value, to: habit, on: day, context: context) {
             try habit.addCheckIn(forDate: day.date, value: value, calendar: calendar, context: context)
         }
     }
 
     func takeDayOff(_ habit: Habit, on day: GridDay, context: ModelContext) {
-        add("Day off", to: habit, on: day, context: context) {
+        add(.dayOff, value: nil, to: habit, on: day, context: context) {
             try habit.addDayOffCheckIn(forDate: day.date, calendar: calendar, context: context)
         }
     }
 
     /// Removes one of the open day's check-ins, or a day off taken by hand.
     func remove(_ checkIn: CheckIn, from habit: Habit, context: ModelContext) {
-        let message = "\(habit.name) · \(DateHelper.getDateString(checkIn.checkInDate))"
+        // Read before the delete, which leaves the row behind.
+        let day = checkIn.checkInDate
         let deleted: Habit.Deleted
         do {
             deleted = try habit.deleteCheckIns([checkIn], context: context)
         } catch {
-            fail(error)
+            fail(.couldNotSave(error))
             return
         }
         openDay = nil
         finish(context: context)
-        toast = .undoable("Removed", message: message) { [weak self] in
+        toast = .removed(habit: habit.name, on: day, today: today, calendar: calendar) { [weak self] in
             self?.restore(deleted, of: habit, context: context)
         }
     }
@@ -121,25 +122,27 @@ final class HabitGridModel {
         do {
             try habit.restore(deleted, context: context)
         } catch {
-            fail(error)
+            fail(.couldNotSave(error))
             return
         }
         finish(context: context)
     }
 
     private func add(
-        _ title: String, to habit: Habit, on day: GridDay, context: ModelContext, _ write: () throws -> Habit.Added
+        _ type: CheckInType, value: String?, to habit: Habit, on day: GridDay, context: ModelContext,
+        _ write: () throws -> Habit.Added
     ) {
         let added: Habit.Added
         do {
             added = try write()
         } catch {
-            fail(error)
+            fail(.couldNotSave(error))
             return
         }
         openDay = nil
         finish(context: context)
-        toast = .undoable(title, message: "\(habit.name) · \(DateHelper.getDateString(day.date))") { [weak self] in
+        toast = .recorded(type, value: value, habit: habit.name, on: day.date, today: today, calendar: calendar) {
+            [weak self] in
             self?.undo(added, of: habit, context: context)
         }
     }
@@ -148,17 +151,20 @@ final class HabitGridModel {
         do {
             try habit.undo(added, context: context)
         } catch {
-            fail(error)
+            fail(.couldNotSave(error))
             return
         }
         finish(context: context)
     }
 
     /// The options would cover the toast, so they close.
-    private func fail(_ error: any Error) {
+    private func fail(_ error: FancyToast) {
         openDay = nil
-        toast = FancyToast.errorMessage(error.localizedDescription)
+        toast = error
     }
+
+    /// The last day shown, which is today.
+    private var today: Date { days.last?.date ?? .now }
 
     private func finish(context: ModelContext) {
         // The day may be done, which silences its remaining reminders, or be open again.

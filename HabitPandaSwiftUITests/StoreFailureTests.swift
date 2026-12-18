@@ -94,7 +94,8 @@ import Testing
 
         grid.load(habits: [habit], days: days, context: store.context)
 
-        #expect(grid.toast?.type == .error)
+        #expect(grid.toast?.title == "Couldn't Load")
+        #expect(grid.toast?.tone == .error)
         #expect(grid.report.row(for: shown).cell(6) == before)
     }
 

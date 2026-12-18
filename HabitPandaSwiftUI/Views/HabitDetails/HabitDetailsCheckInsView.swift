@@ -45,7 +45,7 @@ struct HabitDetailsCheckInsView: View {
         do {
             list = try CheckIn.forCheckInsTab(habit: habit, context: modelContext)
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .couldNotLoad(error)
         }
     }
 
@@ -160,7 +160,7 @@ struct HabitDetailsCheckInsView: View {
         do {
             checkInDays = try CheckIn.days(of: habit, context: modelContext)
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .couldNotLoad(error)
             return
         }
         selectedDate = Date.today
@@ -194,18 +194,23 @@ struct HabitDetailsCheckInsView: View {
     private func delete(offsets: IndexSet) {
         guard let checkIns = list?.checkIns else { return }
         let deleting = offsets.map { checkIns[$0] }
-        let message = deleting.count == 1 ? getTitleText(checkIn: deleting[0]) : "\(deleting.count) check-ins"
+        // Read before the delete, which leaves the rows behind.
+        let day = deleting.first?.checkInDate
         withAnimation {
             let deleted: Habit.Deleted
             do {
                 deleted = try habit.deleteCheckIns(deleting, context: modelContext)
             } catch {
-                toast = FancyToast.errorMessage(error.localizedDescription)
+                toast = .couldNotSave(error)
                 return
             }
             // Without today's check-in, today's reminders are due again.
             ReminderNotificationService.refreshNotificationsForAllReminders()
-            toast = .undoable("Deleted", message: message) { restore(deleted) }
+            if deleting.count == 1, let day {
+                toast = .removed(habit: habit.name, on: day) { restore(deleted) }
+            } else {
+                toast = .removed("Removed", "\(deleting.count) check-ins") { restore(deleted) }
+            }
         }
     }
 
@@ -213,7 +218,7 @@ struct HabitDetailsCheckInsView: View {
         do {
             try habit.restore(deleted, context: modelContext)
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .couldNotSave(error)
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()
@@ -225,16 +230,12 @@ struct HabitDetailsCheckInsView: View {
         do {
             checkInCount = try habit.removeCheckIns(throughDate: lastDay, context: modelContext)
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .couldNotSave(error)
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()
-        toast = FancyToast(
-            type: .success,
-            message: "\(checkInCount) check-in\(checkInCount == 1 ? "" : "s") deleted",
-            duration: 2,
-            tapToDismiss: true
-        )
+        // It asked first, so it has no Undo.
+        toast = .removed("Deleted", "\(checkInCount) check-in\(checkInCount == 1 ? "" : "s")")
     }
 }
 

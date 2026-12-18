@@ -70,18 +70,18 @@ struct HabitDetailsRemindersView: View {
         do {
             removed = try Reminder.delete(reminder, context: modelContext)
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .couldNotSave(error)
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()
-        toast = .undoable("Reminder removed", message: message) { restore(removed) }
+        toast = .removed("Reminder Removed", message) { restore(removed) }
     }
 
     private func restore(_ removed: Reminder.Removed) {
         do {
             try Reminder.restore(removed, context: modelContext)
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .couldNotSave(error)
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()

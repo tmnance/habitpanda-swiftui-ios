@@ -54,10 +54,7 @@ struct HabitDetailsView: View {
                         habit: habit,
                         checkInDateOptions: checkInDateOptions,
                         showSnooze: (!anyCheckInsToday() && !isTodayOff()),
-                        onSuccessToast: { toast = $0 },
-                        onErrorToast: { message in
-                            toast = FancyToast.errorMessage(message)
-                        }
+                        onToast: { toast = $0 }
                     )
                 } label: {
                     Text("Check In!")

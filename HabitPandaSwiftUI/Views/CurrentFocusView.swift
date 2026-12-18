@@ -115,10 +115,7 @@ extension CurrentFocusView {
                     checkInDateOptions: [date],
                     showSnooze: Calendar.current.isDateInToday(date),
                     afterSuccess: { loadPlan() },
-                    onSuccessToast: { toast = $0 },
-                    onErrorToast: { message in
-                        toast = FancyToast.errorMessage(message)
-                    }
+                    onToast: { toast = $0 }
                 )
             } label: {
                 Text("Check In!")
@@ -167,16 +164,23 @@ extension CurrentFocusView {
                 calendar: .current
             )
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .couldNotLoad(error)
         }
     }
 
+    /// Its toast's Undo puts back what was finished before, which isn't always one window back: wrapping up yesterday
+    /// finishes all of yesterday's windows at once.
     private func finishUp(_ timeWindow: TimeWindow, on date: Date) {
         guard let id = timeWindow.uuid else { return }
-        MostRecentTimeWindowStore.shared.markCompleted(timeWindowID: id, on: date)
+        let store = MostRecentTimeWindowStore.shared
+        let before = store.getMostRecent()
+        store.markCompleted(timeWindowID: id, on: date)
         loadPlan()
-        toast = FancyToast(
-            type: .success, message: "Finished \(timeWindow.displayName)", duration: 2, tapToDismiss: true)
+        let finished = Calendar.current.isDateInToday(date) ? timeWindow.displayName : "Yesterday"
+        toast = .done("Finished Up", finished) {
+            store.restore(before)
+            loadPlan()
+        }
     }
 
     private func undoLastFinish() {
@@ -187,13 +191,11 @@ extension CurrentFocusView {
         if case .backTo(let previous, let day) = undo, let previousID = previous.uuid {
             MostRecentTimeWindowStore.shared.markCompleted(timeWindowID: previousID, on: day)
             loadPlan()
-            toast = FancyToast(
-                type: .success, message: "Undid finish; back to \(previous.displayName)", duration: 2,
-                tapToDismiss: true)
+            toast = .undone("Back to \(previous.displayName).")
         } else {
             MostRecentTimeWindowStore.shared.reset()
             loadPlan()
-            toast = FancyToast(type: .success, message: "Undid finish", duration: 2, tapToDismiss: true)
+            toast = .undone("No time of day is finished.")
         }
     }
 }

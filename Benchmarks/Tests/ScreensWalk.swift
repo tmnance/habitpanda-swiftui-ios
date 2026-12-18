@@ -3,7 +3,8 @@ import XCTest
 /// Opens every screen of the HabitPanda that scripts/screens.sh installed and saves a screenshot of each, for
 /// `make screens`. The script sets the simulator's appearance and text size between runs, and each run seeds the
 /// same synthetic data, so runs before and after a change show the same thing. The walk only looks: every menu,
-/// sheet, form, and alert it opens, it closes without acting.
+/// sheet, form, and alert it opens, it closes without acting. Its one exception is at the end, where it shows three
+/// toasts and undoes each at once.
 @MainActor
 final class ScreensWalk: XCTestCase {
     private let app = XCUIApplication(bundleIdentifier: "nyc.tmn.HabitPandaSwiftUI")
@@ -116,6 +117,26 @@ final class ScreensWalk: XCTestCase {
         capture("20-focus-checkin-menu", after: snooze)
         dismissMenu(until: snooze)
         tab("All Habits")
+
+        // A check-in, a day off, and a removal, each undone, so the data is as seeded again.
+        _ = line("Make the bed")
+        cell("Make the bed", "today").tap()
+        toast("21-toast-check-in")
+        line("Make the bed").press(forDuration: 1)
+        tap(app.buttons["Day Off"])
+        toast("22-toast-day-off")
+        cell("Meditate", yesterday).tap()
+        let remove = app.buttons["Remove"].firstMatch
+        if remove.waitForExistence(timeout: 2) {
+            remove.tap()
+            toast("23-toast-removed")
+        } else {
+            // Some years' seed leaves the day empty: check in, and remove that, which leaves the data as seeded.
+            tap(app.buttons["Check In"])
+            cell("Meditate", yesterday).tap()
+            tap(remove)
+            capture("23-toast-removed", after: app.buttons["Undo"])
+        }
     }
 
     // MARK: - Steps
@@ -133,6 +154,14 @@ final class ScreensWalk: XCTestCase {
         } catch {
             XCTFail("\(name): \(error)")
         }
+    }
+
+    /// Saves the toast an action showed, then undoes the action with the toast's Undo.
+    private func toast(_ name: String) {
+        let undo = app.buttons["Undo"]
+        capture(name, after: undo)
+        undo.tap()
+        XCTAssertTrue(undo.waitForNonExistence(timeout: 5), "\(name): the toast closes")
     }
 
     /// A habit's line on the grid, scrolled out from under the top bar, which would take a tap meant for it.

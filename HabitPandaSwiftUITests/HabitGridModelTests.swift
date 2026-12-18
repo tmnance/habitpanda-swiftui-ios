@@ -99,7 +99,8 @@ import Testing
 
         #expect(cell(habit, today) == .done(1))
         #expect(try store.checkIns(of: habit).map(\.value) == ["✅"])
-        #expect(grid.toast?.title == "Checked in")
+        #expect(grid.toast?.title == "Checked In")
+        #expect(grid.toast?.tone == .done)
         let undo = try #require(grid.toast?.undo)
         undo()
         #expect(cell(habit, today) == .missed(1))
@@ -135,7 +136,8 @@ import Testing
 
         #expect(grid.openDay == nil)
         #expect(cell(habit, today) == (type == .letterGrade ? .grade(value) : .mood(value)))
-        #expect(grid.toast?.title == "Rated \(value)")
+        #expect(grid.toast?.title == (type == .letterGrade ? value : "Good"))
+        #expect(grid.toast?.mark == .value(value))
     }
 
     @Test func undoInTheToastTakesTheCheckInBack() throws {
@@ -161,6 +163,9 @@ import Testing
 
         #expect(grid.openDay == nil)
         #expect(grid.toast?.title == "Removed")
+        #expect(grid.toast?.tone == .missed)
+        // The grid's last day is today, whatever the clock says.
+        #expect(grid.toast?.message == "\(habit.name), today")
         #expect(try store.checkIns().isEmpty)
         #expect(cell(habit, today) == .beforeStart)
     }
@@ -225,7 +230,8 @@ import Testing
         grid.checkIn(habit, on: yesterday, value: nil, context: store.context)
 
         #expect(grid.openDay == nil)
-        #expect(grid.toast?.type == .error)
+        #expect(grid.toast?.title == "Couldn't Save")
+        #expect(grid.toast?.tone == .error)
         #expect(grid.toast?.undo == nil)
         #expect(try store.checkIns().isEmpty)
     }

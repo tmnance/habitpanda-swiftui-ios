@@ -134,7 +134,7 @@ struct AdminView: View {
     }
 
     private func showToast(_ text: String) {
-        toast = FancyToast(type: .success, message: text, tapToDismiss: true)
+        toast = .done("Done", text)
     }
 
     /// Runs one of the data actions below, each of which saves once. After it, the notifications are scheduled again
@@ -143,7 +143,7 @@ struct AdminView: View {
         do {
             try action()
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .failed("Couldn't Finish", error.localizedDescription)
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()

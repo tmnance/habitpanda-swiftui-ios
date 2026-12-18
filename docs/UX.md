@@ -442,8 +442,8 @@ They hold for any theme. Sizes are in points on the owner's screen, 402 × 874.
 1. **Every check-in, day off, miss, and swipe or tap that deletes** says what it did and offers Undo, from any screen. So does Finish Up.
 2. **What asks first, and has no Undo:** deleting a habit, deleting several check-ins, and restoring a backup. The question says what will be lost, with numbers, and the button names the action.
 3. **A toast shows at the bottom,** clear of the tab bar and of the next thing to tap, for 4.5 seconds. With VoiceOver on, one with Undo stays until it's closed.
-4. **A toast is a card** (chosen by the owner from two wireframes on 2026-12-17, Card): the mark that was recorded, as the grid draws it; what happened, in bold; the habit and the day under it; and Undo. It takes the color of what it shows, a check-in's for a check-in, so it stands out from the screen behind it (the owner's note). The colors are in `docs/THEME-GUIDELINES.md`, where a miss's is neutral, so it doesn't scold. At the accessibility text sizes it covers part of today's column while it shows.
-5. **An error stays until it's closed,** says what happened in plain words, and that nothing was changed.
+4. **A toast is a card** (chosen by the owner from two wireframes on 2026-12-17, Card): the mark that was recorded, as the grid draws it; what happened, in bold; the habit and the day under it; and Undo. It takes the color of what it shows, a check-in's for a check-in, so it stands out from the screen behind it (the owner's note). The colors are in `docs/THEME-GUIDELINES.md`, where a miss's is neutral, so it doesn't scold. At the accessibility text sizes it covers part of today's column while it shows. Built, on every screen: "Checked In", "B", "Great", "Missed", "Day Off", or "Removed", over "Meditate, today", "yesterday", or "Dec 12".
+5. **An error stays until it's closed,** says what happened in plain words, and that nothing was changed. Built: "Couldn't Save" with "Nothing was changed. Try again.", and "Couldn't Load" when a screen keeps what it showed.
 
 ### Large Text
 
@@ -498,7 +498,7 @@ In the order they'd be noticed. Anything not listed stays.
 12. A grade or mood habit can set the lowest value that counts toward its target (Q20), under Tracking (Q25). One below it still answers the day: the habit isn't left today, and its reminders stop.
 13. A grade, a mood, or a pass or miss replaces what its day has instead of adding to it (Q21). Built: the grid, Current Focus, and details all replace, with Undo, and the habit form limits these types to 7 a week.
 14. All Check-Ins is one card a month, with the mark and its word on each check-in. Delete Check-Ins is one sheet with the number on its button, and it asks once more (Q30).
-15. A toast is a card with the mark it recorded, in that mark's color.
+15. A toast is a card with the mark it recorded, in that mark's color. Built.
 16. Settings keeps About's order and adds the date of the last backup (Q31). Backup's buttons are in title case, and its note is shorter.
 17. With no habits, the grid and Current Focus say only "No Habits Yet", over Add Habit, and Reorder is dimmed until there are two habits. Built on the grid.
 

@@ -208,7 +208,7 @@ struct HabitAddEditView: View {
                             try save()
                             dismiss()
                         } catch {
-                            toast = FancyToast.errorMessage(error.localizedDescription)
+                            toast = .couldNotSave(error)
                         }
                     }
                     .disabled(!isValidInput())

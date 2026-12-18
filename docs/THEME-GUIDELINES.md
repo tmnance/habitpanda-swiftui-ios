@@ -1,6 +1,6 @@
 # HabitPanda Theme Guidelines
 
-**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, and the day's options, with their tiles. The marks on other screens, the other screens, and the app icon are not.
+**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, and the toasts. The marks on other screens, the other screens, and the app icon are not.
 
 **What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, type, shapes, and marks. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
 
@@ -215,9 +215,12 @@ A toast is a card in the color of what it shows (`docs/UX.md`).
 | A check-in, a grade, or a mood | Check-in toast | The check, the letter, or the emoji |
 | A miss, or a removal | Miss toast | The cross |
 | A day off | Day off toast | The Z's |
+| Something else done: a backup, or Finish Up | Check-in toast | The check |
+| Something else removed or deleted: a reminder, a backup copy, or several check-ins | Miss toast | The cross |
+| Undo Last Finish, which isn't a toast's Undo | Miss toast | An arrow turning back |
 | An error | Delete and error | A warning sign |
 
-The mark is on a circle of the toast's text color at 20 percent. Undo is bold and underlined, with a 44 high target.
+The mark is on a circle of the toast's text color at 20 percent, a little larger than today's ring. Undo is bold and underlined, with a 44 high target; an error has Close in its place. At the accessibility text sizes the words go under the mark and Undo, so they have the toast's width.
 
 ### Sizes at the Three Text Sizes
 

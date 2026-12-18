@@ -49,7 +49,7 @@ struct HabitReorderView: View {
                 do {
                     habits = try Habit.getAll(sortBy: [SortDescriptor(\.order)], context: modelContext)
                 } catch {
-                    toast = FancyToast.errorMessage(error.localizedDescription)
+                    toast = .couldNotLoad(error)
                 }
             }
             .toolbar {
@@ -64,7 +64,7 @@ struct HabitReorderView: View {
                             try updateHabitOrder()
                             dismiss()
                         } catch {
-                            toast = FancyToast.errorMessage(error.localizedDescription)
+                            toast = .couldNotSave(error)
                         }
                     }
                 }

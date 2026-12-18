@@ -21,8 +21,12 @@ enum Theme {
     static let tallButtonCorner: CGFloat = 30
     /// A chip's corner at the accessibility text sizes: a capsule's at its least height of 44.
     static let tallChipCorner: CGFloat = 22
-    /// A tile's corner, in the day's options.
+    /// A tile's corner, in the day's options, and a toast's.
     static let tileCorner: CGFloat = 20
+    /// A toast's corner at the accessibility text sizes, where it's taller.
+    static let tallToastCorner: CGFloat = 28
+    /// The shadow under what floats, the toast: the same in light and dark, so not a role.
+    static let floatingShadow = Color.black.opacity(0.28)
     /// The ring around the day's answer among the tiles: how far out it reaches, past a gap of 2, and how thick it is.
     static let answerRingOutset: CGFloat = 4.5
     static let answerRingWidth: CGFloat = 2.5

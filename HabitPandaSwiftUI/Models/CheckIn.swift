@@ -83,14 +83,6 @@ nonisolated enum CheckInType: String, Hashable {
         case .sentimentEmoji: value.map { Self.moodWords[$0] ?? $0 } ?? "Done"
         }
     }
-    /// What a toast says was recorded.
-    func recordedTitle(_ value: String?) -> String {
-        switch (asksForValue, value) {
-        case (true, let value?): "Rated \(value)"
-        case (false, "❌"): "Missed"
-        default: "Checked in"
-        }
-    }
     static func getFromRawValue(_ rawValue: String? = nil) -> CheckInType {
         return CheckInType(
             rawValue: rawValue ?? CheckInType.defaultValue.rawValue

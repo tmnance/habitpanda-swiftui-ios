@@ -27,7 +27,7 @@ struct BackupView: View {
                         let backup = try Backup.make(context: modelContext)
                         try await backup.write()
                         list()
-                        toast = FancyToast(type: .success, title: "Backed up", message: holdings(backup))
+                        toast = .done("Backed Up", holdings(backup))
                     }
                 }
             } header: {
@@ -131,19 +131,19 @@ struct BackupView: View {
         do {
             for copy in deleting { deleted.append(try Backup.delete(copy.id)) }
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .failed("Couldn't Delete", error.localizedDescription)
         }
         list()
         guard !deleted.isEmpty else { return }
         let message = deleted.count == 1 ? deleting[0].title : "\(deleted.count) copies"
-        toast = .undoable("Deleted", message: message) { putBack(deleted) }
+        toast = .removed("Deleted", message) { putBack(deleted) }
     }
 
     private func putBack(_ deleted: [Backup.DeletedFile]) {
         do {
             for file in deleted { try file.putBack() }
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .failed("Couldn't Put Back", error.localizedDescription)
         }
         list()
     }

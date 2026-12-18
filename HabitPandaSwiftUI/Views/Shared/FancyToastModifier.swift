@@ -6,41 +6,135 @@
 //  (Modified from https://betterprogramming.pub/swiftui-create-a-fancy-toast-component-in-10-minutes-e6bae6021984)
 //
 
+import OSLog
 import SwiftUI
 
+/// What a toast says, and in which color: a card in the color of what it shows, with the mark that was recorded, what
+/// happened, the habit and the day under it, and Undo (`docs/THEME-GUIDELINES.md`, Toasts).
 struct FancyToast: Equatable {
+    /// The card's color: the check-in toast, the miss toast, which is neutral, the day off toast, or the delete and
+    /// error color.
+    enum Tone: Equatable {
+        case done, missed, dayOff, error
+    }
+
+    /// The mark on the card: what was recorded, as the grid draws it, or a warning.
+    enum Mark: Equatable {
+        case check, cross, dayOff, warning, undo
+        /// A grade's letter, or a mood's emoji.
+        case value(String)
+    }
+
     let id = UUID()
-    var type: FancyToastStyle
-    var title: String?
+    var tone: Tone
+    var mark: Mark
+    /// What happened, in title case.
+    var title: String
+    /// What it happened to, as a sentence: the habit and the day, for a check-in.
     var message: String
-    var duration: Double = 3
-    var tapToDismiss: Bool = false
+    /// How long it shows, in seconds. Zero shows it until it's closed, as an error is.
+    var duration: Double = 4.5
     /// Shows an Undo button that runs this and closes the toast.
     var undo: (() -> Void)?
+
     static func == (lhs: FancyToast, rhs: FancyToast) -> Bool {
         lhs.id == rhs.id
     }
-    /// What an action just did, with Undo. It stays long enough to reach Undo, and a tap closes it.
-    static func undoable(_ title: String, message: String, undo: @escaping () -> Void) -> FancyToast {
-        FancyToast(type: .success, title: title, message: message, duration: 4.5, tapToDismiss: true, undo: undo)
+}
+
+// MARK: - What each toast says
+
+extension FancyToast {
+    /// A check-in, a grade, a mood, a miss, or a day off, recorded for `habit` on `day`.
+    static func recorded(
+        _ type: CheckInType, value: String?, habit: String, on day: Date, today: Date = .now,
+        calendar: Calendar = .current, undo: @escaping () -> Void
+    ) -> FancyToast {
+        let message = habitAndDay(habit, day, today: today, calendar: calendar)
+        switch (type, value) {
+        case (.dayOff, _):
+            return FancyToast(tone: .dayOff, mark: .dayOff, title: "Day Off", message: message, undo: undo)
+        case (.successOrFailure, "❌"):
+            return FancyToast(tone: .missed, mark: .cross, title: "Missed", message: message, undo: undo)
+        case (.letterGrade, let value?), (.sentimentEmoji, let value?):
+            return FancyToast(
+                tone: .done, mark: .value(value), title: type.name(of: value), message: message, undo: undo)
+        default:
+            return FancyToast(tone: .done, mark: .check, title: "Checked In", message: message, undo: undo)
+        }
     }
-    static func errorMessage(_ message: String) -> FancyToast {
-        return FancyToast(
-            type: .error,
-            message: message,
-            duration: 0
-        )
+
+    /// One of `habit`'s check-ins on `day`, removed. Neutral, as a miss is.
+    static func removed(
+        habit: String, on day: Date, today: Date = .now, calendar: Calendar = .current, undo: @escaping () -> Void
+    ) -> FancyToast {
+        removed("Removed", habitAndDay(habit, day, today: today, calendar: calendar), undo: undo)
+    }
+
+    /// Something removed or deleted that isn't one check-in: a reminder, a backup copy, or several check-ins.
+    static func removed(_ title: String, _ message: String, undo: (() -> Void)? = nil) -> FancyToast {
+        FancyToast(tone: .missed, mark: .cross, title: title, message: message, undo: undo)
+    }
+
+    /// Something done that isn't a check-in: a backup, or finishing a time of day.
+    static func done(_ title: String, _ message: String, undo: (() -> Void)? = nil) -> FancyToast {
+        FancyToast(tone: .done, mark: .check, title: title, message: message, undo: undo)
+    }
+
+    /// Something taken back by a button of its own, Undo Last Finish, rather than by a toast's Undo. Neutral.
+    static func undone(_ message: String) -> FancyToast {
+        FancyToast(tone: .missed, mark: .undo, title: "Undone", message: message)
+    }
+
+    /// A save that failed, and was rolled back. The toast says so in plain words, and the log keeps the error.
+    static func couldNotSave(_ error: any Error) -> FancyToast {
+        Logger.persistence.failure("Couldn't save", error)
+        return failed("Couldn't Save", "Nothing was changed. Try again.")
+    }
+
+    /// A read that failed. The screen keeps what it showed, and the log keeps the error.
+    static func couldNotLoad(_ error: any Error) -> FancyToast {
+        Logger.persistence.failure("Couldn't load", error)
+        return failed("Couldn't Load", "What's shown may be out of date. Nothing was changed.")
+    }
+
+    /// An error in words of its own. It shows until it's closed.
+    static func failed(_ title: String, _ message: String) -> FancyToast {
+        FancyToast(tone: .error, mark: .warning, title: title, message: message, duration: 0)
+    }
+
+    /// "Meditate, today", "Meditate, yesterday", or "Meditate, Dec 12", with the year when it isn't this year's.
+    static func habitAndDay(_ habit: String, _ day: Date, today: Date, calendar: Calendar) -> String {
+        let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today
+        let when =
+            if calendar.isDate(day, inSameDayAs: today) {
+                "today"
+            } else if calendar.isDate(day, inSameDayAs: yesterday) {
+                "yesterday"
+            } else if calendar.isDate(day, equalTo: today, toGranularity: .year) {
+                day.formatted(style.month(.abbreviated).day())
+            } else {
+                day.formatted(style.month(.abbreviated).day().year())
+            }
+        return "\(habit), \(when)"
     }
 }
 
+// MARK: - Showing it
+
 extension View {
-    /// `trailingClearance` keeps the toast off what's tapped along the trailing edge.
+    /// `trailingClearance` keeps the toast off what's tapped along the trailing edge, at the standard text sizes. At
+    /// the accessibility sizes the toast needs the screen's width, so it covers it while it shows.
     func toastView(toast: Binding<FancyToast?>, trailingClearance: CGFloat = 0) -> some View {
         self.modifier(FancyToastModifier(toast: toast, trailingClearance: trailingClearance))
     }
 }
 
 struct FancyToastModifier: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var toast: FancyToast?
     let trailingClearance: CGFloat
     @State private var dismissTask: Task<Void, Never>?
@@ -48,13 +142,13 @@ struct FancyToastModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay {
+            .overlay(alignment: .bottom) {
                 ZStack {
                     mainToastView()
                         .offset(y: -30)
-                        .padding(.trailing, trailingClearance)
+                        .padding(.trailing, dynamicTypeSize.isAccessibilitySize ? 0 : trailingClearance)
                 }
-                .animation(.spring(), value: toast)
+                .animation(reduceMotion ? .easeInOut : .spring(), value: toast)
             }
             .onChange(of: toast) {
                 showToast()
@@ -63,27 +157,20 @@ struct FancyToastModifier: ViewModifier {
 
     @ViewBuilder func mainToastView() -> some View {
         if let toast {
-            VStack {
-                Spacer()
-                FancyToastView(
-                    type: toast.type,
-                    title: toast.title,
-                    message: toast.message,
-                    onCancelTapped: (toast.duration == 0 ? { dismissToast() } : nil),
-                    onUndoTapped: toast.undo.map { undo in
-                        {
-                            dismissToast()
-                            undo()
-                        }
-                    }
-                )
-                .onTapGesture {
-                    if toast.tapToDismiss {
+            FancyToastView(
+                toast: toast,
+                close: dismissToast,
+                undo: toast.undo.map { undo in
+                    {
                         dismissToast()
+                        undo()
                     }
                 }
-            }
-            .transition(.move(edge: .bottom))
+            )
+            // A tap anywhere on it closes it.
+            .onTapGesture(perform: dismissToast)
+            // With Reduce Motion it fades instead of moving.
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             .id(toast.id.uuidString)  // ensure a clean redraw for each new toast
         }
     }
@@ -92,21 +179,22 @@ struct FancyToastModifier: ViewModifier {
         guard let toast else { return }
 
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        AccessibilityNotification.Announcement("\(toast.title ?? toast.type.defaultTitle). \(toast.message)").post()
+        AccessibilityNotification.Announcement("\(toast.title). \(toast.message)").post()
 
-        // An earlier toast's timer would close this one early, and an error stays until it's closed.
+        // An earlier toast's timer would close this one early. An error stays until it's closed, and so does one with
+        // Undo while VoiceOver is on, since reaching its button takes longer.
         dismissTask?.cancel()
-        if toast.duration > 0 {
-            dismissTask = Task {
-                try? await Task.sleep(for: .seconds(toast.duration))
-                guard !Task.isCancelled else { return }
-                dismissToast()
-            }
+        dismissTask = nil
+        guard toast.duration > 0, !(voiceOver && toast.undo != nil) else { return }
+        dismissTask = Task {
+            try? await Task.sleep(for: .seconds(toast.duration))
+            guard !Task.isCancelled else { return }
+            dismissToast()
         }
     }
 
     private func dismissToast() {
-        withAnimation {
+        withAnimation(reduceMotion ? .easeInOut : .default) {
             toast = nil
         }
 

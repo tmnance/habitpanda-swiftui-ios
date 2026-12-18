@@ -2,11 +2,14 @@ import Foundation
 
 final class MostRecentTimeWindowStore {
     static let shared = MostRecentTimeWindowStore()
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private let dateKey = "mrw_lastDate"
     private let idKey = "mrw_lastTimeWindowID"
 
-    private init() {}
+    /// The app uses `shared`; a test passes defaults of its own.
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
 
     struct Entry: Equatable {
         let date: Date
@@ -31,5 +34,14 @@ final class MostRecentTimeWindowStore {
     func reset() {
         defaults.removeObject(forKey: dateKey)
         defaults.removeObject(forKey: idKey)
+    }
+
+    /// Puts back what `getMostRecent()` returned before a change, or nothing: Finish Up's Undo.
+    func restore(_ entry: Entry?) {
+        if let entry {
+            markCompleted(timeWindowID: entry.timeWindowID, on: entry.date)
+        } else {
+            reset()
+        }
     }
 }

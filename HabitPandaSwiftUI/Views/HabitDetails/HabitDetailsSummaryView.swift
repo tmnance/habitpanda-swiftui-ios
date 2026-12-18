@@ -45,7 +45,7 @@ struct HabitDetailsSummaryView: View {
         do {
             try Habit.delete(habit, context: modelContext)
         } catch {
-            toast = FancyToast.errorMessage(error.localizedDescription)
+            toast = .couldNotSave(error)
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()

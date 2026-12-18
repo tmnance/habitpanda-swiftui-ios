@@ -11,9 +11,8 @@ struct CheckInMenuContent: View {
     let showSnooze: Bool
     // Called after a successful add (either check-in or snooze)
     var afterSuccess: (() -> Void)? = nil
-    // Toast helpers
-    var onSuccessToast: ((FancyToast) -> Void)? = nil
-    var onErrorToast: ((String) -> Void)? = nil
+    /// Shows what a check-in or a day off did, with Undo, or that it couldn't be saved.
+    var onToast: ((FancyToast) -> Void)? = nil
 
     var body: some View {
         Group {
@@ -75,25 +74,33 @@ struct CheckInMenuContent: View {
         }
     }
 
-    /// A check-in that replaced what its day had (a day off, or the day's answer) offers Undo, to bring that back.
+    /// Undo takes the check-in back, with whatever it replaced (a day off, or the day's answer).
     private func checkIn(on date: Date, value: String? = nil) {
+        record(habit.checkInType, value: value, on: date) {
+            try habit.addCheckIn(forDate: date, value: value, context: modelContext)
+        }
+    }
+
+    private func snoozeForToday() {
+        let today = Date()
+        record(.dayOff, value: nil, on: today) {
+            try habit.addDayOffCheckIn(forDate: today, context: modelContext)
+        }
+    }
+
+    private func record(_ type: CheckInType, value: String?, on date: Date, _ write: () throws -> Habit.Added) {
         let added: Habit.Added
         do {
-            added = try habit.addCheckIn(forDate: date, value: value, context: modelContext)
+            added = try write()
         } catch {
-            onErrorToast?(error.localizedDescription)
+            onToast?(.couldNotSave(error))
             return
         }
         // The day may be done, which silences its remaining reminders, or be open again.
         ReminderNotificationService.refreshNotificationsForAllReminders()
         afterSuccess?()
-        guard added.replacedAny else {
-            onSuccessToast?(FancyToast(type: .success, message: "Check-in added", duration: 2, tapToDismiss: true))
-            return
-        }
-        let message = "\(habit.name) · \(DateHelper.getDateString(date))"
-        onSuccessToast?(
-            .undoable(habit.checkInType.recordedTitle(value), message: message) { [habit, modelContext] in
+        onToast?(
+            .recorded(type, value: value, habit: habit.name, on: date) { [habit, modelContext] in
                 undo(added, of: habit, context: modelContext)
             })
     }
@@ -102,24 +109,11 @@ struct CheckInMenuContent: View {
         do {
             try habit.undo(added, context: context)
         } catch {
-            onErrorToast?(error.localizedDescription)
+            onToast?(.couldNotSave(error))
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()
         afterSuccess?()
-    }
-
-    private func snoozeForToday() {
-        do {
-            try habit.addDayOffCheckIn(forDate: Date(), context: modelContext)
-        } catch {
-            onErrorToast?(error.localizedDescription)
-            return
-        }
-        ReminderNotificationService.refreshNotificationsForAllReminders()
-        afterSuccess?()
-        onSuccessToast?(
-            FancyToast(type: .success, message: "Snoozed habit for today", duration: 2, tapToDismiss: true))
     }
 }
 
@@ -131,8 +125,7 @@ struct CheckInMenuContent: View {
                 checkInDateOptions: [Date().stripTime()],
                 showSnooze: true,
                 afterSuccess: {},
-                onSuccessToast: { _ in },
-                onErrorToast: { _ in }
+                onToast: { _ in }
             )
         }
     }
