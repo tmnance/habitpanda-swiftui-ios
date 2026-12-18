@@ -1,0 +1,273 @@
+# HabitPanda Theme Guidelines
+
+**Status:** agreed by the owner on 2026-12-18. Nothing here is built.
+
+**What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, type, shapes, and marks. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
+
+**Evidence:** three judging pages, 2026-12-17 to 2026-12-18. Six themes were drawn on the grid, the day's options, habit details, and Current Focus, and Bamboo was the owner's one strong like. Bamboo was then drawn on every screen (23 drawings), in light and dark, and on the five most used screens at the two largest text sizes. Eight typefaces were drawn on it, and SF Rounded for everything was the one strong like. No screen's drawing got a verdict of its own, so the drawings are the reference, not a sign-off screen by screen. They're in `Design/Wireframes/2026-12-18-bamboo/`, which is gitignored, so only on the owner's Mac; open `index.html` in Safari, since no other browser draws SF Rounded on a web page.
+
+---
+
+## Decisions
+
+| # | Question | Decided | Not chosen |
+| :---- | :---- | :---- | :---- |
+| **Q33** | Light, dark, or both? | Both, following the iPhone. There's no switch in the app | Dark only; light only |
+| **Q34** | Does a miss get a color of its own? | No. A miss is a gray cross, and its toast is neutral, since nothing scolds | A warm color for misses |
+| **Q35** | May a theme bundle a font? | No. Only the faces the iPhone has: SF Pro, SF Rounded, New York, and SF Mono. Nunito, Fredoka, and Fraunces were drawn and cut | A bundled font |
+| **Q36** | The panda in the grid's title? | The emoji, as now | Drawn to match the icon; none |
+| **Q37** | How far does the rounded type go? | Everything the app draws itself. Chosen twice: left at this answer, then as the one strong like among eight typefaces | Rounded for titles, names, numbers, and buttons only; a step heavier; SF Pro for everything; New York for titles |
+| **Q38** | Does Bamboo take anything from Ledger, the other theme liked? | Nothing. No ruled cells and no typewriter numbers | Either, or both |
+| | Which theme? | Bamboo, from six | Ink, System, Quilt, Foil, and Ledger |
+
+The app icon was chosen the same day, after four more pages of drawings: today's icon, redrawn in Bamboo's green. It's under "App Icon".
+
+---
+
+## Rules for Any Theme
+
+They hold for Bamboo and for any theme after it. The rules in `docs/UX.md` under "Rules for Every Screen" (touch, toasts, large text, VoiceOver, words) come first, and nothing here loosens them.
+
+### What a Theme May Change
+
+1. **Colors,** as values for the roles under "Color Roles".
+2. **The typeface and its weights,** from the faces the iPhone has (Q35).
+3. **Corners and borders:** how round, and how thick.
+4. **How a mark is drawn:** its line, and whether today's is filled.
+
+Nothing else. A theme never changes what a screen holds, its order, its words, how large a touch target is, or which mark stands for which state.
+
+### Color
+
+1. **Every color is a named role.** No view names a color value, or one of the system's colors, by itself. The roles are colors in the asset catalog, each with a light and a dark value, used through the symbols Xcode generates for them, never looked up by a string.
+2. **A role is kept apart from the others even when two share a value.** Bamboo fills the tint, the main button, today's ring, and the check-in toast with one green. Another theme may split them without touching a layout.
+3. **Text has a contrast of at least 4.5 to 1, and marks and borders at least 3 to 1,** in light and dark (`docs/UX.md`). Every pair a role is drawn on is listed under "Contrast", and a test holds them, so a changed value that falls under its floor fails the build.
+4. **Color is never the only sign.** Each state under "Marks" has a shape of its own, and a chosen control is filled where an unchosen one is outlined.
+5. **The done color means done, and the main thing to do.** A check-in's toast takes it, since a toast takes the color of the mark it shows.
+6. **Nothing scolds.** A miss, an empty day, and a day off are in grays. The delete color is never on a miss.
+7. **Light and dark are each designed,** not one turned inside out. Each is checked against the contrast floors on its own.
+
+### Type
+
+1. **Text styles only,** so every size follows the iPhone's text setting. No text has a fixed size (`docs/UX.md`).
+2. **The theme's face is set once,** for the whole app, as a font design, not view by view.
+3. **Counts and dates use digits of one width,** so "10 of 14" doesn't shift as it changes.
+4. **What the iPhone draws stays the iPhone's.** The alert, the time wheel, the calendar, the keyboard, menus, and the status bar keep SF Pro and take only the tint.
+
+### Shape, Size, and Depth
+
+1. **The system's components keep their own shape:** the grouped list's cards, sheets, the top bar's buttons, the tab bar, alerts, the stepper, and menus. A theme styles what the app draws itself: the grid, the marks, the tiles, the buttons, the chips, the toast, and the chart.
+2. **Sizes that sit beside text grow with it:** a mark, the ring, the dot, a cell, a button's height, a tile. The sizes drawn are under "Sizes at the Three Text Sizes".
+3. **Only what floats has a shadow:** the toast, Finish Up, and the system's bars. A card has none.
+4. **A theme adds no motion of its own.** With Reduce Motion, things fade instead of moving (`docs/UX.md`).
+
+---
+
+## Bamboo
+
+The panda's green on a pale green-gray page, with rounded type. Green means done and the main thing to do, everywhere: today's mark, a past check, Check In, Save, a chosen day, and a check-in's toast. Everything not done is gray. One brick red is for deleting and for errors.
+
+### Color Roles
+
+| Role | Used for | Light | Dark |
+| :---- | :---- | :---- | :---- |
+| Page | Behind the cards on details, Current Focus, Settings, and every sheet | `#EEF2EA` | `#0D120E` |
+| Card | A card, a row, and a tile | `#FFFFFF` | `#182019` |
+| Grid | Behind the grid's rows | `#FFFFFF` | `#0D120E` |
+| Text | Names, values, and a grade's letter | `#17211A` | `#E9F0E8` |
+| Small text | Dates, counts, footers, and a row's current choice | `#556259` | `#A2B0A4` |
+| Hairline | Between rows, in the grid and in a card | `#DCE4DA` | `#2A352C` |
+| Control border | An unchosen day, an unchosen grade, and Finish Up before it's filled | `#748378` | `#6E7D71` |
+| Weekend | A weekend's column on the grid | `#F2F6EF` | `#141B15` |
+| Today's column | Today's cells, on the grid and on details | `#DDEEDD` | `#1D3323` |
+| Today's date | The chip behind "Today" above its column, and the text on it | `#1F6B3A`, `#FFFFFF` on it | `#7FD494`, `#0B1A0F` on it |
+| Tint | Text that acts, the selected tab, and the iPhone's own controls. It's the app's `AccentColor` | `#1F6B3A` | `#7FD494` |
+| Main button | Check In, Save, Add Habit, a chosen day, and the text on them | `#1F6B3A`, `#FFFFFF` on it | `#7FD494`, `#0B1A0F` on it |
+| Done, filled | Today's done mark, the day's answer among the tiles and the values, and the mark on it | `#23803F`, `#FFFFFF` on it | `#7FD494`, `#0B1A0F` on it |
+| Done, drawn | A past day's check, and the chart's line | `#23803F` | `#7FD494` |
+| Ring | Today, when it's empty | `#1F6B3A` | `#7FD494` |
+| Missed | A miss's cross, and today's miss mark | `#556259` | `#A2B0A4` |
+| Day off | The Z's | `#748378` | `#7C8B7F` |
+| Dot | An empty past day | `#748378` | `#6E7D71` |
+| Check-in toast | Behind a check-in, a grade, or a mood, and the text on it | `#1F6B3A`, `#FFFFFF` on it | `#7FD494`, `#0B1A0F` on it |
+| Miss toast | Behind a miss or a removal, and the text on it. Neutral | `#2B352D`, `#FFFFFF` on it | `#E9F0E8`, `#17211A` on it |
+| Day off toast | Behind a day off, and the text on it | `#4B5A50`, `#FFFFFF` on it | `#B6C2B8`, `#17211A` on it |
+| Delete and error | Delete Habit, Remove, Delete Check-Ins, an error's toast, and the text on it | `#8A2F1B`, `#FFFFFF` on it | `#FFB4A1`, `#3A0D03` on it |
+| Chart fill | Under the chart's line | `#DDEEDD` | `#1D3323` |
+
+Two fills are mixed from roles, and aren't roles themselves:
+
+| Fill | Made of | On a card, light | On a card, dark |
+| :---- | :---- | :---- | :---- |
+| A tinted button's | The tint at 14 percent | `#E0EAE3` | `#26392A` |
+| A control's: the stepper and a segment | The text at 9 percent | `#EAEBEA` | `#2B332C` |
+
+### Contrast
+
+All 43 pairs checked on the judging page pass in light and in dark. The closest are a day off on today's column, at 3.3 to 1 in light and 3.8 in dark against a floor of 3, and a tinted button's words on its fill, at 5.3 in light against a floor of 4.5. The lowest text pair in dark is 6.9.
+
+The pairs the test holds, each as what's drawn on what:
+
+* **Text, at 4.5 to 1**
+  * Text on the grid, a card, the page, a weekend, and today's column.
+  * Small text on the grid, a card, the page, and a weekend.
+  * The tint on the grid, a card, the page, and a tinted button's fill.
+  * The text on the main button, and on today's date.
+  * The delete color on a card, and on a control's fill, where the iPhone's alert puts it. The text on the delete color.
+  * Text on a control's fill, on a card and on the page.
+  * The text on each of the four toasts.
+* **Marks and borders, at 3 to 1**
+  * The mark on today's done mark. Today's done mark on today's column, and on the page, where it's the day's answer among the tiles.
+  * A past check on the grid, a weekend, and a card.
+  * The ring on today's column, and on a card, where Current Focus has it.
+  * A miss, and a day off, each on the grid, a weekend, and today's column.
+  * A dot on the grid and a weekend.
+  * A control's border on a card and on the grid.
+
+One pair wasn't on the judging page and belongs in the test: the cross on today's miss mark, which is the grid's color on the miss's gray. It's 6.4 to 1 in light and 8.4 in dark.
+
+### Type
+
+SF Rounded, for everything the app draws itself: titles, names, numbers, buttons, rows, and small print. No font is bundled (Q35).
+
+| Text | Style | Weight |
+| :---- | :---- | :---- |
+| A habit's name as a page's title, and the large count beside the chart ("4 of 5") | Title | Bold |
+| "No Habits Yet" | Title 2 | Bold |
+| A grade's letter in a cell | Title 3 | Semibold |
+| A grade's letter on a value button or a tile | Title 2 | Bold |
+| A habit's name on the grid and on Current Focus; a heading above a card; a button | Body | Semibold |
+| A row, and what it holds | Body | Regular |
+| A chip, Remove, Undo Last Finish, and a tile's name | Subheadline | Semibold |
+| The line under a name: times of day, a reminder's days, progress on Current Focus | Subheadline | Regular |
+| A toast: what happened, then the habit and the day | Subheadline, then footnote | Bold, then regular |
+| A footer, a note under a field, and the version | Footnote | Regular |
+| The dates above the columns, and progress at the end of a habit's line | Caption | Regular, with the count in semibold |
+
+* **Small print is in the small text color.** Progress on the grid has its count in the text color.
+* **Counts and dates use digits of one width.**
+* **The top bar's title and the tab bar's labels** are drawn rounded. The iPhone draws them, so each probably needs its own setting: confirm it when building, and leave them in SF Pro if it can't be done cleanly.
+* **Emoji stay where they're data:** a mood, a time of day's emoji, and the panda in the grid's title (Q36). The app's own marks are SF Symbols.
+
+### Marks
+
+A mark is drawn with a round-ended line about an eighth as thick as the mark is wide. Today's column fills its mark, so today stands out by shape as well as by its column's color.
+
+| State | On a past day | On today |
+| :---- | :---- | :---- |
+| Done | A check, in done, drawn | A check on a filled disc, in done, filled |
+| Done more than once | The same, with the count beside it, small and bold, in the text color | The same |
+| Missed | A cross, in missed | A cross on a filled disc, in missed |
+| A grade | Its letter, in the text color | Its letter on a filled disc, in done, filled |
+| A mood | Its emoji | Its emoji, with no disc |
+| Day off | Three Z's, in day off | The same |
+| Empty | A dot, in the dot's color | A ring, in the ring's color. Its line is about a tenth of its width |
+| Before the first check-in | Nothing | A ring, as for any empty today |
+
+* **A weekend's column** has the weekend's fill, top to bottom.
+* **Today's column** has today's fill, and its date is "Today" in bold on a filled chip.
+* **The same marks are used everywhere:** in Recent Days on details, on a tile in the day's options, beside a check-in on All Check-Ins, and in a toast.
+* **The day's answer among the tiles** is a tile filled with done, filled, with a ring around it. Among the values on details it's a filled value button.
+
+### Buttons and Controls
+
+| Control | Drawn as |
+| :---- | :---- |
+| The main button: Check In, Add Habit, and Finish Up once nothing is left | A capsule filled with the main button's color, 50 high |
+| The second button: Day Options, Change, and Remove in the day's options | A capsule in the tinted button's fill, with its words in the tint |
+| Finish Up while habits are left | A capsule in the card's color with a control border, floating above the tab bar with a shadow |
+| A text button: Undo Last Finish, Add Reminder | The tint, in semibold, with a 44 high target |
+| Save, in a form's top bar | The system's round button, filled with the main button's color, with a check |
+| The other top bar buttons, and the tab bar | The system's, with the tint on the selected tab |
+| A day's chip, on the forms | A capsule 44 high: a control border when unchosen, filled with the main button's color when chosen |
+| A value button, on details | A rounded rectangle with a control border; today's is filled with done, filled |
+| A tile, in the day's options | A rounded rectangle in the card's color with a hairline border, 86 high |
+| Delete Habit | A row of its own, with its words in the delete color, in semibold |
+| Delete Check-Ins' button, and a swipe's Remove | Filled with the delete color |
+| The stepper, a segmented control, the time wheel, the calendar, and an alert | The system's, with the tint. An alert's Delete is in the delete color |
+
+Save, a chosen day, and the day's answer are all filled green. They're told apart by where they are and by their shape.
+
+### Corners, Lines, and Shadows
+
+As drawn at the default text size, in points.
+
+| What | Corner |
+| :---- | :---- |
+| A card | The grouped list's own, drawn at 26 |
+| A sheet | The system's, drawn at 34 |
+| A button and a chip | A capsule |
+| A tile, and a toast | 20. A toast is 28 at the accessibility sizes |
+| A value button | 16 |
+| The chip behind "Today" | 9 |
+
+* **A hairline** is 1 thick. **A control's border** is 1.5.
+* **A toast** is 12 from the screen's sides, with a shadow and a faint edge in the text color.
+* **The chart:** its line is 2.4 thick, in done, drawn, over the chart fill. The target is a dashed line in the small text color. The last point is a dot with an edge in the card's color. Its labels are captions in the small text color.
+
+### Toasts
+
+A toast is a card in the color of what it shows (`docs/UX.md`).
+
+| After | Toast | Its mark |
+| :---- | :---- | :---- |
+| A check-in, a grade, or a mood | Check-in toast | The check, the letter, or the emoji |
+| A miss, or a removal | Miss toast | The cross |
+| A day off | Day off toast | The Z's |
+| An error | Delete and error | A warning sign |
+
+The mark is on a circle of the toast's text color at 20 percent. Undo is bold and underlined, with a 44 high target.
+
+### Sizes at the Three Text Sizes
+
+As drawn, in points. The text sizes are the iPhone's own for each style; the rest grow with them.
+
+| | Default | Largest standard | Largest accessibility |
+| :---- | :---- | :---- | :---- |
+| Body text | 17 | 23 | 53 |
+| A grid cell, wide by high | 50 by 44 | 67 by 54 | 134 by 88 |
+| A mark | 21 | 27 | 54 |
+| Today's ring and disc | 27 | 35 | 68 |
+| A dot | 5 | 6 | 10 |
+| A button's height | 50 | 60 | 88 |
+| A row's least height | 52 | 64 | 88 |
+| A tile's height | 86 | 104 | 88, as a row |
+
+### App Icon
+
+Today's icon, redrawn: the panda's face in a black outline, with a check box over its lower right corner, on Bamboo's green. The outline, the cat's mouth, and the box are what make it the icon the App Store app has, so they stay. The face is new: round ears, tilted eye patches with round eyes, and an oval nose.
+
+The master drawing is `docs/app-icon.svg`: a square of 1,024 points with no rounded corners, since the iPhone cuts the shape, and one named layer for each part. The icon is built from it as layers in Apple's Icon Composer, which makes the iPhone's default, dark, tinted, and clear looks from one file.
+
+| Part | Color |
+| :---- | :---- |
+| Background | `#62C27E` at the top to `#1F6B3A` at the bottom |
+| Ears, eye patches, nose, mouth, and both outlines | `#14201A` |
+| Head, eyes, and the check | `#FFFFFF` |
+| Check box | `#1F8A43` |
+
+1. **One line weight.** The head's outline and the box's are the same, 3.2 of the drawing's 120 units. The mouth's line is 2.6.
+2. **The box is square,** 40 units with corners of 10.8, and the check is centered in it.
+3. **The dark look as drawn:** a background of `#1D2C21` to `#0B120D`, ears and outlines `#4B6152`, the head `#E9F0E8`, and the box as it is. The tinted and clear looks were drawn only roughly. All three are the starting point in Icon Composer, not a specification.
+4. **Not chosen:** a panda looking over the bottom edge at a large check ("Peek"), the other drawing strongly liked, and a whole face with one ear a done mark.
+
+---
+
+## To Confirm When Building
+
+1. **The top bar's title and the tab bar's labels in SF Rounded.** Drawn rounded; they may need their own setting.
+2. **A pressed cell and a pressed row.** `docs/UX.md` asks that every control show when it's pressed. It wasn't drawn: a control's fill, the text at 9 percent, is the starting point.
+3. **The launch screen.** Not drawn. The grid's color, so the first frame matches the first screen.
+4. **The largest accessibility size on the screens not drawn at it:** the forms, All Check-Ins, Settings, Backup, and Reorder.
+5. **The colors on the iPhone itself,** in bright light and in a dark room. They've only been judged on a Mac's screen.
+6. **The icon's dark, tinted, and clear looks,** on the iPhone's Home Screen and in Settings' list, where it's 29 points and the face is small. A drawing with the eye patches, eyes, nose, and mouth a seventh larger was made for that size and not chosen.
+
+## What Changes from the App as It Is
+
+1. The teal goes. The app's 27 colors, looked up by name, become the roles above, used through generated symbols.
+2. The type becomes SF Rounded, in text styles, with no fixed sizes.
+3. The check, the cross, and the Z's become SF Symbols, where the check is now a picture and the day off an emoji.
+4. Today's column gets a filled mark, a ring when it's empty, and "Today" on a chip.
+5. A toast takes the color of what it shows.
+6. Buttons become capsules: one filled main button on a screen, and tinted second buttons.
+7. The icon's gray background becomes Bamboo's green, its teal check box becomes green, and its face is redrawn.

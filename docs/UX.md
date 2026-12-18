@@ -442,7 +442,7 @@ They hold for any theme. Sizes are in points on the owner's screen, 402 × 874.
 1. **Every check-in, day off, miss, and swipe or tap that deletes** says what it did and offers Undo, from any screen. So does Finish Up.
 2. **What asks first, and has no Undo:** deleting a habit, deleting several check-ins, and restoring a backup. The question says what will be lost, with numbers, and the button names the action.
 3. **A toast shows at the bottom,** clear of the tab bar and of the next thing to tap, for 4.5 seconds. With VoiceOver on, one with Undo stays until it's closed.
-4. **A toast is a card** (chosen by the owner from two wireframes on 2026-12-17, Card): the mark that was recorded, as the grid draws it; what happened, in bold; the habit and the day under it; and Undo. It takes the color of what it shows, a check-in's for a check-in, so it stands out from the screen behind it (the owner's note). The colors come with the look and feel, and a miss's must not scold. At the accessibility text sizes it covers part of today's column while it shows.
+4. **A toast is a card** (chosen by the owner from two wireframes on 2026-12-17, Card): the mark that was recorded, as the grid draws it; what happened, in bold; the habit and the day under it; and Undo. It takes the color of what it shows, a check-in's for a check-in, so it stands out from the screen behind it (the owner's note). The colors are in `docs/THEME-GUIDELINES.md`, where a miss's is neutral, so it doesn't scold. At the accessibility text sizes it covers part of today's column while it shows.
 5. **An error stays until it's closed,** says what happened in plain words, and that nothing was changed.
 
 ### Large Text
