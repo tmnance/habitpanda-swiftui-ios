@@ -49,6 +49,9 @@ SWIFT_RULES = [
      re.compile(r"\bdelete\(model:|^\s*model: \w+\.self\b")),
     ("Structure, log with a Logger from Log.swift, so the message can be read from the phone",
      lambda f: f.startswith(APP), re.compile(r"\b(?:print|debugPrint|NSLog)\(")),
+    # With strings blanked, Color("page") reads as Color( and spaces.
+    ("Structure, a color is a theme role, used through its generated symbol, never looked up by name",
+     lambda f: f.startswith((APP, TESTS)), re.compile(r"\b(?:UI)?Color\((?:named:)?\s+[,)]")),
     ("Testing, XCTest is only for Benchmarks/; tests use Swift Testing",
      lambda f: not f.startswith(BENCHMARKS), re.compile(r"\bimport\s+(?:\w+\s+)?XCTest\b")),
     ("Testing 2, dates come from Calendar.newYork and fixed days",

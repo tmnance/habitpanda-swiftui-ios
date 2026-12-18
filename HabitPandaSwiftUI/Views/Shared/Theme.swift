@@ -1,0 +1,274 @@
+import SwiftUI
+
+/// Bamboo, the app's one theme (`docs/THEME-GUIDELINES.md`).
+///
+/// Its colors are roles in the asset catalog: the `Bamboo` folder, and `AccentColor` for the tint. Views use them
+/// through the symbols Xcode generates, as in `.foregroundStyle(.smallText)` or `.background(.page)`, never by a
+/// string or a value. `ThemeContrastTests` holds each pair a role is drawn on at its contrast floor. The type is
+/// SF Rounded, set once at the app's root, and the shared controls are the styles below.
+enum Theme {
+    /// A tinted button's fill is the tint at this opacity. It's mixed from a role, so it isn't one.
+    static let tintedFillOpacity = 0.14
+    /// A control's fill (the stepper, a segment, and a pressed control) is the text at this opacity.
+    static let controlFillOpacity = 0.09
+    /// A control that can't be tapped.
+    static let disabledOpacity = 0.45
+    /// A control while a finger is on it.
+    static let pressedOpacity = 0.6
+
+    /// A button's shape: a capsule, or at the accessibility text sizes, where its text takes several lines, a
+    /// rounded rectangle with this corner.
+    static let tallButtonCorner: CGFloat = 30
+    /// A chip's corner at the accessibility text sizes: a capsule's at its least height of 44.
+    static let tallChipCorner: CGFloat = 22
+
+    static func buttonShape(_ size: DynamicTypeSize) -> AnyShape {
+        size.isAccessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: tallButtonCorner)) : AnyShape(Capsule())
+    }
+
+    static func chipShape(_ size: DynamicTypeSize) -> AnyShape {
+        size.isAccessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: tallChipCorner)) : AnyShape(Capsule())
+    }
+}
+
+extension ShapeStyle where Self == Color {
+    /// A control's fill: the stepper's, a segment's, and a pressed control's.
+    static var controlFill: Color { .text.opacity(Theme.controlFillOpacity) }
+}
+
+extension ShapeStyle where Self == AnyShapeStyle {
+    /// A tinted button's fill, from the tint in the environment.
+    static var tintedFill: AnyShapeStyle { AnyShapeStyle(.tint.opacity(Theme.tintedFillOpacity)) }
+}
+
+// MARK: - Buttons
+
+/// The main button: Check In, Add Habit, and Finish Up once nothing is left. A capsule in the main button's color, or
+/// in the delete color for a destructive button, such as the one that deletes check-ins. One to a screen.
+struct MainButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        CapsuleButton(configuration: configuration, kind: .main)
+    }
+}
+
+/// The second button: Day Options, Change, and Remove. A capsule in the tinted fill, with its words in the tint.
+/// `.controlSize(.small)` makes the smaller one that Remove is.
+struct SecondButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        CapsuleButton(configuration: configuration, kind: .second)
+    }
+}
+
+/// Finish Up while habits are left: a capsule in the card's color, with a control border.
+struct OutlinedButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        CapsuleButton(configuration: configuration, kind: .outlined)
+    }
+}
+
+/// A text button: Undo Last Finish, and Add Reminder. Its words in the tint, or in the delete color for a destructive
+/// one, with a target at least 44 square.
+struct TextButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        TextButton(configuration: configuration)
+    }
+}
+
+extension ButtonStyle where Self == MainButtonStyle {
+    static var main: MainButtonStyle { MainButtonStyle() }
+}
+
+extension ButtonStyle where Self == SecondButtonStyle {
+    static var second: SecondButtonStyle { SecondButtonStyle() }
+}
+
+extension ButtonStyle where Self == OutlinedButtonStyle {
+    static var outlined: OutlinedButtonStyle { OutlinedButtonStyle() }
+}
+
+extension ButtonStyle where Self == TextButtonStyle {
+    static var text: TextButtonStyle { TextButtonStyle() }
+}
+
+/// The three capsules. Its height comes from its text, so it grows with the text size: 50 at the default size.
+private struct CapsuleButton: View {
+    enum Kind { case main, second, outlined }
+
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let configuration: ButtonStyleConfiguration
+    let kind: Kind
+
+    var body: some View {
+        let isSmall = controlSize == .small || controlSize == .mini
+        let shape = Theme.buttonShape(dynamicTypeSize)
+        configuration.label
+            .font(isSmall ? .subheadline.weight(.semibold) : .body.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(words)
+            .padding(.horizontal, 16)
+            .padding(.vertical, isSmall ? 4 : 14)
+            .frame(minWidth: Constants.minTappableDimension, minHeight: Constants.minTappableDimension)
+            .background(fill, in: shape)
+            .overlay {
+                if kind == .outlined {
+                    shape.stroke(.controlBorder, lineWidth: 1.5).padding(0.75)
+                }
+            }
+            .contentShape(shape)
+            .opacity(isEnabled ? (configuration.isPressed ? Theme.pressedOpacity : 1) : Theme.disabledOpacity)
+    }
+
+    private var isDestructive: Bool { configuration.role == .destructive }
+
+    private var words: AnyShapeStyle {
+        switch kind {
+        case .main: AnyShapeStyle(isDestructive ? Color.onDelete : Color.onMainButton)
+        case .second: AnyShapeStyle(.tint)
+        case .outlined: AnyShapeStyle(.text)
+        }
+    }
+
+    private var fill: AnyShapeStyle {
+        switch kind {
+        case .main: AnyShapeStyle(isDestructive ? Color.delete : Color.mainButton)
+        case .second: .tintedFill
+        case .outlined: AnyShapeStyle(.card)
+        }
+    }
+}
+
+private struct TextButton: View {
+    @Environment(\.isEnabled) private var isEnabled
+
+    let configuration: ButtonStyleConfiguration
+
+    var body: some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(configuration.role == .destructive ? AnyShapeStyle(.delete) : AnyShapeStyle(.tint))
+            .frame(minWidth: Constants.minTappableDimension, minHeight: Constants.minTappableDimension)
+            .contentShape(.rect)
+            .opacity(isEnabled ? (configuration.isPressed ? Theme.pressedOpacity : 1) : Theme.disabledOpacity)
+    }
+}
+
+// MARK: - Chips
+
+/// A day's chip, and a time of day's, on the forms: a capsule at least 44 high, with a control border when it isn't
+/// chosen and filled with the main button's color when it is. VoiceOver reads a chosen one as selected.
+struct ChipToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Chip(configuration: configuration)
+    }
+}
+
+extension ToggleStyle where Self == ChipToggleStyle {
+    static var chip: ChipToggleStyle { ChipToggleStyle() }
+}
+
+private struct Chip: View {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let configuration: ToggleStyleConfiguration
+
+    var body: some View {
+        let isOn = configuration.isOn
+        let shape = Theme.chipShape(dynamicTypeSize)
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            configuration.label
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(isOn ? Color.onMainButton : Color.text)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 4)
+                .frame(minWidth: Constants.minTappableDimension, minHeight: Constants.minTappableDimension)
+                .background(isOn ? Color.mainButton : Color.clear, in: shape)
+                .overlay {
+                    if !isOn {
+                        shape.stroke(.controlBorder, lineWidth: 1.5).padding(0.75)
+                    }
+                }
+                .contentShape(shape)
+        }
+        .buttonStyle(Pressable())
+        .opacity(isEnabled ? 1 : Theme.disabledOpacity)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Shows a press, and nothing else.
+private struct Pressable: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? Theme.pressedOpacity : 1)
+    }
+}
+
+// MARK: - Previews
+
+private struct StylesPreview: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Button("Check In") {}.buttonStyle(.main)
+                // Side by side, or stacked once they don't fit.
+                ViewThatFits(in: .horizontal) {
+                    HStack { secondButtons }
+                    VStack(alignment: .leading, spacing: 16) { secondButtons }
+                }
+                Button("Remove") {}.buttonStyle(.second).controlSize(.small)
+                Button("Finish Up Afternoon") {}.buttonStyle(.outlined)
+                Button("Undo Last Finish") {}.buttonStyle(.text)
+                Button("Delete 284 Check-Ins", role: .destructive) {}.buttonStyle(.main)
+                Button("Delete Habit", role: .destructive) {}.buttonStyle(.text)
+                Button("Save") {}.buttonStyle(.main).disabled(true)
+                DayChipsPreview()
+            }
+            .padding()
+        }
+        .background(.page)
+        // The app sets it at its root.
+        .fontDesign(.rounded)
+    }
+
+    @ViewBuilder private var secondButtons: some View {
+        Button("Day Options") {}.buttonStyle(.second)
+        Button("Change") {}.buttonStyle(.second)
+    }
+}
+
+/// The seven days, as the forms draw them: a letter each, Monday and Wednesday chosen.
+private struct DayChipsPreview: View {
+    private static let letters = ["S", "M", "T", "W", "T", "F", "S"]
+    @State private var chosen: Set<Int> = [1, 3]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(0..<7, id: \.self) { day in
+                Toggle(Self.letters[day], isOn: isChosen(day))
+            }
+        }
+        .toggleStyle(.chip)
+    }
+
+    private func isChosen(_ day: Int) -> Binding<Bool> {
+        Binding {
+            chosen.contains(day)
+        } set: { isOn in
+            if isOn { chosen.insert(day) } else { chosen.remove(day) }
+        }
+    }
+}
+
+#Preview("Light") {
+    StylesPreview()
+}
+
+#Preview("Dark") {
+    StylesPreview()
+        .preferredColorScheme(.dark)
+}

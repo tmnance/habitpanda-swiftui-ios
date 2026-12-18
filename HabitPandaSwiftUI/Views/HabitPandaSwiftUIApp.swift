@@ -24,14 +24,19 @@ struct HabitPandaSwiftUIApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let container {
-                root
-                    .modelContainer(container)
-                    // A two-finger hold on any screen captures it with a comment (SupportFiles/Feedback).
-                    .onAppear { FeedbackCapture.attach(container: container) }
-            } else {
-                StoreUnavailableView { container = .app }
+            Group {
+                if let container {
+                    root
+                        .modelContainer(container)
+                        // A two-finger hold on any screen captures it with a comment (SupportFiles/Feedback).
+                        .onAppear { FeedbackCapture.attach(container: container) }
+                } else {
+                    StoreUnavailableView { container = .app }
+                }
             }
+            // The theme's face, once for everything the app draws itself. What the iPhone draws (alerts, menus, the
+            // time wheel, the keyboard) keeps SF Pro.
+            .fontDesign(.rounded)
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

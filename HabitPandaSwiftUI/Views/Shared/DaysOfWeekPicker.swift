@@ -59,7 +59,7 @@ struct DaysOfWeekPicker: View {
                             .padding(6)
                             .frame(maxWidth: .infinity)
                     }
-                    .toggleStyle(.button)
+                    .toggleStyle(.chip)
                 }
                 .onChange(of: dayOptionToggleStates) {
                     selectedWeekSubset = getCurrentWeekSubsetFromActiveDays()

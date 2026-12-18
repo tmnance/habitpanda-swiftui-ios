@@ -11,7 +11,7 @@ struct StoreUnavailableView: View {
             Text("Nothing was changed. Try again; if it keeps happening, check that the iPhone has free storage.")
         } actions: {
             Button("Try Again", action: tryAgain)
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.main)
         }
     }
 }

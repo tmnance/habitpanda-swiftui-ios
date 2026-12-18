@@ -37,12 +37,8 @@ struct GridDay: Equatable, Identifiable {
         }
     }
 
-    /// Weekends share a color, and weekdays alternate two. `weekday` is the calendar's, with Sunday as 1.
+    /// A weekend has a fill of its own, from top to bottom. `weekday` is the calendar's, with Sunday as 1.
     private static func background(weekday: Int) -> Color {
-        let afterSaturday = weekday % 7
-        if afterSaturday <= 1 {
-            return Constants.Colors.listWeekendBg
-        }
-        return afterSaturday % 2 == 1 ? Constants.Colors.listWeekdayBg1 : Constants.Colors.listWeekdayBg2
+        weekday % 7 <= 1 ? .weekend : .grid
     }
 }

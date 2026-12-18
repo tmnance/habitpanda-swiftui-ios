@@ -61,16 +61,9 @@ struct HabitDetailsView: View {
                     )
                 } label: {
                     Text("Check In!")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Constants.Colors.checkInButtonText)
-                        .padding(12)
-                        .frame(height: Constants.comfortableTappableDimension)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 15)
-                                .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                        }
                 }
-                .frame(height: Constants.comfortableTappableDimension)
+                .menuStyle(.button)
+                .buttonStyle(.main)
             }
             .padding(.horizontal)
             .padding(.vertical, 10)

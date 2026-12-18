@@ -10,12 +10,13 @@ import SwiftUI
 
 enum FancyToastStyle {
     case error, warning, success, info
+    /// The toast's mark and its edge. A toast in the color of what it shows comes with its own redesign; until then a
+    /// done thing is the done color, an error the delete color, and the rest stay gray, since nothing scolds.
     var themeColor: Color {
         switch self {
-        case .error: return Constants.Colors.toastAccentError
-        case .warning: return Constants.Colors.toastAccentWarning
-        case .info: return Constants.Colors.toastAccentInfo
-        case .success: return Constants.Colors.toastAccentSuccess
+        case .error: return .delete
+        case .warning, .info: return .missed
+        case .success: return .doneFilled
         }
     }
     var iconFileName: String {
@@ -51,17 +52,17 @@ struct FancyToastView: View {
                 VStack(alignment: .leading) {
                     Text(title ?? type.defaultTitle)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Constants.Colors.toastText)
+                        .foregroundStyle(.text)
                     Text(message)
                         .font(.system(size: 12))
-                        .foregroundStyle(Constants.Colors.toastText.opacity(0.6))
+                        .foregroundStyle(.smallText)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 if let onUndoTapped {
                     Button("Undo", action: onUndoTapped)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Constants.Colors.tint)
+                        .foregroundStyle(.tint)
                         .frame(minWidth: Constants.minTappableDimension, minHeight: Constants.minTappableDimension)
                         .contentShape(.rect)
                 }
@@ -73,7 +74,7 @@ struct FancyToastView: View {
                         onCancelTapped()
                     } label: {
                         Image(systemName: "xmark")
-                            .foregroundStyle(Constants.Colors.toastText)
+                            .foregroundStyle(.text)
                     }
                 }
             }
@@ -81,7 +82,7 @@ struct FancyToastView: View {
             // The Undo button's own height is padding enough.
             .padding(.vertical, onUndoTapped == nil ? 16 : 4)
         }
-        .background(Constants.Colors.toastBg)
+        .background(.card)
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(type.themeColor)
@@ -90,7 +91,7 @@ struct FancyToastView: View {
         }
         .frame(minWidth: 0, maxWidth: .infinity)
         .clipShape(.rect(cornerRadius: 8))
-        .shadow(color: Constants.Colors.toastShadow, radius: 4, x: 0, y: 1)
+        .shadow(radius: 4, x: 0, y: 1)
         .padding(.horizontal, 16)
     }
 }

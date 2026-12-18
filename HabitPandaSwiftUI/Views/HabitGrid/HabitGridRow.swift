@@ -50,7 +50,7 @@ struct GridRowDivider: View {
     var body: some View {
         Divider()
             .frame(maxWidth: .infinity, maxHeight: 1)
-            .background(Constants.Colors.listBorder)
+            .background(.hairline)
     }
 }
 
@@ -98,7 +98,9 @@ private struct HabitGridTitle: View {
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 10)
         }
-        .background(Constants.Colors.listRowOverlayBg)
+        // The title floats over the cells, which show through it. The grid's own redesign puts the name on a line of
+        // its own.
+        .background(.grid.opacity(0.6))
     }
 }
 
@@ -117,8 +119,8 @@ private struct HabitGridCell: View {
     var body: some View {
         HabitGridMark(cell: cell)
             .frame(width: 50, height: Constants.minTappableDimension, alignment: .bottom)
-            .background(isPressed ? Constants.Colors.tint.opacity(0.25) : .clear)
-            .border(isOpen ? Constants.Colors.tint : .clear, width: 2)
+            .background(isPressed ? Color.controlFill : .clear)
+            .border(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), width: 2)
             .contentShape(.rect)
             .onTapGesture {
                 grid.tap(habit, on: day, context: modelContext)
@@ -161,7 +163,7 @@ private struct HabitGridMark: View {
                     .padding(.bottom, 5)
                 if count > 1 {
                     Text("\(count)")
-                        .foregroundStyle(Constants.Colors.listCheckmark)
+                        .foregroundStyle(.text)
                         .font(.system(size: 10))
                         .frame(width: 25, height: 33.5, alignment: .bottomTrailing)
                         .padding(.bottom, 5)
@@ -172,7 +174,7 @@ private struct HabitGridMark: View {
                     .padding(.bottom, 2)
                 if count > 1 {
                     Text("\(count)")
-                        .foregroundStyle(Constants.Colors.listCheckmark)
+                        .foregroundStyle(.text)
                         .font(.system(size: 10))
                         .frame(width: 35, height: 44, alignment: .bottomTrailing)
                         .padding(.bottom, 2)

@@ -22,20 +22,13 @@ struct HabitDetailsSummaryView: View {
                 HabitDetailsChartWrapperView(habit: habit)
                     .padding(.bottom, 16)
 
-                Button(action: {
+                Button(role: .destructive) {
                     showDeleteHabitAlert = true
-                }) {
+                } label: {
                     Text("Delete Habit")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Constants.Colors.deleteButtonText)
                         .frame(maxWidth: .infinity)
-                        .padding(12)
-                        .frame(height: Constants.comfortableTappableDimension)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(Constants.Colors.deleteButtonBorder, lineWidth: 1)
-                        }
                 }
+                .buttonStyle(.text)
                 .padding()  //.horizontal, 16)
                 .alert("Confirm Delete", isPresented: $showDeleteHabitAlert) {
                     Button("Cancel", role: .cancel) {}

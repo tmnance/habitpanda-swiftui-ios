@@ -1,0 +1,155 @@
+import SwiftUI
+import Testing
+
+@testable import HabitPandaSwiftUI
+
+/// Every pair `docs/THEME-GUIDELINES.md` lists under "Contrast": a role, against what it's drawn on, in light and in
+/// dark. Text needs 4.5 to 1 and a mark or border 3 to 1 (`docs/UX.md`), so a changed value that falls under its
+/// floor fails here. The colors are read from the asset catalog, as the app draws them.
+@Suite struct ThemeContrastTests {
+    /// A color as it's drawn: a role, or a fill mixed from one over what's behind it.
+    enum Swatch {
+        case role(Color)
+        /// `color` at `opacity` over `base`, blended as the screen blends it, in gamma-encoded sRGB.
+        indirect case mixed(Color, opacity: Double, over: Swatch)
+
+        /// A tinted button's fill, on a card.
+        static let tintedFill = mixed(.accent, opacity: Theme.tintedFillOpacity, over: .role(.card))
+
+        /// A control's fill, on what's behind it.
+        static func controlFill(on base: Color) -> Swatch {
+            .mixed(.text, opacity: Theme.controlFillOpacity, over: .role(base))
+        }
+    }
+
+    struct Pair {
+        let name: String
+        let drawn: Swatch
+        let on: Swatch
+        /// 4.5 for text, 3 for a mark or a border.
+        let floor: Double
+    }
+
+    static func text(_ name: String, _ drawn: Swatch, on: Swatch) -> Pair {
+        Pair(name: name, drawn: drawn, on: on, floor: 4.5)
+    }
+
+    static func mark(_ name: String, _ drawn: Swatch, on: Swatch) -> Pair {
+        Pair(name: name, drawn: drawn, on: on, floor: 3)
+    }
+
+    /// The tint is the app's AccentColor. Xcode's symbols for the roles are on the main actor, as the app is, so the
+    /// tests loop over these rather than take them as arguments.
+    static let pairs: [Pair] = [
+        text("Text on the grid", .role(.text), on: .role(.grid)),
+        text("Text on a card", .role(.text), on: .role(.card)),
+        text("Text on the page", .role(.text), on: .role(.page)),
+        text("Text on a weekend", .role(.text), on: .role(.weekend)),
+        text("Text on today's column", .role(.text), on: .role(.todayColumn)),
+        text("Small text on the grid", .role(.smallText), on: .role(.grid)),
+        text("Small text on a card", .role(.smallText), on: .role(.card)),
+        text("Small text on the page", .role(.smallText), on: .role(.page)),
+        text("Small text on a weekend", .role(.smallText), on: .role(.weekend)),
+        text("The tint on the grid", .role(.accent), on: .role(.grid)),
+        text("The tint on a card", .role(.accent), on: .role(.card)),
+        text("The tint on the page", .role(.accent), on: .role(.page)),
+        text("The tint on a tinted button's fill", .role(.accent), on: .tintedFill),
+        text("The text on the main button", .role(.onMainButton), on: .role(.mainButton)),
+        text("The text on today's date", .role(.onTodayDate), on: .role(.todayDate)),
+        text("The delete color on a card", .role(.delete), on: .role(.card)),
+        text("The delete color on a control's fill, as the alert has it", .role(.delete), on: .controlFill(on: .card)),
+        text("The text on the delete color, on a button and an error's toast", .role(.onDelete), on: .role(.delete)),
+        text("Text on a control's fill, on a card", .role(.text), on: .controlFill(on: .card)),
+        text("Text on a control's fill, on the page", .role(.text), on: .controlFill(on: .page)),
+        text("The text on the check-in toast", .role(.onCheckInToast), on: .role(.checkInToast)),
+        text("The text on the miss toast", .role(.onMissToast), on: .role(.missToast)),
+        text("The text on the day off toast", .role(.onDayOffToast), on: .role(.dayOffToast)),
+        mark("The mark on today's done mark", .role(.onDoneFilled), on: .role(.doneFilled)),
+        mark("Today's done mark on today's column", .role(.doneFilled), on: .role(.todayColumn)),
+        mark("The day's answer among the tiles, on the page", .role(.doneFilled), on: .role(.page)),
+        mark("A past check on the grid", .role(.doneDrawn), on: .role(.grid)),
+        mark("A past check on a weekend", .role(.doneDrawn), on: .role(.weekend)),
+        mark("A past check on a card", .role(.doneDrawn), on: .role(.card)),
+        mark("The ring on today's column", .role(.ring), on: .role(.todayColumn)),
+        mark("The ring on a card, on Current Focus", .role(.ring), on: .role(.card)),
+        mark("A miss on the grid", .role(.missed), on: .role(.grid)),
+        mark("A miss on a weekend", .role(.missed), on: .role(.weekend)),
+        mark("A miss on today's column", .role(.missed), on: .role(.todayColumn)),
+        mark("The cross on today's miss mark", .role(.grid), on: .role(.missed)),
+        mark("A day off on the grid", .role(.dayOff), on: .role(.grid)),
+        mark("A day off on a weekend", .role(.dayOff), on: .role(.weekend)),
+        mark("A day off on today's column", .role(.dayOff), on: .role(.todayColumn)),
+        mark("A dot on the grid", .role(.dot), on: .role(.grid)),
+        mark("A dot on a weekend", .role(.dot), on: .role(.weekend)),
+        mark("A control's border on a card", .role(.controlBorder), on: .role(.card)),
+        mark("A control's border on the grid", .role(.controlBorder), on: .role(.grid)),
+    ]
+
+    @Test func everyPairMeetsItsFloor() {
+        #expect(Self.pairs.count == 42)
+        for scheme in [ColorScheme.light, .dark] {
+            for pair in Self.pairs {
+                let ratio = Self.contrast(Self.resolve(pair.drawn, in: scheme), Self.resolve(pair.on, in: scheme))
+                #expect(
+                    ratio >= pair.floor,
+                    "\(pair.name), in \(scheme == .dark ? "dark" : "light"): \(ratio.formatted(.number.precision(.fractionLength(2)))) to 1, under \(pair.floor)"
+                )
+            }
+        }
+    }
+
+    /// The dark values are read, not the light ones twice, so the dark half of the pairs means something.
+    @Test func darkResolvesDarkValues() {
+        for role in [Color.page, .card, .grid] {
+            #expect(Self.luminance(Self.resolve(.role(role), in: .dark)) < 0.02)
+            #expect(Self.luminance(Self.resolve(.role(role), in: .light)) > 0.8)
+        }
+    }
+
+    /// The two mixed fills come out as the values the guidelines give for them on a card, so they're blended as drawn.
+    @Test func mixedFillsMatchTheGuidelines() {
+        let fills: [(String, Swatch, ColorScheme, Int)] = [
+            ("A tinted button's fill", .tintedFill, .light, 0xE0EAE3),
+            ("A tinted button's fill", .tintedFill, .dark, 0x26392A),
+            ("A control's fill", .controlFill(on: .card), .light, 0xEAEBEA),
+            ("A control's fill", .controlFill(on: .card), .dark, 0x2B332C),
+        ]
+        for (name, fill, scheme, hex) in fills {
+            let resolved = Self.resolve(fill, in: scheme)
+            let expected = [hex >> 16, (hex >> 8) & 0xFF, hex & 0xFF].map { Double($0) / 255 }
+            let actual = [resolved.red, resolved.green, resolved.blue].map(Double.init)
+            for (a, e) in zip(actual, expected) {
+                // Within the guidelines' rounding to 8 bits.
+                #expect(abs(a - e) <= 0.5 / 255 + 0.0001, "\(name), \(scheme)")
+            }
+        }
+    }
+
+    // MARK: - Contrast, as WCAG 2 defines it
+
+    static func resolve(_ swatch: Swatch, in scheme: ColorScheme) -> Color.Resolved {
+        var environment = EnvironmentValues()
+        environment.colorScheme = scheme
+        switch swatch {
+        case .role(let color):
+            return color.resolve(in: environment)
+        case .mixed(let color, let opacity, let base):
+            let top = color.resolve(in: environment)
+            let bottom = resolve(base, in: scheme)
+            let alpha = Float(opacity) * top.opacity
+            let blend = { (top: Float, bottom: Float) in top * alpha + bottom * (1 - alpha) }
+            return Color.Resolved(
+                colorSpace: .sRGB, red: blend(top.red, bottom.red), green: blend(top.green, bottom.green),
+                blue: blend(top.blue, bottom.blue))
+        }
+    }
+
+    static func luminance(_ color: Color.Resolved) -> Double {
+        0.2126 * Double(color.linearRed) + 0.7152 * Double(color.linearGreen) + 0.0722 * Double(color.linearBlue)
+    }
+
+    static func contrast(_ a: Color.Resolved, _ b: Color.Resolved) -> Double {
+        let (x, y) = (luminance(a), luminance(b))
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+}

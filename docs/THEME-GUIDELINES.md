@@ -1,6 +1,6 @@
 # HabitPanda Theme Guidelines
 
-**Status:** agreed by the owner on 2026-12-18. Nothing here is built.
+**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, and the contrast test. The marks, the screens, and the app icon are not.
 
 **What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, type, shapes, and marks. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
 
@@ -146,7 +146,7 @@ SF Rounded, for everything the app draws itself: titles, names, numbers, buttons
 
 * **Small print is in the small text color.** Progress on the grid has its count in the text color.
 * **Counts and dates use digits of one width.**
-* **The top bar's title and the tab bar's labels** are drawn rounded. The iPhone draws them, so each probably needs its own setting: confirm it when building, and leave them in SF Pro if it can't be done cleanly.
+* **The top bar's title and the tab bar's labels** are drawn rounded, but the iPhone draws them, and the root's rounded design doesn't reach them. A screen's title is made rounded by that screen, with a title toolbar item beside its navigation title, which still names the screen for VoiceOver and the back button. The tab bar's labels stay in SF Pro: the only setting is UIKit's, at a fixed size that doesn't follow the text size.
 * **Emoji stay where they're data:** a mood, a time of day's emoji, and the panda in the grid's title (Q36). The app's own marks are SF Symbols.
 
 ### Marks
@@ -255,9 +255,9 @@ The master drawing is `docs/app-icon.svg`: a square of 1,024 points with no roun
 
 ## To Confirm When Building
 
-1. **The top bar's title and the tab bar's labels in SF Rounded.** Drawn rounded; they may need their own setting.
+1. **The top bar's title and the tab bar's labels in SF Rounded.** Confirmed: the title is set per screen, and the tab bar stays in SF Pro (see Type).
 2. **A pressed cell and a pressed row.** `docs/UX.md` asks that every control show when it's pressed. It wasn't drawn: a control's fill, the text at 9 percent, is the starting point.
-3. **The launch screen.** Not drawn. The grid's color, so the first frame matches the first screen.
+3. **The launch screen.** Not drawn. The grid's color, so the first frame matches the first screen. Built: the launch screen is the grid role.
 4. **The largest accessibility size on the screens not drawn at it:** the forms, All Check-Ins, Settings, Backup, and Reorder.
 5. **The colors on the iPhone itself,** in bright light and in a dark room. They've only been judged on a Mac's screen.
 6. **The icon's dark, tinted, and clear looks,** on the iPhone's Home Screen and in Settings' list, where it's 29 points and the face is small. A drawing with the eye patches, eyes, nose, and mouth a seventh larger was made for that size and not chosen.

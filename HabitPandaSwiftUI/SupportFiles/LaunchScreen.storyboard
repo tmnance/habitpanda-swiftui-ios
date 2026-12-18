@@ -46,7 +46,7 @@
                             </view>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="9zf-pk-hVB"/>
-                        <color key="backgroundColor" name="launchScreenBg"/>
+                        <color key="backgroundColor" name="grid"/>
                         <constraints>
                             <constraint firstAttribute="width" secondItem="hux-Vd-uFY" secondAttribute="width" multiplier="1.6" id="GvY-wL-bdD"/>
                             <constraint firstItem="hux-Vd-uFY" firstAttribute="centerX" secondItem="t6r-vy-yve" secondAttribute="centerX" id="haR-Ak-Y27"/>
@@ -62,8 +62,8 @@
     <resources>
         <image name="logoText" width="211" height="39.333332061767578"/>
         <image name="panda" width="160" height="160"/>
-        <namedColor name="launchScreenBg">
-            <color red="0.84700000286102295" green="0.84700000286102295" blue="0.84700000286102295" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        <namedColor name="grid">
+            <color red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>
     </resources>
 </document>

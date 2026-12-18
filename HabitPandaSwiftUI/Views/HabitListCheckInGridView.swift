@@ -90,7 +90,7 @@ struct HabitListCheckInGridView: View {
 
                 // mask out any content showing above the frozen header when scrolling
                 Rectangle()
-                    .foregroundStyle(.background)
+                    .foregroundStyle(.grid)
                     .frame(height: 200)
                     .frame(maxWidth: .infinity)
                     .offset(x: 0, y: -200)
@@ -99,6 +99,7 @@ struct HabitListCheckInGridView: View {
         .scrollEdgeEffectStyle(.hard, for: .top)
         // Clear of today's column, so a check-in's toast doesn't cover the next one to tap.
         .toastView(toast: $grid.toast, trailingClearance: 50)
+        .background(.grid)
         .sheet(item: $grid.openDay) { openDay in
             DaySheet(openDay: openDay, grid: grid)
         }
@@ -137,7 +138,7 @@ private struct HabitGridHeader: View {
             ForEach(days) { day in
                 Text(day.header)
                     .font(.system(size: 15, weight: day.isToday ? .bold : .regular))
-                    .foregroundStyle(day.isToday ? AnyShapeStyle(Constants.Colors.tint) : AnyShapeStyle(.primary))
+                    .foregroundStyle(day.isToday ? AnyShapeStyle(.tint) : AnyShapeStyle(.text))
                     .multilineTextAlignment(.center)
                     .frame(width: 50, height: 50)
                     .background(day.background)

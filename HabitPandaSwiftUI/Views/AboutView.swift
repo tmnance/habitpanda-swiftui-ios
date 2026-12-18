@@ -57,10 +57,10 @@ struct AboutView: View {
                 #endif
             }
             .listStyle(.insetGrouped)
-            .foregroundStyle(Constants.Colors.labelText)
+            .foregroundStyle(.text)
             Text(AppVersion.text(infoDictionary: Bundle.main.infoDictionary))
                 .font(.system(size: 17.0))
-                .foregroundStyle(Constants.Colors.subText)
+                .foregroundStyle(.smallText)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 .padding(20)
         }

@@ -79,7 +79,7 @@ struct HabitDetailsChartView: View {
                             y: .value("Rolling Sum", point.rollingSum)
                         )
                         .lineStyle(.init(lineWidth: 4, lineCap: .round))
-                        .foregroundStyle(Constants.Colors.tint)
+                        .foregroundStyle(.doneDrawn)
                     }
                     targetRuleMark
 
@@ -91,13 +91,13 @@ struct HabitDetailsChartView: View {
                             y: .value("Rolling Sum", point.rollingSum)
                         )
                         .lineStyle(.init(lineWidth: 4, lineCap: .round))
-                        .foregroundStyle(Constants.Colors.tint)
+                        .foregroundStyle(.doneDrawn)
                         AreaMark(
                             x: .value("Date", point.date),
                             yStart: .value("Chart Cutoff", vm.chartData.yMin),
                             yEnd: .value("Rolling Sum", point.rollingSum)
                         )
-                        .foregroundStyle(Constants.Colors.tint.opacity(0.15))
+                        .foregroundStyle(.chartFill)
                     }
                     targetRuleMark
                 }
@@ -107,11 +107,11 @@ struct HabitDetailsChartView: View {
             .chartXAxis {
                 AxisMarks(preset: .aligned, values: .automatic(desiredCount: Self.maxXAxisGridLines)) { value in
                     AxisGridLine(centered: false, stroke: StrokeStyle(lineWidth: 1, dash: [10, 10]))
-                        .foregroundStyle(Constants.Colors.chartGrid)
+                        .foregroundStyle(.hairline)
                     AxisValueLabel(centered: false) {
                         if let dateValue = value.as(Date.self) {
                             Text(Self.xAxisDateLabelFormatter.string(from: dateValue))
-                                .foregroundStyle(Constants.Colors.labelText)
+                                .foregroundStyle(.smallText)
                                 .font(.system(size: 10))
                                 .multilineTextAlignment(.center)
                         }
@@ -121,11 +121,11 @@ struct HabitDetailsChartView: View {
             .chartYAxis {
                 AxisMarks(position: .leading, values: .automatic(desiredCount: Self.maxYAxisGridLines)) { value in
                     AxisGridLine(centered: true, stroke: StrokeStyle(lineWidth: 1))
-                        .foregroundStyle(Constants.Colors.chartGrid)
+                        .foregroundStyle(.hairline)
                     AxisValueLabel {
                         if let intValue = value.as(Int.self) {
                             Text("\(intValue)")
-                                .foregroundStyle(Constants.Colors.labelText)
+                                .foregroundStyle(.smallText)
                                 .font(.system(size: 10))
                         }
                     }
@@ -177,13 +177,13 @@ struct HabitDetailsChartView: View {
     var targetRuleMark: some ChartContent {
         RuleMark(y: .value("🎯\(habit.frequencyPerWeek)x/wk", habit.frequencyPerWeek))
             .lineStyle(.init(lineWidth: 2, lineCap: .round, dash: [10, 10]))
-            .foregroundStyle(Constants.Colors.tint2)
+            .foregroundStyle(.smallText)
             .annotation(position: .overlay, alignment: .leading) {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     Text("🎯").baselineOffset(1)
                     Text("\(habit.frequencyPerWeek)x/wk")
                 }
-                .foregroundStyle(Constants.Colors.subText)
+                .foregroundStyle(.smallText)
                 .font(.system(size: 12))
                 .padding(EdgeInsets(top: 0, leading: 4, bottom: 2, trailing: 4))
                 .background(Color(uiColor: .systemBackground).opacity(0.8))
@@ -198,7 +198,7 @@ struct HabitDetailsChartView: View {
                     .padding(8)
                     .background(Color(uiColor: .systemBackground))
             }
-            .foregroundStyle(Constants.Colors.clear)
+            .foregroundStyle(.clear)
     }
 }
 

@@ -35,7 +35,7 @@ struct TimeWindowPicker: View {
                             .lineLimit(1)
                             .frame(maxWidth: .infinity)
                     }
-                    .toggleStyle(.button)
+                    .toggleStyle(.chip)
                 }
 
                 ForEach($timeWindowOptionToggleStates, id: \.timeWindow.uuid) { $timeWindowOption in
@@ -46,7 +46,7 @@ struct TimeWindowPicker: View {
                             .lineLimit(1)
                             .frame(maxWidth: .infinity)
                     }
-                    .toggleStyle(.button)
+                    .toggleStyle(.chip)
                 }
                 .onChange(of: isAllActive) {
                     let activeTimeWindowOptionToggleStates = timeWindowOptionToggleStates.filter { $0.isActive }

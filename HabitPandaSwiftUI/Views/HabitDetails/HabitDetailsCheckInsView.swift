@@ -65,7 +65,7 @@ struct HabitDetailsCheckInsView: View {
                             Text(getTitleText(checkIn: checkIn))
                                 .font(.system(size: 17))
                             Text(getSubTitleText(checkIn: checkIn))
-                                .foregroundStyle(Constants.Colors.subText)
+                                .foregroundStyle(.smallText)
                                 .font(.system(size: 13))
                         }
                         .padding(.vertical, 2)
@@ -75,20 +75,13 @@ struct HabitDetailsCheckInsView: View {
                 .listStyle(.plain)
                 .padding(8)
 
-                Button(action: {
+                Button(role: .destructive) {
                     showBulkDeleteDialog = true
-                }) {
+                } label: {
                     Text("Bulk Delete Check-Ins")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Constants.Colors.deleteButtonText)
                         .frame(maxWidth: .infinity)
-                        .padding(12)
-                        .frame(height: Constants.comfortableTappableDimension)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(Constants.Colors.deleteButtonBorder, lineWidth: 1)
-                        }
                 }
+                .buttonStyle(.text)
                 .padding()
                 .confirmationDialog(
                     "Select Bulk Delete Action",
@@ -126,38 +119,24 @@ struct HabitDetailsCheckInsView: View {
                 .italic()
 
             HStack {
-                Button(action: {
+                Button {
                     showDatePicker = false
-                }) {
+                } label: {
                     Text("Cancel")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Constants.Colors.checkInButtonText)
                         .frame(maxWidth: .infinity)
-                        .padding(12)
-                        .frame(height: Constants.comfortableTappableDimension)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                        }
                 }
+                .buttonStyle(.second)
 
                 Spacer()
 
-                Button(action: {
+                Button(role: .destructive) {
                     deleteCheckIns(throughDay: lastDayToDelete)
                     showDatePicker = false
-                }) {
+                } label: {
                     Text("Confirm")
-                        .font(.system(size: 15))
-                        .foregroundStyle(Constants.Colors.deleteButtonText)
                         .frame(maxWidth: .infinity)
-                        .padding(12)
-                        .frame(height: Constants.comfortableTappableDimension)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 10)
-                                .stroke(Constants.Colors.deleteButtonBorder, lineWidth: 1)
-                        }
                 }
+                .buttonStyle(.main)
             }
             .padding(.horizontal, 20)
             .padding(.vertical)

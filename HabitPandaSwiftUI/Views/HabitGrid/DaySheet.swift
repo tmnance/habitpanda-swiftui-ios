@@ -49,7 +49,7 @@ struct DaySheet: View {
                         grid.takeDayOff(habit, on: day, context: modelContext)
                     }
                     .disabled(!canTakeDayOff)
-                    .foregroundStyle(canTakeDayOff ? Constants.Colors.tint : Color(.tertiaryLabel))
+                    .foregroundStyle(.tint.opacity(canTakeDayOff ? 1 : Theme.disabledOpacity))
                 }
                 if !checkIns.isEmpty {
                     Section("This day") {

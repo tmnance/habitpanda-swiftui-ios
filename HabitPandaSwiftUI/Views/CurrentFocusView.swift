@@ -61,27 +61,14 @@ extension CurrentFocusView {
             Spacer()
             HStack(spacing: 8) {
                 if showsUndo {
-                    Button(action: { undoLastFinish() }) {
-                        Text("Undo last finish")
-                            .font(.system(size: 14, weight: .semibold))
-                            .padding(.horizontal, 12)
-                            .frame(height: Constants.comfortableTappableDimension)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                            }
-                    }
+                    Button("Undo last finish") { undoLastFinish() }
+                        .buttonStyle(.text)
                 }
-                Button(action: { finishUp(timeWindow, on: day) }) {
-                    Text("Finish up\(isForYesterday ? "" : " " + timeWindow.displayName)")
-                        .font(.system(size: 14, weight: .semibold))
-                        .padding(.horizontal, 12)
-                        .frame(height: Constants.comfortableTappableDimension)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                        }
+                Button("Finish up\(isForYesterday ? "" : " " + timeWindow.displayName)") {
+                    finishUp(timeWindow, on: day)
                 }
+                .buttonStyle(.outlined)
+                .controlSize(.small)
             }
         }
         .padding(.bottom, 8)
@@ -95,7 +82,7 @@ extension CurrentFocusView {
                     .font(.title3)
                 Text("You're all caught up for \(timeWindow.displayName)!")
                     .font(.footnote)
-                    .foregroundStyle(Constants.Colors.subText)
+                    .foregroundStyle(.smallText)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, alignment: .center)
@@ -119,7 +106,7 @@ extension CurrentFocusView {
                     .font(.system(size: 17))
                 Text("🎯 \(habit.frequencyPerWeek)x/wk")
                     .font(.footnote)
-                    .foregroundStyle(Constants.Colors.subText)
+                    .foregroundStyle(.smallText)
             }
             Spacer()
             Menu {
@@ -135,15 +122,10 @@ extension CurrentFocusView {
                 )
             } label: {
                 Text("Check In!")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Constants.Colors.checkInButtonText)
-                    .padding(10)
-                    .frame(height: Constants.comfortableTappableDimension)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                    }
             }
+            .menuStyle(.button)
+            .buttonStyle(.second)
+            .controlSize(.small)
         }
         .padding(.vertical, 6)
     }
@@ -155,18 +137,10 @@ extension CurrentFocusView {
                 .font(.title3)
             Text("You're done for today, or your next window hasn't started yet.")
                 .font(.footnote)
-                .foregroundStyle(Constants.Colors.subText)
+                .foregroundStyle(.smallText)
             if showsUndo {
-                Button(action: { undoLastFinish() }) {
-                    Text("Undo last finish")
-                        .font(.system(size: 14, weight: .semibold))
-                        .padding(.horizontal, 12)
-                        .frame(height: Constants.comfortableTappableDimension)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(Constants.Colors.checkInButtonBorder, lineWidth: 1)
-                        }
-                }
+                Button("Undo last finish") { undoLastFinish() }
+                    .buttonStyle(.text)
             }
             Spacer(minLength: 0)
         }

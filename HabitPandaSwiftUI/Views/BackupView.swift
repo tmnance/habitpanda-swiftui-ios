@@ -45,9 +45,9 @@ struct BackupView: View {
                                 offer(copy.id)
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(copy.title).foregroundStyle(Constants.Colors.labelText)
+                                    Text(copy.title).foregroundStyle(.text)
                                         .multilineTextAlignment(.leading)
-                                    Text(copy.size).font(.footnote).foregroundStyle(Constants.Colors.subText)
+                                    Text(copy.size).font(.footnote).foregroundStyle(.smallText)
                                 }
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                 .contentShape(Rectangle())

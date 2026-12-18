@@ -25,9 +25,9 @@ struct TimeWindowShortDisplayView: View {
                     .font(.system(size: 14))
                     .minimumScaleFactor(0.2)
                     .allowsTightening(true).lineLimit(1)
-                    .foregroundStyle(Constants.Colors.labelText)
+                    .foregroundStyle(.text)
                     .padding(3)
-                    .background(Constants.Colors.tint2)
+                    .background(.controlFill)
                     .clipShape(.rect(cornerRadius: 4))
             }
         }

@@ -2,12 +2,12 @@
   "colors" : [
     {
       "color" : {
-        "color-space" : "display-p3",
+        "color-space" : "srgb",
         "components" : {
           "alpha" : "1.000",
-          "blue" : "0.510",
-          "green" : "0.459",
-          "red" : "0.098"
+          "blue" : "0x3A",
+          "green" : "0x6B",
+          "red" : "0x1F"
         }
       },
       "idiom" : "universal"
@@ -23,9 +23,9 @@
         "color-space" : "srgb",
         "components" : {
           "alpha" : "1.000",
-          "blue" : "0.941",
-          "green" : "0.878",
-          "red" : "0.482"
+          "blue" : "0x94",
+          "green" : "0xD4",
+          "red" : "0x7F"
         }
       },
       "idiom" : "universal"
