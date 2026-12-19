@@ -5,130 +5,279 @@
 //  Created by Tim Nance on 10/7/22.
 //
 
+import Combine
 import SwiftData
 import SwiftUI
 
+/// One habit, on one page of cards: today, the last 7 days against its target, its recent days, its reminders, the
+/// way to its whole history, and Delete Habit at the end. Its name is above the first card, and the top bar shows it
+/// once it scrolls away. A `HabitGridModel` of its own reads the habit's recent days, so today's buttons, the recent
+/// days, and the day's options work as the grid's do, and their toasts show here.
 struct HabitDetailsView: View {
-    enum TabOption: Hashable {
-        case summary, checkIns, reminders
-    }
     @Environment(\.modelContext) private var modelContext
+    @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let habit: Habit
-    @State private var selectedTab: TabOption
-    @State private var toast: FancyToast? = nil
+    /// Opened from the grid's Reminders, scrolled to them.
+    let showsReminders: Bool
+
+    @State private var grid: HabitGridModel
+    @State private var today = Date.today
     @State private var isEditHabitViewPresented = false
-    @State private var currentDate = Date.today
+    @State private var isDeleteAlertPresented = false
+    @State private var checkInCount: Int?
+    @State private var deleteMessage = ""
+    @State private var headerHeight: CGFloat = 0
+    @State private var isNameScrolledAway = false
+    /// Scrolled to the reminders once, when opened for them, and not again on coming back to the page.
+    @State private var hasShownReminders = false
 
-    private var checkInDateOptions: [Date] {
-        Array(0...4).compactMap { Calendar.current.date(byAdding: .day, value: (-1 * $0), to: currentDate) }
-    }
-    @Query var mostRecentCheckIns: [CheckIn]
+    /// How many days the recent days go back: the grid's.
+    private static let dayCount = HabitListView.daysToDisplay
 
-    init(habit: Habit, tab: TabOption = .summary) {
+    init(habit: Habit, showsReminders: Bool = false) {
         self.habit = habit
-        self.selectedTab = tab
-        // The habit's latest check-in: one row.
-        let habitID = habit.persistentModelID
-        var latest = FetchDescriptor<CheckIn>(
-            predicate: #Predicate { $0.habit.persistentModelID == habitID },
-            sortBy: [SortDescriptor(\.checkInDate, order: .reverse)])
-        latest.fetchLimit = 1
-        _mostRecentCheckIns = Query(latest)
+        self.showsReminders = showsReminders
+        _grid = State(initialValue: HabitGridModel(only: habit))
+    }
+
+    private var days: [GridDay] {
+        let start = Calendar.current.date(byAdding: .day, value: -(Self.dayCount - 1), to: today) ?? today
+        return GridDay.days(from: start, through: today, calendar: .current)
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                HStack(spacing: 0) {
-                    TimeWindowShortDisplayView(timeWindows: habit.orderedTimeWindows)
-                        .padding(.trailing, 4)
-                        .frame(width: 40)
-                    Text(habit.name)
-                        .font(.system(size: 20))
-                        .lineLimit(3)
+        let days = days
+        let row = grid.report.row(for: habit)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    header
+                    if let today = days.last {
+                        card {
+                            HabitDetailsToday(habit: habit, row: row, today: today, grid: grid)
+                        }
+                    }
+                    heading("Last 7 Days")
+                    card {
+                        HabitDetailsChartWrapperView(habit: habit, progress: row.progress, weekBefore: row.weekBefore)
+                    }
+                    heading("Recent Days")
+                    card(padded: false) {
+                        HabitDetailsRecentDays(
+                            habit: habit, row: row, days: days, openDayOffset: grid.openDay?.day.offset, grid: grid)
+                    }
+                    heading("Reminders")
+                        .id(Self.remindersID)
+                    HabitDetailsRemindersView(habit: habit, grid: grid)
+                    card(padded: false) { allCheckIns }
+                        .padding(.top, 24)
+                    card(padded: false) { deleteHabit }
+                        .padding(.top, 40)
                 }
-                Spacer()
-                Menu {
-                    CheckInMenuContent(
-                        habit: habit,
-                        checkInDateOptions: checkInDateOptions,
-                        showSnooze: (!anyCheckInsToday() && !isTodayOff()),
-                        onToast: { toast = $0 }
-                    )
-                } label: {
-                    Text("Check In!")
+                .padding(.horizontal, 16)
+                .padding(.bottom, 32)
+            }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.contentInsets.top > headerHeight - 12
+            } action: { _, isScrolledAway in
+                isNameScrolledAway = isScrolledAway
+            }
+            .onAppear {
+                load()
+                if showsReminders, !hasShownReminders {
+                    hasShownReminders = true
+                    proxy.scrollTo(Self.remindersID, anchor: .top)
                 }
-                .menuStyle(.button)
-                .buttonStyle(.main)
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 10)
-
-            Picker("", selection: $selectedTab) {
-                Text("Summary").tag(TabOption.summary)
-                Text("Check-ins").tag(TabOption.checkIns)
-                Text("Reminders").tag(TabOption.reminders)
-            }
-            .pickerStyle(.segmented)
-
-            switch selectedTab {
-            case .summary:
-                HabitDetailsSummaryView(habit: habit)
-            case .checkIns:
-                // Starts over on a new day: its dates are named from today, and no form opens from it.
-                HabitDetailsCheckInsView(habit: habit)
-                    .id(currentDate)
-            case .reminders:
-                HabitDetailsRemindersView(habit: habit)
             }
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .toastView(toast: $toast)
-        .fullScreenCover(isPresented: $isEditHabitViewPresented) {
-            HabitAddEditView(habitToEdit: habit)
-        }
-        .onNewDay {
-            withAnimation {
-                currentDate = Date.today
-            }
-        }
+        .background(.page)
+        .toastView(toast: $grid.toast)
+        .navigationTitle(habit.name)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .title) {
+                // The page's own heading says it until it scrolls away. VoiceOver has the navigation title.
+                Text(habit.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .opacity(isNameScrolledAway ? 1 : 0)
+                    .animation(.easeInOut(duration: 0.2), value: isNameScrolledAway)
+                    .accessibilityHidden(true)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") {
-                    isEditHabitViewPresented.toggle()
+                    isEditHabitViewPresented = true
                 }
             }
         }
-        .navigationTitle("Habit Details")
-        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $grid.openDay) { openDay in
+            DaySheet(openDay: openDay, grid: grid)
+        }
+        .modifier(DetailsDayCloser(grid: grid))
+        // An edit can change the habit's type and its days.
+        .fullScreenCover(isPresented: $isEditHabitViewPresented, onDismiss: load) {
+            HabitAddEditView(habitToEdit: habit)
+        }
+        .alert("Delete “\(habit.name)”?", isPresented: $isDeleteAlertPresented) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete Habit", role: .destructive, action: delete)
+        } message: {
+            Text(deleteMessage)
+        }
+        .onNewDay {
+            today = .today
+            load()
+        }
+        // Every action on the page saves, and the count follows.
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            countCheckIns()
+        }
     }
 
-    func anyCheckInsToday() -> Bool {
-        return mostRecentCheckIns.first?.checkInDate == currentDate
+    private static let remindersID = "reminders"
+
+    /// The name, which takes a second line when it needs one, and its times of day under it.
+    private var header: some View {
+        let timeWindows = habit.orderedTimeWindows
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(habit.name)
+                .font(.title.bold())
+                .foregroundStyle(.text)
+                .accessibilityAddTraits(.isHeader)
+            if !timeWindows.isEmpty {
+                Text(timeWindows.map { "\($0.displayEmoji) \($0.displayName)" }.joined(separator: ", "))
+                    .font(.subheadline)
+                    .foregroundStyle(.smallText)
+            }
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 4)
+        .padding(.bottom, 12)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            headerHeight = $0
+        }
     }
 
-    func isTodayOff() -> Bool {
-        if let mostRecentCheckIn = mostRecentCheckIns.first {
-            if mostRecentCheckIn.checkInDate == currentDate {
-                return mostRecentCheckIn.type == .dayOff
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(.headline)
+            .foregroundStyle(.text)
+            .padding(.horizontal, 16)
+            .padding(.top, 26)
+            .padding(.bottom, 8)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func card(padded: Bool = true, @ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .padding(padded ? 16 : 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.card, in: .rect(cornerRadius: 26))
+            .clipShape(.rect(cornerRadius: 26))
+    }
+
+    /// The count goes under the name at the accessibility sizes, so the name keeps the row's width.
+    private var allCheckIns: some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+        return NavigationLink(value: HabitCheckIns(habit: habit)) {
+            HStack(spacing: 8) {
+                layout {
+                    // A hyphen that doesn't break, so the largest text breaks at the space.
+                    Text("All Check\u{2011}Ins")
+                        .foregroundStyle(.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let checkInCount {
+                        Text("\(checkInCount)")
+                            .monospacedDigit()
+                            .foregroundStyle(.smallText)
+                    }
+                }
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.smallText)
             }
-            let cooldownDays = Int(habit.checkInCooldownDays ?? 0)
-            if cooldownDays > 0,
-                let dayDelta = Calendar.current.dateComponents(
-                    [.day], from: mostRecentCheckIn.checkInDate, to: currentDate
-                ).day,
-                dayDelta <= cooldownDays
-            {
-                return true
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(minHeight: Constants.minTappableDimension + 8)
+        }
+        .buttonStyle(.row)
+        .accessibilityLabel("All Check-Ins")
+        .accessibilityValue(checkInCount.map { "\($0)" } ?? "")
+    }
+
+    private var deleteHabit: some View {
+        Button(role: .destructive, action: askToDelete) {
+            HStack(spacing: 8) {
+                Text("Delete Habit")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "trash")
+                    .accessibilityHidden(true)
             }
+            .foregroundStyle(.delete)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .frame(minHeight: Constants.minTappableDimension + 8)
         }
-        if habit.hasInactiveDaysOfWeek {
-            let currentDayOffset = DayOfWeek.convertWeekdayToOffset(
-                Calendar.current.component(.weekday, from: currentDate))
-            return !habit.isActiveOnDay(currentDayOffset)
+        .buttonStyle(.row)
+    }
+
+    /// Reads the recent days, and how many check-ins the habit has: on appear, as after its history was open, on a new
+    /// day, and after an edit. After an action on the page, the grid reads its days again itself, and the save recounts.
+    private func load() {
+        grid.load(habits: [habit], days: days, context: modelContext)
+        countCheckIns()
+    }
+
+    private func countCheckIns() {
+        do {
+            checkInCount = try modelContext.checkedCount(CheckIn.all(of: habit))
+        } catch {
+            grid.toast = .couldNotLoad(error)
         }
-        return false
+    }
+
+    /// The question names what goes with the habit, so it counts them as it's asked.
+    private func askToDelete() {
+        do {
+            let checkIns = try modelContext.checkedCount(CheckIn.all(of: habit))
+            let reminders = try modelContext.checkedCount(Reminder.all(of: habit))
+            deleteMessage = HabitDetailsWords.deleteMessage(checkIns: checkIns, reminders: reminders)
+        } catch {
+            grid.toast = .couldNotLoad(error)
+            return
+        }
+        isDeleteAlertPresented = true
+    }
+
+    private func delete() {
+        do {
+            try Habit.delete(habit, context: modelContext)
+        } catch {
+            grid.toast = .couldNotSave(error)
+            return
+        }
+        ReminderNotificationService.refreshNotificationsForAllReminders()
+        ReminderNotificationService.removeOrphanedDeliveredNotifications()
+        router.reset()
+    }
+}
+
+/// Closes the day's options when a notification opens a habit or the tab changes, which would leave them over another
+/// screen. Apart from the page, so a change of path doesn't draw the page again.
+private struct DetailsDayCloser: ViewModifier {
+    @Environment(Router.self) private var router
+    let grid: HabitGridModel
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: router.path) { grid.openDay = nil }
+            .onChange(of: router.tab) { grid.openDay = nil }
     }
 }
 
@@ -137,4 +286,16 @@ struct HabitDetailsView: View {
         HabitDetailsView(habit: PreviewData.habit)
     }
     .modelContainer(.preview)
+    .environment(Router())
+    .fontDesign(.rounded)
+}
+
+#Preview("Largest text") {
+    NavigationStack {
+        HabitDetailsView(habit: PreviewData.habit)
+    }
+    .modelContainer(.preview)
+    .environment(Router())
+    .fontDesign(.rounded)
+    .dynamicTypeSize(.accessibility5)
 }

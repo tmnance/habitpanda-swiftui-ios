@@ -18,7 +18,7 @@ TIMING_TESTS = [
     ("testCheckInFromCurrentFocus()", "Check in from Current Focus"),
     ("testCheckInFromTheGrid()", "Check in from the grid"),
     ("testHabitDetailsAndBack()", "Habit details and back"),
-    ("testDetailsCheckInsTabAndBack()", "Details: Check-ins tab and back"),
+    ("testAllCheckInsAndBack()", "Details: All Check-Ins and back"),
 ]
 WRITES = {"INSERT", "UPDATE", "DELETE"}
 # The store's own tables: its schema, primary-key counters and model cache, and persistent history. Statements on them

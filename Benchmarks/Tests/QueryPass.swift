@@ -12,8 +12,9 @@ final class QueryPass: XCTestCase {
         driver.step("Back to All Habits") { driver.openAllHabits() }
         driver.step("Check in from the grid") { driver.checkInFromGrid() }
         driver.step("Open habit details") { driver.openDetails() }
-        driver.step("Details: Check-ins tab") { driver.selectSegment("Check-ins") }
-        driver.step("Details: Summary tab") { driver.selectSegment("Summary") }
+        driver.scrollToAllCheckIns()
+        driver.step("Details: All Check-Ins") { driver.openAllCheckIns() }
+        driver.step("Back to details") { driver.backToDetails() }
         driver.step("Back to the grid") { driver.back() }
     }
 }

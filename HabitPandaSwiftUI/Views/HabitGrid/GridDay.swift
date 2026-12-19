@@ -55,8 +55,9 @@ struct GridDay: Equatable, Identifiable {
     }
 
     /// Today's column and a weekend's each have a fill of their own, from top to bottom, today's over a weekend's.
-    /// `weekday` is the calendar's, with Sunday as 1.
+    /// Another day's shows what's behind it: the grid, or the card of a habit's recent days. `weekday` is the
+    /// calendar's, with Sunday as 1.
     private static func background(isToday: Bool, weekday: Int) -> Color {
-        isToday ? .todayColumn : weekday % 7 <= 1 ? .weekend : .grid
+        isToday ? .todayColumn : weekday % 7 <= 1 ? .weekend : .clear
     }
 }

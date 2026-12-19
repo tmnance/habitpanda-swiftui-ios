@@ -82,7 +82,16 @@ struct GridReport {
         /// The check-ins that count toward the target in the last 7 days shown, today's included: every one but a day
         /// off and a miss, as the details chart counts them.
         var progress: Int {
-            days.suffix(7).reduce(0) { total, day in
+            Self.counted(days.suffix(7))
+        }
+
+        /// The same count for the 7 days before those, which habit details holds the last 7 days against.
+        var weekBefore: Int {
+            Self.counted(days.dropLast(7).suffix(7))
+        }
+
+        private static func counted(_ days: ArraySlice<Day>) -> Int {
+            days.reduce(0) { total, day in
                 total
                     + day.reduce(0) { count, entry in
                         switch entry.key {

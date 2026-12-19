@@ -3,7 +3,7 @@ import SwiftUI
 /// The grid's sizes and its day's options' at a text size, as drawn in the theme guidelines at the default, the
 /// largest standard, and the largest accessibility size, and in proportion between them. No single text style grows the
 /// way the drawn cells do, so each size follows the body text's point size from one drawn size to the next.
-struct GridMetrics: Equatable {
+struct GridMetrics: Hashable {
     /// A day's column, and a cell, wide by high. Never under 44 either way, the least a finger needs.
     let cellWidth: CGFloat
     let cellHeight: CGFloat

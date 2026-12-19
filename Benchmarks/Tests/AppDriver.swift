@@ -92,13 +92,26 @@ struct AppDriver {
 
     func openDetails() {
         habitTitle.tap()
-        XCTAssertTrue(app.buttons["Summary"].waitForExistence(timeout: 10), "the details screen")
+        XCTAssertTrue(app.staticTexts["Last 7 Days"].waitForExistence(timeout: 10), "the details screen")
     }
 
-    func selectSegment(_ name: String) {
-        let segment = app.buttons[name]
-        XCTAssertTrue(segment.waitForExistence(timeout: 10), name)
-        segment.tap()
+    /// Scrolls habit details down to All Check-Ins, near the end of the page.
+    func scrollToAllCheckIns() {
+        XCTAssertTrue(allCheckIns.waitForExistence(timeout: 10), "All Check-Ins")
+        for _ in 0..<6 where !allCheckIns.isHittable {
+            app.swipeUp()
+        }
+    }
+
+    /// Opens the habit's whole history from its details, and waits for the list.
+    func openAllCheckIns() {
+        allCheckIns.tap()
+        XCTAssertTrue(app.navigationBars["All Check-Ins"].waitForExistence(timeout: 10), "the habit's history")
+    }
+
+    func backToDetails() {
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(allCheckIns.waitForExistence(timeout: 10), "back on details")
     }
 
     func back() {
@@ -108,6 +121,8 @@ struct AppDriver {
 
     /// Current Focus's habits, each one element.
     private var focusRows: XCUIElementQuery { app.buttons.matching(identifier: "focusRow") }
+
+    private var allCheckIns: XCUIElement { app.buttons["All Check-Ins"] }
 
     private var habitTitle: XCUIElement {
         // Its days' labels start with the name, and the title's ends with it.

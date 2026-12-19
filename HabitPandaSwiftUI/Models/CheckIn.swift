@@ -122,6 +122,13 @@ extension CheckIn {
 
     // MARK: - Named queries, each for one screen
 
+    /// Every check-in of the habit, to count with `ModelContext.checkedCount(_:)`: habit details shows how many it has,
+    /// and asks before deleting them.
+    static func all(of habit: Habit) -> FetchDescriptor<CheckIn> {
+        let habitID = habit.persistentModelID
+        return FetchDescriptor<CheckIn>(predicate: #Predicate { $0.habit.persistentModelID == habitID })
+    }
+
     /// The grid's check-ins: every habit's, from the first day shown on, newest first. Current Focus reads these too,
     /// from the earlier of a week ago and yesterday less the longest cooldown.
     static func forGrid(from startDate: Date, context: ModelContext) throws -> [CheckIn] {
@@ -132,6 +139,22 @@ extension CheckIn {
             return try context.fetch(descriptor)
         } catch {
             Logger.persistence.failure("Couldn't fetch the grid's check-ins", error)
+            throw error
+        }
+    }
+
+    /// One habit's check-ins from the first day shown on, newest first: for its details page, whose recent days are
+    /// the grid's.
+    static func forGrid(from startDate: Date, of habitID: PersistentIdentifier, context: ModelContext) throws
+        -> [CheckIn]
+    {
+        let descriptor = FetchDescriptor<CheckIn>(
+            predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.checkInDate >= startDate },
+            sortBy: [SortDescriptor(\.checkInDate, order: .reverse)])
+        do {
+            return try context.fetch(descriptor)
+        } catch {
+            Logger.persistence.failure("Couldn't fetch the habit's recent check-ins", error)
             throw error
         }
     }

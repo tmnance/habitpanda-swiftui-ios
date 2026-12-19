@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The All Habits grid's state, and what its cells, titles, and day sheet do. A class, so every row holds the same
 /// reference: a check-in then redraws only the cell it changed, and the taps can be tested. Current Focus has one of
-/// its own (`CurrentFocusModel`), for its rings and the day's options.
+/// its own (`CurrentFocusModel`), for its rings and the day's options, and so does habit details, for one habit.
 @Observable
 final class HabitGridModel {
     /// The day whose options are open.
@@ -26,12 +26,16 @@ final class HabitGridModel {
     @ObservationIgnored private var days: [GridDay] = []
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let refreshReminders: () -> Void
+    /// The one habit whose check-ins it reads, for its details page, or nil for every habit's.
+    @ObservationIgnored private let habitID: PersistentIdentifier?
 
     init(
         calendar: Calendar = .current,
+        only habit: Habit? = nil,
         refreshReminders: @escaping () -> Void = { ReminderNotificationService.refreshNotificationsForAllReminders() }
     ) {
         self.calendar = calendar
+        self.habitID = habit?.persistentModelID
         self.refreshReminders = refreshReminders
     }
 
@@ -62,7 +66,9 @@ final class HabitGridModel {
         guard let start = days.first?.date else { return }
         let checkIns: [CheckIn]
         do {
-            checkIns = try CheckIn.forGrid(from: start, context: context)
+            checkIns =
+                try habitID.map { try CheckIn.forGrid(from: start, of: $0, context: context) }
+                ?? CheckIn.forGrid(from: start, context: context)
         } catch {
             fail(.couldNotLoad(error))
             return

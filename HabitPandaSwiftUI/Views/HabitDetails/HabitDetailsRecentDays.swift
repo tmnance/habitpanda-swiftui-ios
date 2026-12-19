@@ -1,0 +1,36 @@
+import SwiftUI
+
+/// A habit's recent days on its details: the grid's dates and cells for this one habit, with the grid's taps. Today is
+/// at the right edge, and the days before it are a swipe away. At the default text size the last 7 days show whole,
+/// the ones its progress counts.
+struct HabitDetailsRecentDays: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let habit: Habit
+    let row: GridReport.Row
+    let days: [GridDay]
+    /// The day whose options are open, if it's one of these.
+    let openDayOffset: Int?
+    let grid: HabitGridModel
+
+    var body: some View {
+        let metrics = GridMetrics(dynamicTypeSize)
+        let name = habit.name
+        ScrollView(.horizontal) {
+            VStack(alignment: .leading, spacing: 0) {
+                HabitGridHeader(days: days, metrics: metrics, base: .card)
+                HStack(spacing: 0) {
+                    ForEach(days) { day in
+                        HabitGridCell(
+                            cell: row.cell(day.offset), day: day, isOpen: day.offset == openDayOffset,
+                            metrics: metrics, habit: habit, habitName: name, grid: grid)
+                    }
+                }
+            }
+        }
+        .defaultScrollAnchor(.trailing)
+        .scrollIndicators(.hidden)
+        // The columns change width with the text: back to today.
+        .id(metrics)
+    }
+}

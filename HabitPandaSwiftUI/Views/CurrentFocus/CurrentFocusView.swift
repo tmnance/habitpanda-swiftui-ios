@@ -64,7 +64,12 @@ struct CurrentFocusView: View {
                 }
             }
             .navigationDestination(for: Habit.self) { habit in
+                // A page of its own for each habit: its grid reads only the habit it was opened for.
                 HabitDetailsView(habit: habit)
+                    .id(habit.persistentModelID)
+            }
+            .navigationDestination(for: HabitCheckIns.self) { checkIns in
+                AllCheckInsView(habit: checkIns.habit)
             }
             .sheet(item: $grid.openDay) { openDay in
                 DaySheet(openDay: openDay, grid: focus.grid)

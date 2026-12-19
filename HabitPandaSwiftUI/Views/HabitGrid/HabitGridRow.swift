@@ -130,8 +130,8 @@ private struct HabitGridLine: View {
     }
 }
 
-/// One day of a habit.
-private struct HabitGridCell: View {
+/// One day of a habit, on the grid and among its recent days on details.
+struct HabitGridCell: View {
     @Environment(\.modelContext) private var modelContext
     @State private var isPressed = false
 

@@ -1,0 +1,76 @@
+import Foundation
+
+/// What habit details says about today, and the buttons it offers, from the habit's row on its own grid.
+struct TodayStatus: Equatable {
+    enum Buttons: Equatable {
+        /// Check In and Day Options: a plain habit's always, and a pass or fail habit's until today has its answer.
+        case checkInAndDayOptions
+        /// Change alone, which opens the day's options: a pass or fail habit's once today has its answer.
+        case change
+        /// A grade or mood habit's five values in a row, today's marked, with Day Options under them.
+        case values
+    }
+
+    /// "Nothing yet today", "Done today", "Done 2 times today", "Missed today", "B today", "Good today", or "Day off
+    /// today".
+    let words: String
+    /// Why today is a day off, under the words: taken, not one of the habit's days, or cooling down.
+    let why: String?
+    /// Today's grade or mood, marked among the values.
+    let answer: String?
+    let buttons: Buttons
+}
+
+extension TodayStatus {
+    init(type: CheckInType, row: GridReport.Row, today: GridDay, calendar: Calendar) {
+        let cell = row.cell(today.offset)
+        switch cell {
+        case .grade(let value), .mood(let value):
+            answer = value.isEmpty ? nil : value
+        default:
+            answer = nil
+        }
+        switch cell {
+        case .done(let count):
+            words = count > 1 ? "Done \(count) times today" : "Done today"
+        case .missed:
+            words = "Missed today"
+        case .grade(let letter):
+            words = letter.isEmpty ? "Done today" : "\(letter) today"
+        case .mood(let emoji):
+            words = "\(CheckInType.moodWords[emoji] ?? "Done") today"
+        case .dayOff:
+            words = "Day off today"
+        case .empty, .beforeStart:
+            words = "Nothing yet today"
+        }
+        why =
+            cell == .dayOff
+            ? row.noDayOff(today.offset)?.sentence(
+                offset: today.offset, date: today.date, isToday: true, calendar: calendar)
+            : nil
+        if type.asksForValue {
+            buttons = .values
+        } else if type == .successOrFailure, row.hasCheckIn(today.offset) {
+            buttons = .change
+        } else {
+            buttons = .checkInAndDayOptions
+        }
+    }
+}
+
+enum HabitDetailsWords {
+    /// What the question before deleting a habit says goes with it: "This also deletes its 284 check-ins and 2
+    /// reminders. It can't be undone."
+    static func deleteMessage(checkIns: Int, reminders: Int) -> String {
+        var parts: [String] = []
+        if checkIns > 0 {
+            parts.append("\(checkIns) check-in\(checkIns == 1 ? "" : "s")")
+        }
+        if reminders > 0 {
+            parts.append("\(reminders) reminder\(reminders == 1 ? "" : "s")")
+        }
+        let undone = "It can't be undone."
+        return parts.isEmpty ? undone : "This also deletes its \(parts.joined(separator: " and ")). \(undone)"
+    }
+}

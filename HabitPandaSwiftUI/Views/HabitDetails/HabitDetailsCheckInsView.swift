@@ -9,6 +9,23 @@ import Combine
 import SwiftData
 import SwiftUI
 
+/// A habit's whole history, opened from its details. It starts over on a new day: its dates are named from today.
+struct AllCheckInsView: View {
+    let habit: Habit
+    @State private var today = Date.today
+
+    var body: some View {
+        HabitDetailsCheckInsView(habit: habit)
+            .id(today)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .navigationTitle("All Check-Ins")
+            .navigationBarTitleDisplayMode(.inline)
+            .onNewDay {
+                today = .today
+            }
+    }
+}
+
 struct HabitDetailsCheckInsView: View {
     @Environment(\.modelContext) private var modelContext
 

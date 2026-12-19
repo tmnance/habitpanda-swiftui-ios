@@ -22,6 +22,8 @@ struct ReminderAddEditView: View {
 
     let habit: Habit
     @Binding var reminderToEdit: Reminder?
+    /// Removes the reminder being edited, as the form closes, so its toast shows on the screen behind.
+    var onRemove: ((Reminder) -> Void)? = nil
     private let layoutGrid = [
         GridItem(.adaptive(minimum: 80))
     ]
@@ -50,6 +52,16 @@ struct ReminderAddEditView: View {
                     Text("Reminder Days").font(.title2)
                     Text("(which days should this reminder be sent)").font(.footnote)
                     DaysOfWeekPicker(selectedDays: $selectedFrequencyDays)
+                }
+
+                if interactionMode == .edit, let onRemove, let reminder = reminderToEdit {
+                    Button("Remove Reminder", role: .destructive) {
+                        reminderToEdit = nil
+                        dismiss()
+                        onRemove(reminder)
+                    }
+                    .buttonStyle(.text)
+                    .padding(.top, 16)
                 }
 
                 Spacer()

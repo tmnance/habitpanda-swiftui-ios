@@ -75,14 +75,15 @@ final class TimingPass: XCTestCase {
         }
     }
 
-    func testDetailsCheckInsTabAndBack() {
+    func testAllCheckInsAndBack() {
         let driver = AppDriver()
         driver.seed()
         driver.launch()
         driver.openDetails()
+        driver.scrollToAllCheckIns()
         measure(metrics: appMetrics(driver), options: options()) {
-            driver.selectSegment("Check-ins")
-            driver.selectSegment("Summary")
+            driver.openAllCheckIns()
+            driver.backToDetails()
         }
     }
 }

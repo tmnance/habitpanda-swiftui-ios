@@ -8,8 +8,13 @@
 import Observation
 import SwiftUI
 
-/// The way to a habit's details with its reminders showing. The habit alone opens the summary.
+/// The way to a habit's details scrolled to its reminders. The habit alone opens the top of the page.
 struct HabitReminders: Hashable {
+    let habit: Habit
+}
+
+/// The way to a habit's whole history, from its details.
+struct HabitCheckIns: Hashable {
     let habit: Habit
 }
 

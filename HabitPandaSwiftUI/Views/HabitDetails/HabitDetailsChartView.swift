@@ -5,56 +5,52 @@
 //  Created by Tim Nance on 11/1/22.
 //
 
+import Accessibility
 import Charts
 import SwiftData
 import SwiftUI
 
+/// The Last 7 Days card's chart: for each day of the range, the check-ins that count in the 7 days to then, under the
+/// target's dashed line, with the last day's value over its dot.
 struct HabitDetailsChartView: View {
-    @Environment(\.modelContext) private var modelContext
     @Environment(\.calendar) private var calendar
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private static let maxYAxisGridLines = 7
-    private static let maxXAxisGridLines = 6
-    private static let height: CGFloat = 250.0
-    private static let xAxisDateLabelFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.dateFormat = "EEE'\n'M'/'d"
-        return df
-    }()
+    /// The plot's height at any text size; the labels' room grows with the text, so the chart is 150 at the default.
+    private static let plotHeight: CGFloat = 110
+    @ScaledMetric(relativeTo: .caption) private var labelRoom: CGFloat = 40
+    @ScaledMetric(relativeTo: .caption) private var scaledDot: CGFloat = 11
+    /// The last day's dot grows with the text, to twice its size at the default.
+    private var dotSize: CGFloat { min(scaledDot, 22) }
+
     private struct ChartTaskKey: Equatable {
         let habitID: PersistentIdentifier
-        let rangeStartDate: Date
-        let rangeEndDate: Date
-        let rollingWindowDayCount: Int
+        let range: ChartRange
         let target: Int
         let checkInCount: Int
         let lastCheckInID: PersistentIdentifier?
     }
 
     @State private var vm = HabitDetailsChartViewModel()
-    private var habit: Habit
-    private var rangeStartDate: Date
-    private var rangeEndDate: Date
-    private var rollingWindowDayCount: Int
-    private var earliestCheckInDate: Date?
+    private let habit: Habit
+    private let range: ChartRange
+    private let today: Date
+    private let earliestCheckInDate: Date?
+    private let summary: String
 
     @Query private var checkInsForRangeIncludingWindow: [CheckIn]
 
-    init(
-        habit: Habit,
-        rangeStartDate: Date,
-        rangeEndDate: Date,
-        rollingWindowDayCount: Int,
-        earliestCheckInDate: Date?
-    ) {
+    init(habit: Habit, range: ChartRange, today: Date, earliestCheckInDate: Date?, summary: String) {
         // The fetch includes the rolling window on both sides of the range.
-        let lookbackStart = Calendar.current.date(byAdding: .day, value: -rollingWindowDayCount, to: rangeStartDate)!
-        let lookaheadEnd = Calendar.current.date(byAdding: .day, value: rollingWindowDayCount, to: rangeEndDate)!
+        let window = ChartWords.windowDayCount
+        let lookbackStart = Calendar.current.date(byAdding: .day, value: -window, to: range.start) ?? range.start
+        let lookaheadEnd = Calendar.current.date(byAdding: .day, value: window, to: range.end) ?? range.end
         self.habit = habit
-        self.rangeStartDate = rangeStartDate
-        self.rangeEndDate = rangeEndDate
-        self.rollingWindowDayCount = rollingWindowDayCount
+        self.range = range
+        self.today = today
         self.earliestCheckInDate = earliestCheckInDate
+        self.summary = summary
         _checkInsForRangeIncludingWindow = Query(
             filter: CheckIn.countingTowardTarget(
                 habitID: habit.persistentModelID, from: lookbackStart, through: lookaheadEnd),
@@ -62,156 +58,242 @@ struct HabitDetailsChartView: View {
         )
     }
 
+    private var target: Int { Int(habit.frequencyPerWeek) }
+
     var body: some View {
-        VStack {
-            Chart {
-                let points = vm.chartData.rollingSumPoints
-                switch points.count {
-                case 0:
-                    targetRuleMark
-                    emptyStateRuleMark
+        // The axis follows the days loaded, so it moves with the line.
+        let shown = vm.range ?? range
+        let data = vm.chartData
+        let points = data.rollingSumPoints
+        let isLoaded = vm.range != nil
+        Chart {
+            RuleMark(y: .value("Baseline", 0))
+                .lineStyle(StrokeStyle(lineWidth: 1))
+                .foregroundStyle(.hairline)
+                .accessibilityHidden(true)
 
-                case 1:
-                    // draw a PointMark when only one
-                    if let point = points.first {
-                        PointMark(
-                            x: .value("Date", point.date),
-                            y: .value("Rolling Sum", point.rollingSum)
-                        )
-                        .lineStyle(.init(lineWidth: 4, lineCap: .round))
-                        .foregroundStyle(.doneDrawn)
-                    }
-                    targetRuleMark
+            if isLoaded && !data.isEmpty {
+                ForEach(points) { point in
+                    AreaMark(
+                        x: .value("Day", point.date),
+                        yStart: .value("None", 0),
+                        yEnd: .value("In the last 7 days", point.rollingSum)
+                    )
+                    .foregroundStyle(.chartFill)
+                    .accessibilityHidden(true)
 
-                default:
-                    // use LineMark when > 1 point
-                    ForEach(points) { point in
-                        LineMark(
-                            x: .value("Date", point.date),
-                            y: .value("Rolling Sum", point.rollingSum)
-                        )
-                        .lineStyle(.init(lineWidth: 4, lineCap: .round))
-                        .foregroundStyle(.doneDrawn)
-                        AreaMark(
-                            x: .value("Date", point.date),
-                            yStart: .value("Chart Cutoff", vm.chartData.yMin),
-                            yEnd: .value("Rolling Sum", point.rollingSum)
-                        )
-                        .foregroundStyle(.chartFill)
-                    }
-                    targetRuleMark
+                    LineMark(
+                        x: .value("Day", point.date),
+                        y: .value("In the last 7 days", point.rollingSum)
+                    )
+                    .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                    .foregroundStyle(.doneDrawn)
+                    .accessibilityLabel(dayLabel(point.date))
+                    .accessibilityValue(ChartWords.dayValue(point.rollingSum))
                 }
             }
-            .frame(height: Self.height)
-            .padding(.horizontal, 10)
-            .chartXAxis {
-                AxisMarks(preset: .aligned, values: .automatic(desiredCount: Self.maxXAxisGridLines)) { value in
-                    AxisGridLine(centered: false, stroke: StrokeStyle(lineWidth: 1, dash: [10, 10]))
-                        .foregroundStyle(.hairline)
-                    AxisValueLabel(centered: false) {
-                        if let dateValue = value.as(Date.self) {
-                            Text(Self.xAxisDateLabelFormatter.string(from: dateValue))
-                                .foregroundStyle(.smallText)
-                                .font(.system(size: 10))
-                                .multilineTextAlignment(.center)
-                        }
-                    }
-                }
-            }
-            .chartYAxis {
-                AxisMarks(position: .leading, values: .automatic(desiredCount: Self.maxYAxisGridLines)) { value in
-                    AxisGridLine(centered: true, stroke: StrokeStyle(lineWidth: 1))
-                        .foregroundStyle(.hairline)
-                    AxisValueLabel {
-                        if let intValue = value.as(Int.self) {
-                            Text("\(intValue)")
-                                .foregroundStyle(.smallText)
-                                .font(.system(size: 10))
-                        }
-                    }
-                }
-            }
-            .chartYScale(domain: vm.chartData.yMin...vm.chartData.yMax)
-            .chartXScale(domain: rangeStartDate...rangeEndDate)
-            .task(
-                id: ChartTaskKey(
-                    habitID: habit.persistentModelID,
-                    rangeStartDate: rangeStartDate,
-                    rangeEndDate: rangeEndDate,
-                    rollingWindowDayCount: rollingWindowDayCount,
-                    target: Int(habit.frequencyPerWeek),
-                    checkInCount: checkInsForRangeIncludingWindow.count,
-                    lastCheckInID: checkInsForRangeIncludingWindow.last?.persistentModelID
+
+            RuleMark(y: .value("Target", target))
+                .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4]))
+                .foregroundStyle(.smallText)
+                .accessibilityHidden(true)
+
+            if isLoaded && !data.isEmpty, let last = points.last {
+                PointMark(
+                    x: .value("Day", last.date),
+                    y: .value("In the last 7 days", last.rollingSum)
                 )
-            ) {
-                let checkInDates = checkInsForRangeIncludingWindow.map { $0.checkInDate.stripTime() }
-                let hasCheckInsBeforeRange: Bool = {
-                    // No check-ins yet.
-                    guard let earliestCheckInDate else { return false }
-                    // Check-ins exist, but none in this range.
-                    guard let startOfRange = checkInDates.first else { return true }
-                    return earliestCheckInDate < startOfRange
-                }()
-                guard let earliestCheckInDate, earliestCheckInDate <= rangeEndDate else {  // no check-ins in range
-                    vm.reset(target: Int(habit.frequencyPerWeek))
-                    return
+                .symbol {
+                    Circle()
+                        .fill(.doneDrawn)
+                        .stroke(.card, lineWidth: 2)
+                        .frame(width: dotSize, height: dotSize)
                 }
-
-                let startDate =
-                    (hasCheckInsBeforeRange
-                        ? rangeStartDate : max(rangeStartDate, checkInDates.first ?? rangeStartDate))
-                let endDate = rangeEndDate
-
-                vm.loadRange(
-                    startDate: startDate,
-                    endDate: endDate,
-                    checkInDates: checkInDates,
-                    target: Int(habit.frequencyPerWeek),
-                    rollingWindowDayCount: rollingWindowDayCount,
-                    calendar: calendar
-                )
+                // The dot's size, so its value sits above it.
+                .symbolSize(CGSize(width: dotSize, height: dotSize))
+                .annotation(
+                    position: .top, spacing: 4,
+                    overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
+                ) {
+                    Text("\(last.rollingSum)")
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.text)
+                        .padding(.horizontal, 3)
+                        .background(.card, in: .capsule)
+                }
+                .accessibilityHidden(true)
             }
+        }
+        .chartXScale(
+            domain: shown.start...shown.end,
+            range: .plotDimension(startPadding: 4, endPadding: dotSize)
+        )
+        .chartYScale(domain: 0...max(data.yMax, target + 1))
+        .chartXAxis {
+            let days = shown.labeledDays(isCompact: dynamicTypeSize.isAccessibilitySize, calendar: calendar)
+            AxisMarks(values: days) { value in
+                if let day = value.as(Date.self) {
+                    let edge = labelEdge(day, in: shown)
+                    AxisValueLabel(
+                        centered: false, anchor: edge == .trailing ? .topTrailing : .topLeading,
+                        collisionResolution: .disabled, horizontalSpacing: 0
+                    ) {
+                        Text(ChartWords.axisLabel(for: day, today: today, calendar: calendar, locale: locale))
+                            .font(.caption2)
+                            .monospacedDigit()
+                            .foregroundStyle(.smallText)
+                            // Charts doesn't center a label on its day with a top anchor, so it's moved by half
+                            // its width.
+                            .visualEffect { content, geometry in
+                                content.offset(x: edge == nil ? -geometry.size.width / 2 : 0)
+                            }
+                    }
+                }
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: target > 0 ? [0, target] : [0]) { value in
+                AxisValueLabel {
+                    if let count = value.as(Int.self) {
+                        Text("\(count)")
+                            .font(.caption2)
+                            .monospacedDigit()
+                            .foregroundStyle(.smallText)
+                    }
+                }
+            }
+        }
+        .overlay {
+            if isLoaded && data.isEmpty {
+                Text("None in these days.")
+                    .font(.subheadline)
+                    .foregroundStyle(.smallText)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
+                    .background(.card)
+            }
+        }
+        .frame(height: Self.plotHeight + labelRoom)
+        .accessibilityChartDescriptor(
+            ChartDescriptor(
+                summary: summary,
+                days: points.map { dayLabel($0.date) },
+                values: points.map(\.rollingSum),
+                yMax: max(data.yMax, target + 1))
+        )
+        .task(
+            id: ChartTaskKey(
+                habitID: habit.persistentModelID,
+                range: range,
+                target: target,
+                checkInCount: checkInsForRangeIncludingWindow.count,
+                lastCheckInID: checkInsForRangeIncludingWindow.last?.persistentModelID
+            )
+        ) {
+            load()
         }
     }
 
-    var targetRuleMark: some ChartContent {
-        RuleMark(y: .value("🎯\(habit.frequencyPerWeek)x/wk", habit.frequencyPerWeek))
-            .lineStyle(.init(lineWidth: 2, lineCap: .round, dash: [10, 10]))
-            .foregroundStyle(.smallText)
-            .annotation(position: .overlay, alignment: .leading) {
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text("🎯").baselineOffset(1)
-                    Text("\(habit.frequencyPerWeek)x/wk")
-                }
-                .foregroundStyle(.smallText)
-                .font(.system(size: 12))
-                .padding(EdgeInsets(top: 0, leading: 4, bottom: 2, trailing: 4))
-                .background(Color(uiColor: .systemBackground).opacity(0.8))
-                .clipShape(.rect(cornerRadius: 15))
-            }
+    private func load() {
+        let checkInDates = checkInsForRangeIncludingWindow.map { $0.checkInDate.stripTime() }
+        let hasCheckInsBeforeRange: Bool = {
+            // No check-ins yet.
+            guard let earliestCheckInDate else { return false }
+            // Check-ins exist, but none in this range.
+            guard let startOfRange = checkInDates.first else { return true }
+            return earliestCheckInDate < startOfRange
+        }()
+        guard let earliestCheckInDate, earliestCheckInDate <= range.end else {  // no check-ins in range
+            vm.reset(range: range, target: target)
+            return
+        }
+        // Before the first check-in, the line doesn't start.
+        let startDate =
+            hasCheckInsBeforeRange ? range.start : max(range.start, checkInDates.first ?? range.start)
+        vm.loadRange(
+            range,
+            startDate: startDate,
+            checkInDates: checkInDates,
+            target: target,
+            rollingWindowDayCount: ChartWords.windowDayCount,
+            calendar: calendar
+        )
     }
-    var emptyStateRuleMark: some ChartContent {
-        RuleMark(y: .value("Zero check ins", (vm.chartData.yMin + vm.chartData.yMax) / 2))
-            .annotation(position: .overlay, alignment: .center) {
-                Text("No check-in data yet")
-                    .font(.footnote)
-                    .padding(8)
-                    .background(Color(uiColor: .systemBackground))
-            }
-            .foregroundStyle(.clear)
+
+    private func dayLabel(_ day: Date) -> String {
+        ChartWords.dayLabel(for: day, today: today, calendar: calendar, locale: locale)
+    }
+
+    /// The first label starts at its day and the last ends at its day, so neither runs past the chart's edges. The
+    /// others, with no edge, are centered on their days.
+    private func labelEdge(_ day: Date, in range: ChartRange) -> HorizontalEdge? {
+        if calendar.isDate(day, inSameDayAs: range.start) { return .leading }
+        if calendar.isDate(day, inSameDayAs: range.end) { return .trailing }
+        return nil
     }
 }
 
-#Preview {
-    let today = Date().stripTime()
-    let targetRangeDayCount = 14
-    let rollingWindowDayCount = 7
-    HabitDetailsChartView(
-        habit: PreviewData.habit,
-        rangeStartDate: Calendar.current.date(byAdding: .day, value: -(targetRangeDayCount - 1), to: today)!,
-        rangeEndDate: today,
-        rollingWindowDayCount: rollingWindowDayCount,
-        earliestCheckInDate: PreviewData.habit.firstCheckInDate
+/// The chart for VoiceOver's audio graph and its summary: the same sentence as the headline's.
+private struct ChartDescriptor: AXChartDescriptorRepresentable {
+    let summary: String
+    let days: [String]
+    let values: [Int]
+    let yMax: Int
+
+    func makeChartDescriptor() -> AXChartDescriptor {
+        let xAxis = AXCategoricalDataAxisDescriptor(title: "Day", categoryOrder: days)
+        let yAxis = AXNumericDataAxisDescriptor(
+            title: "In the 7 days to then", range: 0...Double(yMax), gridlinePositions: []
+        ) { value in
+            ChartWords.dayValue(Int(value))
+        }
+        let series = AXDataSeriesDescriptor(
+            name: "Last 7 days", isContinuous: true,
+            dataPoints: zip(days, values).map { AXDataPoint(x: $0, y: Double($1)) })
+        return AXChartDescriptor(
+            title: "Last 7 Days", summary: summary, xAxis: xAxis, yAxis: yAxis, additionalAxes: [], series: [series])
+    }
+}
+
+// MARK: - Previews
+
+/// In a card on the page, as habit details draws it, for the 14 days that end `daysAgo`.
+private func previewCard(_ habit: Habit, endingDaysAgo daysAgo: Int = 0) -> some View {
+    let today = Date.today
+    let end = Calendar.current.date(byAdding: .day, value: -daysAgo, to: today) ?? today
+    // The preview habit has 4 in the last 7 days, and 2 the week before.
+    return HabitDetailsChartView(
+        habit: habit,
+        range: .ending(end, calendar: .current),
+        today: today,
+        earliestCheckInDate: habit.firstCheckInDate,
+        summary: ChartWords.summary(progress: 4, target: Int(habit.frequencyPerWeek), weekBefore: 2)
     )
+    .padding(16)
+    .background(.card, in: .rect(cornerRadius: 26))
+    .padding()
+    .frame(maxHeight: .infinity, alignment: .top)
+    .background(.page)
+    .fontDesign(.rounded)
     .modelContainer(.preview)
+}
+
+#Preview("Light") {
+    previewCard(PreviewData.habit)
+}
+
+#Preview("Dark") {
+    previewCard(PreviewData.habit)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Largest text") {
+    previewCard(PreviewData.habit)
+        .dynamicTypeSize(.accessibility5)
+}
+
+// The preview habit's first check-in is 15 days ago.
+#Preview("None in these days") {
+    previewCard(PreviewData.habit, endingDaysAgo: 16)
 }

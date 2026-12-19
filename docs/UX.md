@@ -171,6 +171,7 @@ One page, without tabs (Q13).
 * The name is above the first card, and takes a second line when it needs one. Its time windows are under it. Once the name scrolls away, the top bar shows it.
 * Recent Days is the grid's strip, with today at the right edge. At the default text size 7 whole days show, the ones the progress counts.
 * All Check-Ins and Delete Habit are each in a card of their own, and the space above Delete Habit is larger.
+* Built, as a scrolling page of cards in the grouped list's shape. Check In and a value record at once, with Undo, and Day Options and Change open the grid's day options. The recent days are the grid's cells, with its taps. Last 7 Days says "4 of 5" and "3 the week before", over the chart. A reminder's row opens its form, which now has Remove Reminder. All Check-Ins opens the history as it was, until its own pass.
 
 **Holds, in this order**
 1. **Today:** what today holds, in words, then the buttons its type needs.
@@ -191,9 +192,9 @@ One page, without tabs (Q13).
 * **No reminders:** Add Reminder and one line on what a reminder does.
 * **Notifications off for the app:** the reminders stay listed, with a line that they won't arrive and a button to the iPhone's settings.
 
-**Large text:** one column. At the accessibility sizes the buttons stack and the five values take two lines. Recent Days shows 5 whole days at the largest standard size, and 2 at the largest accessibility size. Days of a reminder are words ("Weekdays", "Mon, Wed, Fri") that wrap. Now the rows break apart.
+**Large text:** one column. At the accessibility sizes the buttons stack and the five values take two lines. Recent Days shows 5 whole days at the largest standard size, and 2 at the largest accessibility size. Days of a reminder are words ("Weekdays", "Mon, Wed, Fri") that wrap. Built.
 
-**VoiceOver:** the values are read as in Day Options, with today's as selected. The chart has a one-sentence summary ("5 in the last 7 days, target 5, up from 3 last week") and can be explored by day. A reminder reads as "7 AM, every day", with Edit and Remove as actions.
+**VoiceOver:** the values are read as in Day Options, with today's as selected. The chart has a one-sentence summary ("5 in the last 7 days, target 5, up from 3 the week before") and can be explored by day. A reminder reads as "7 AM, every day", with Edit and Remove as actions.
 
 ### All Check-Ins
 
@@ -254,7 +255,7 @@ Name and Target are enough to save. The rest have defaults and come after.
 * The time wheel is open, with the time repeated in its heading. The days are under it: Every Day, Weekdays, and Weekends, then the seven days. The heading says the choice in words.
 * Remove Reminder is last.
 
-**Holds:** Time, in steps of 5 minutes. Days, which start as the habit's own days, so a new reminder can be saved at once. Now none are chosen, and Save can't be tapped until one is. Remove Reminder, when editing.
+**Holds:** Time, in steps of 5 minutes. Days, which start as the habit's own days, so a new reminder can be saved at once. Now none are chosen, and Save can't be tapped until one is. Remove Reminder, when editing, which is built.
 
 **States:** as the habit form's.
 
@@ -411,7 +412,7 @@ Restoring a backup that has reminders onto a phone that was never asked also ask
 ### 9. Delete a Habit
 
 1. On details, scroll to the end and tap Delete Habit.
-2. The alert names the habit and says what goes with it ("284 check-ins and 2 reminders"). Its buttons are Cancel and Delete Habit. Now the button says "Confirm".
+2. The alert names the habit and says what goes with it ("284 check-ins and 2 reminders"). Its buttons are Cancel and Delete Habit. Built.
 3. The grid shows, without it.
 
 ### 10. Walk Through the Day
@@ -485,9 +486,9 @@ Title case for titles, buttons, and menu items. Sentences for everything else, w
 
 In the order they'd be noticed. Anything not listed stays.
 
-1. Current Focus and details check in with one tap and Undo, not through a menu (Q12). Built on Current Focus.
-2. Habit details is one page, as a grouped list. Delete Habit is at its end, the history is a screen of its own (Q13), and a grade or mood is recorded on the page itself (Q22).
-3. Progress shows beside the target (Q14). Built on the grid and Current Focus.
+1. Current Focus and details check in with one tap and Undo, not through a menu (Q12). Built.
+2. Habit details is one page, as a grouped list. Delete Habit is at its end, the history is a screen of its own (Q13), and a grade or mood is recorded on the page itself (Q22). Built; the history is still as it was.
+3. Progress shows beside the target (Q14). Built.
 4. About becomes Settings (Q15), and "Snooze for today" becomes "Day Off" (Q16).
 5. Forms are sheets, and ask before discarding a change. The habit form is one row for each field, on one screen, and the reminder form is a short sheet.
 6. A new reminder starts with the habit's days.
@@ -495,7 +496,7 @@ In the order they'd be noticed. Anything not listed stays.
 8. Current Focus checks in with the grid's ring, and Finish Up stays above the tab bar. Its rows open the habit, and its empty states say what's true, including how many habits are left once the day is finished (Q28). Built.
 9. An empty today is a ring, an empty past day a dot, and the stripes before a habit's first check-in are gone (Q18). The grid says how many are left today (Q17). Built.
 10. All text grows, and nothing breaks at the largest size.
-11. VoiceOver goes habit by habit, with actions on each. Built on the grid and Current Focus.
+11. VoiceOver goes habit by habit, with actions on each. Built on the grid, Current Focus, and details.
 12. A grade or mood habit can set the lowest value that counts toward its target (Q20), under Tracking (Q25). One below it still answers the day: the habit isn't left today, and its reminders stop.
 13. A grade, a mood, or a pass or miss replaces what its day has instead of adding to it (Q21). Built: the grid, Current Focus, and details all replace, with Undo, and the habit form limits these types to 7 a week.
 14. All Check-Ins is one card a month, with the mark and its word on each check-in. Delete Check-Ins is one sheet with the number on its button, and it asks once more (Q30).

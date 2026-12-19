@@ -54,6 +54,17 @@ import Testing
         #expect(DayOfWeek.convertOffsetsToBitmask([-1, 7, 2]) == 1 << 2)
     }
 
+    /// A reminder's days in words: a whole week, weekdays, and weekends by name, and the rest from Sunday on.
+    @Test func daysInWords() {
+        #expect(DayOfWeek.words(forOffsets: Array(0...6)) == "Every day")
+        #expect(DayOfWeek.words(forOffsets: [5, 1, 3, 2, 4]) == "Weekdays")
+        #expect(DayOfWeek.words(forOffsets: [6, 0]) == "Weekends")
+        #expect(DayOfWeek.words(forOffsets: [5, 1, 3]) == "Mon, Wed, Fri")
+        #expect(DayOfWeek.words(forOffsets: [6, 0, 1]) == "Sun, Mon, Sat")
+        #expect(DayOfWeek.words(forOffsets: [2, 2, 7]) == "Tue")
+        #expect(DayOfWeek.words(forOffsets: []) == "No days")
+    }
+
     @Test func aBitmaskNamesADayOnlyWhenOneBitIsSet() {
         for day in DayOfWeek.Day.allCases {
             #expect(DayOfWeek.Day.from(bitmask: day.bitmaskValue) == day)

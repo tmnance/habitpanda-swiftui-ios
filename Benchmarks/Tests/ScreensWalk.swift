@@ -45,8 +45,6 @@ final class ScreensWalk: XCTestCase {
         XCTAssertTrue(dayOff.waitForExistence(timeout: 5), "the habit's actions")
         capture("02-grid-habit-actions")
         dismissMenu(until: dayOff)
-        // The Check In menu on details still says it this way.
-        let snooze = app.buttons["Snooze for today"]
 
         cell("Meditate", yesterday).tap()
         capture("03-day-sheet-past", after: app.buttons["Day Off"])
@@ -56,16 +54,34 @@ final class ScreensWalk: XCTestCase {
         capture("04-day-sheet-values-today", after: app.buttons["Great"])
         closeSheet()
 
+        // Details is one page: its top, the day's options from Today, then further down to its end.
         line("Meditate").tap()
-        capture("05-details-summary", after: app.buttons["Delete Habit"])
-        tap(app.buttons["Delete Habit"])
+        capture("05-details", after: app.staticTexts["Last 7 Days"])
+        tap(app.buttons["Day Options"])
+        capture("07-details-day-options", after: app.buttons["Close"])
+        closeSheet()
+        app.swipeUp()
+        capture("05b-details-lower")
+        // At the larger sizes, the recent days are between the chart and the reminders.
+        let reminders = app.staticTexts["Reminders"]
+        for _ in 0..<6 where reminders.frame.minY > app.frame.maxY * 0.8 {
+            app.swipeUp(velocity: .slow)
+        }
+        capture("05c-details-recent-days")
+        let deleteHabit = app.buttons["Delete Habit"]
+        scroll(to: deleteHabit)
+        capture("10-details-reminders")
+        deleteHabit.tap()
         capture("06-details-delete-alert", after: app.alerts.firstMatch)
         app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "the alert closes")
-        tap(app.buttons["Check In!"].firstMatch)
-        capture("07-details-checkin-menu", after: snooze)
-        dismissMenu(until: snooze)
-        tap(app.buttons["Check-ins"])
+        tap(app.buttons["Add Reminder"])
+        capture("11-reminder-add", after: app.buttons["Cancel"])
+        cancel()
+        tap(app.buttons.matching(identifier: "reminderRow").firstMatch)
+        capture("11b-reminder-edit", after: app.buttons["Cancel"])
+        cancel()
+        tap(app.buttons["All Check-Ins"])
         let bulkDelete = app.buttons["Bulk Delete Check-Ins"]
         capture("08-details-checkins", after: bulkDelete)
         bulkDelete.tap()
@@ -73,11 +89,7 @@ final class ScreensWalk: XCTestCase {
         capture("09-details-bulk-delete", after: throughDate)
         // The dialog has no Cancel, and at the largest text it covers the title, but never its own button.
         dismissMenu(until: throughDate, tapping: bulkDelete)
-        tap(app.buttons["Reminders"])
-        capture("10-details-reminders", after: app.buttons["Add reminder"])
-        tap(app.buttons["Add reminder"])
-        capture("11-reminder-add", after: app.staticTexts["Add Reminder"])
-        cancel()
+        back()
         tap(app.navigationBars.buttons["Edit"])
         capture("12-habit-edit", after: app.staticTexts["Edit Habit"])
         app.swipeUp()
@@ -86,8 +98,13 @@ final class ScreensWalk: XCTestCase {
         back()
 
         line("Take vitamins").tap()
-        tap(app.buttons["Reminders"])
-        capture("14-details-reminders-none", after: app.buttons["Add reminder"])
+        scroll(to: app.buttons["Delete Habit"])
+        capture("14-details-reminders-none", after: app.buttons["Add Reminder"])
+        back()
+
+        // A mood habit's details offer its five values.
+        line("Journal").tap()
+        capture("14b-details-values", after: app.buttons["Great"])
         back()
 
         tap(app.buttons["Add Habit"])
@@ -192,6 +209,15 @@ final class ScreensWalk: XCTestCase {
             app.scrollViews.firstMatch.swipeDown()
         }
         return line
+    }
+
+    /// Swipes up until `element` can be tapped, as for what's at the end of a page.
+    private func scroll(to element: XCUIElement) {
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element)")
+        for _ in 0..<8 where !element.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(element.isHittable, "\(element) is in view")
     }
 
     private func tap(_ element: XCUIElement) {

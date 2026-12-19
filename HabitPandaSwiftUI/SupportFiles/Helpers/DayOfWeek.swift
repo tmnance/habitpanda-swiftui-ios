@@ -101,6 +101,25 @@ nonisolated struct DayOfWeek {
             .reduce(0, |)
     }
 
+    /// Days in words, for a reminder: "Every day", "Weekdays", "Weekends", or the days from Sunday on, as in "Mon,
+    /// Wed, Fri".
+    static func words(forOffsets offsets: [Int]) -> String {
+        let days = Set(offsets.compactMap(Day.from(offset:)))
+        if days == WeekSubset.all.days {
+            return "Every day"
+        }
+        if days == WeekSubset.weekdays.days {
+            return "Weekdays"
+        }
+        if days == WeekSubset.weekends.days {
+            return "Weekends"
+        }
+        if days.isEmpty {
+            return "No days"
+        }
+        return Day.allCases.filter(days.contains).map(\.description).joined(separator: ", ")
+    }
+
     // Converts a Calendar weekday (1 = Sunday ... 7 = Saturday) to an offset from Sunday (0 ... 6).
     static func convertWeekdayToOffset(_ weekday: Int) -> Int {
         return (weekday + 6) % 7

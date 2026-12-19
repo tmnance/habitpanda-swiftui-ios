@@ -208,6 +208,26 @@ import Testing
         #expect(report([habit], days: 14).row(for: habit).progress == 6)
     }
 
+    /// Habit details holds the last 7 days against the 7 before them, counted the same way.
+    @Test func theWeekBeforeCountsTheSevenDaysBeforeThose() {
+        let habit = store.makeHabit()
+        store.makeCheckIn(for: habit, on: day(0), type: .success, value: nil)
+        store.makeCheckIn(for: habit, on: day(6), type: .success, value: nil)
+        store.makeCheckIn(for: habit, on: day(6), type: .success, value: nil)
+        store.makeCheckIn(for: habit, on: day(7), type: .successOrFailure, value: "✅")
+        store.makeCheckIn(for: habit, on: day(8), type: .successOrFailure, value: "❌")
+        store.makeCheckIn(for: habit, on: day(9), type: .dayOff, value: nil)
+        store.makeCheckIn(for: habit, on: day(10), type: .letterGrade, value: "C")
+        store.makeCheckIn(for: habit, on: day(14), type: .success, value: nil)
+
+        // Days 1 to 7 are the week before days 8 to 14; day 0 is before both.
+        let row = report([habit], days: 15).row(for: habit)
+        #expect(row.weekBefore == 3)
+        #expect(row.progress == 2)
+        // With only 7 days shown, there's no week before.
+        #expect(report([habit], days: 7, from: day(8)).row(for: habit).weekBefore == 0)
+    }
+
     /// The grid's "left today" agrees with Current Focus: a habit is left when it's active today, nothing is recorded
     /// today, and it's out of its cooldown. Day 6 is a Saturday.
     @Test func leftTodayCountsAsCurrentFocusDoes() throws {

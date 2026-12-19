@@ -80,10 +80,16 @@ struct HabitListCheckInGridView: View {
                     }
                 }
                 .navigationDestination(for: Habit.self) { habit in
+                    // A page of its own for each habit: its grid reads only the habit it was opened for.
                     HabitDetailsView(habit: habit)
+                        .id(habit.persistentModelID)
                 }
                 .navigationDestination(for: HabitReminders.self) { reminders in
-                    HabitDetailsView(habit: reminders.habit, tab: .reminders)
+                    HabitDetailsView(habit: reminders.habit, showsReminders: true)
+                        .id(reminders.habit.persistentModelID)
+                }
+                .navigationDestination(for: HabitCheckIns.self) { checkIns in
+                    AllCheckInsView(habit: checkIns.habit)
                 }
                 .onAppear(perform: load)
                 // A habit added or deleted elsewhere, so the next check-in's report has every habit shown.
@@ -182,42 +188,6 @@ private struct LeftToday: View {
                 .monospacedDigit()
                 .foregroundStyle(.smallText)
         }
-    }
-}
-
-/// The dates above the columns, pinned while the rows scroll. Today's says "Today" on a filled chip.
-private struct HabitGridHeader: View {
-    let days: [GridDay]
-    let metrics: GridMetrics
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(days) { day in
-                Group {
-                    if day.isToday {
-                        Text(day.header)
-                            .bold()
-                            .foregroundStyle(.onTodayDate)
-                            .padding(.vertical, 3)
-                            .frame(width: metrics.cellWidth - 4)
-                            .background(.todayDate, in: .rect(cornerRadius: 9))
-                    } else {
-                        Text(day.header)
-                            .foregroundStyle(.smallText)
-                    }
-                }
-                .font(.caption)
-                .monospacedDigit()
-                .multilineTextAlignment(.center)
-                .frame(width: metrics.cellWidth)
-                .frame(minHeight: Constants.minTappableDimension, maxHeight: .infinity)
-                // Today's column takes its fill below the chip.
-                .background(day.isToday ? .grid : day.background)
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .background(.grid)
-        .overlay(alignment: .bottom) { GridRowDivider() }
     }
 }
 

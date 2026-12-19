@@ -13,6 +13,12 @@ extension Reminder {
     /// The order a habit's reminders are listed and scheduled in: by time of day.
     static let byTime = [SortDescriptor(\Reminder.hour), SortDescriptor(\Reminder.minute)]
 
+    /// Every reminder of the habit, to count before deleting it.
+    static func all(of habit: Habit) -> FetchDescriptor<Reminder> {
+        let habitID = habit.persistentModelID
+        return FetchDescriptor<Reminder>(predicate: #Predicate { $0.habit.persistentModelID == habitID })
+    }
+
     // MARK: - Computed Properties
     var frequencyDays: [Int] {
         get {
