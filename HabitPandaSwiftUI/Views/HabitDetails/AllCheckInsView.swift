@@ -14,7 +14,8 @@ struct AllCheckInsView: View {
     /// Read on appear, after every save, so a check-in added or removed anywhere shows, and on a new day.
     @State private var history: CheckInHistory?
     @State private var toast: FancyToast?
-    @State private var isDeletePresented = false
+    /// What Delete Check-Ins counts, while it's open.
+    @State private var deletable: DeletableDays?
     /// Delete Check-Ins' answer, carried out once its sheet is gone, so the sheet never redraws from the history the
     /// delete changes, and the toast shows on this screen.
     @State private var confirmedDeletion: CheckInDeletion?
@@ -38,21 +39,17 @@ struct AllCheckInsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Delete") {
-                    isDeletePresented = true
-                }
-                .accessibilityLabel("Delete Check-Ins")
-                .disabled(history?.isEmpty ?? true)
+                Button("Delete", action: showDelete)
+                    .accessibilityLabel("Delete Check-Ins")
+                    .disabled(history?.isEmpty ?? true)
             }
         }
-        .sheet(isPresented: $isDeletePresented, onDismiss: deleteConfirmed) {
-            if let history {
-                DeleteCheckInsSheet(habitName: habit.name, days: history.days, today: today) {
-                    confirmedDeletion = $0
-                }
+        .sheet(item: $deletable, onDismiss: deleteConfirmed) { deletable in
+            DeleteCheckInsSheet(habitName: habit.name, days: deletable.days, today: today) {
+                confirmedDeletion = $0
             }
         }
-        .modifier(DeleteSheetCloser(isPresented: $isDeletePresented))
+        .modifier(DeleteSheetCloser(deletable: $deletable))
         .onAppear(perform: load)
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
             load()
@@ -131,10 +128,26 @@ struct AllCheckInsView: View {
     private func load() {
         do {
             history = try CheckIn.history(of: habit, calendar: .current, context: modelContext)
+            if deletable != nil {
+                // Saved while Delete Check-Ins is open, which counts what's there now.
+                deletable = try readDeletable()
+            }
         } catch {
             // Keeps what it showed.
             toast = .couldNotLoad(error)
         }
+    }
+
+    private func showDelete() {
+        do {
+            deletable = try readDeletable()
+        } catch {
+            toast = .couldNotLoad(error)
+        }
+    }
+
+    private func readDeletable() throws -> DeletableDays {
+        DeletableDays(id: habit.persistentModelID, days: try CheckIn.days(of: habit, context: modelContext))
     }
 
     /// A swipe removes one at once, with Undo in the toast.
@@ -180,16 +193,23 @@ struct AllCheckInsView: View {
     }
 }
 
+/// The history's days, newest first, read as Delete Check-Ins opens. The ID is the habit's, so reading them again while
+/// it's open keeps it open.
+private struct DeletableDays: Identifiable {
+    let id: PersistentIdentifier
+    let days: [Date]
+}
+
 /// Closes Delete Check-Ins when a notification opens a habit or the tab changes, which would leave it over another
 /// screen, as the day's options close. Apart from the list, so a change of path doesn't draw the list again.
 private struct DeleteSheetCloser: ViewModifier {
     @Environment(Router.self) private var router
-    @Binding var isPresented: Bool
+    @Binding var deletable: DeletableDays?
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: router.path) { isPresented = false }
-            .onChange(of: router.tab) { isPresented = false }
+            .onChange(of: router.path) { deletable = nil }
+            .onChange(of: router.tab) { deletable = nil }
     }
 }
 

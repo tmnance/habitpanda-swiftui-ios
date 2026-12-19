@@ -4,9 +4,9 @@ import SwiftData
 /// A habit's whole history for All Check-Ins, from `CheckIn.history(of:calendar:context:)`: newest first, in months.
 ///
 /// A list tells its rows apart by ID before drawing any, and reading a check-in's ID from a batched fetch loads its
-/// batch, so asking each check-in would load the whole history. `ids` and `days` come from one query of the check-ins'
-/// days alone, in the list's order, so a row reads its check-in only when drawn, and the months and Delete Check-Ins'
-/// counts read no more than the days. Nonisolated because `CheckIn`'s extension, which is nonisolated, builds it.
+/// batch, so asking each check-in would load the whole history. `ids` comes from a query of its own, in the list's
+/// order, so a row reads its check-in only when drawn, and `months` from the store's counts, which build none.
+/// Nonisolated because `CheckIn`'s extension, which is nonisolated, builds it.
 nonisolated struct CheckInHistory {
     /// One card: a month's check-ins, newest first.
     struct Month: Equatable, Identifiable {
@@ -26,8 +26,6 @@ nonisolated struct CheckInHistory {
     }
 
     let ids: [PersistentIdentifier]
-    /// Each check-in's day, in the same order.
-    let days: [Date]
     /// The check-ins themselves, read 50 at a time, as rows are drawn.
     let checkIns: FetchResultsCollection<CheckIn>
     let months: [Month]
@@ -36,22 +34,6 @@ nonisolated struct CheckInHistory {
 
     func rows(in month: Month) -> [Row] {
         month.range.map { Row(index: $0, id: ids[$0]) }
-    }
-
-    /// The months of `days`, which run newest first, each with the places of its days.
-    static func months(of days: [Date], calendar: Calendar) -> [Month] {
-        var months: [Month] = []
-        var start = 0
-        while start < days.count {
-            let month = calendar.dateComponents([.year, .month], from: days[start])
-            var end = start + 1
-            while end < days.count, calendar.dateComponents([.year, .month], from: days[end]) == month {
-                end += 1
-            }
-            months.append(Month(start: calendar.date(from: month) ?? days[start], range: start..<end))
-            start = end
-        }
-        return months
     }
 }
 
@@ -143,7 +125,7 @@ nonisolated enum HistoryWords {
 }
 
 /// What Delete Check-Ins would delete: every check-in, or those through a day, that day included, counted by
-/// calendar day from the history's days, as `Habit.removeCheckIns` deletes.
+/// calendar day from the history's days (`CheckIn.days(of:context:)`), as `Habit.removeCheckIns` deletes.
 nonisolated struct CheckInDeletion: Equatable {
     /// The last day deleted, or nil for every check-in.
     let lastDay: Date?

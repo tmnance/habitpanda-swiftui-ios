@@ -52,7 +52,7 @@ import Testing
     }
 
     @Test func readsOfADamagedStoreThrowRatherThanFindNothing() throws {
-        let (store, _) = try brokenStore()
+        let (store, habit) = try brokenStore()
         let context = store.context
 
         #expect(throws: (any Error).self) { try Habit.getAll(context: context) }
@@ -62,6 +62,8 @@ import Testing
         #expect(throws: (any Error).self) { try Reminder.get(withUUID: UUID(), context: context) }
         #expect(throws: (any Error).self) { try CheckIn.forGrid(from: today, context: context) }
         #expect(throws: (any Error).self) { try CheckIn.onDay(today, calendar: calendar, context: context) }
+        #expect(throws: (any Error).self) { try CheckIn.history(of: habit, calendar: calendar, context: context) }
+        #expect(throws: (any Error).self) { try CheckIn.days(of: habit, context: context) }
     }
 
     /// Scheduling removes every pending notification first, so an empty schedule would silence every reminder.

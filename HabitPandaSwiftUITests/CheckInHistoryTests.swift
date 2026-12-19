@@ -22,12 +22,19 @@ import Testing
     }
 
     /// The habit's history; it leaves out unsaved changes, so save first.
-    func history(of habit: Habit) throws -> CheckInHistory {
+    func history(of habit: Habit, calendar: Calendar = .newYork) throws -> CheckInHistory {
         try store.save()
         let history = try CheckIn.history(of: habit, calendar: calendar, context: store.context)
         // The list tells its rows apart by these, so they must be the check-ins' own, in the same order.
         #expect(history.ids == history.checkIns.map(\.persistentModelID))
-        #expect(history.days == history.checkIns.map(\.checkInDate))
+        #expect(try CheckIn.days(of: habit, context: store.context) == history.checkIns.map(\.checkInDate))
+        // Each row is under its own month, and every row is under one.
+        #expect(history.months.flatMap { Array($0.range) } == Array(history.ids.indices))
+        for month in history.months {
+            for checkIn in history.checkIns[month.range] {
+                #expect(calendar.dateInterval(of: .month, for: checkIn.checkInDate)?.start == month.start)
+            }
+        }
         return history
     }
 
@@ -66,26 +73,67 @@ import Testing
         #expect(history.months.isEmpty)
     }
 
-    @Test func monthsSplitAtEachMonthAndYear() {
-        // A year apart, two Decembers are two months.
-        let days = [
-            day(1, 2, 2027), day(1, 1, 2027), at(23, on: day(12, 31)), day(12, 31), day(12, 5), day(12, 10, 2025),
-            day(11, 30, 2025),
-        ]
+    /// The months of a habit with a check-in at each of `dates`.
+    func months(of dates: [Date], calendar: Calendar = .newYork) throws -> [CheckInHistory.Month] {
+        let habit = store.makeHabit()
+        for date in dates {
+            store.makeCheckIn(for: habit, on: date, type: .success, value: nil)
+        }
+        return try history(of: habit, calendar: calendar).months
+    }
 
-        let months = CheckInHistory.months(of: days, calendar: calendar)
+    @Test func monthsSplitAtEachMonthAndYear() throws {
+        // A year apart, two Decembers are two months.
+        let months = try months(of: [
+            day(1, 2, 2027), day(1, 1, 2027), at(23, on: day(12, 31)), day(12, 31), day(12, 1), day(12, 10, 2025),
+            day(11, 30, 2025),
+        ])
 
         #expect(months.map(\.start) == [day(1, 1, 2027), day(12, 1), day(12, 1, 2025), day(11, 1, 2025)])
         #expect(months.map(\.range) == [0..<2, 2..<5, 5..<6, 6..<7])
         #expect(months.map(\.count) == [2, 3, 1, 1])
-        #expect(CheckInHistory.months(of: [], calendar: calendar).isEmpty)
     }
 
-    @Test func monthsGoByTheCalendarsTimeZone() {
-        // 11 PM on October 31 in New York is November 1 in UTC.
-        let months = CheckInHistory.months(of: [at(23, on: day(10, 31))], calendar: calendar)
+    @Test func monthsWithNoCheckInsAreLeftOut() throws {
+        // A break of one month, and one of 25 years.
+        let months = try months(of: [day(12, 19), day(10, 2), day(10, 1), day(9, 30), day(5, 5, 2001)])
 
-        #expect(months.map(\.start) == [day(10, 1)])
+        #expect(months.map(\.start) == [day(12, 1), day(10, 1), day(9, 1), day(5, 1, 2001)])
+        #expect(months.map(\.count) == [1, 2, 1, 1])
+    }
+
+    @Test func monthsGoByTheCalendarsTimeZone() throws {
+        // 11 PM on October 31 in New York is November 1 in UTC.
+        #expect(try months(of: [at(23, on: day(10, 31))]).map(\.start) == [day(10, 1)])
+    }
+
+    @Test func aMonthThatStartsAtOneInTheMorningDoesntMoveTheOneBeforeIt() throws {
+        // Paraguay's clocks went from midnight to 1 AM on October 1, 2017, so that month starts at 1 AM.
+        var paraguay = Calendar(identifier: .gregorian)
+        paraguay.timeZone = try #require(TimeZone(identifier: "America/Asuncion"))
+        let october = paraguay.startOfDay(for: paraguay.day(2017, 10, 1))
+        let september = paraguay.day(2017, 9, 1)
+        try #require(paraguay.component(.hour, from: october) == 1)
+
+        let months = try months(
+            of: [october, paraguay.day(2017, 9, 10), september, paraguay.day(2017, 8, 31)], calendar: paraguay)
+
+        #expect(months.map(\.start) == [october, september, paraguay.day(2017, 8, 1)])
+        #expect(months.map(\.count) == [1, 2, 1])
+    }
+
+    @Test func theHistoryLeavesOutUnsavedCheckIns() throws {
+        let habit = store.makeHabit()
+        store.makeCheckIn(for: habit, on: day(12, 12), type: .success, value: nil)
+        try store.save()
+        store.makeCheckIn(for: habit, on: day(12, 13), type: .success, value: nil)
+        store.makeCheckIn(for: habit, on: day(11, 13), type: .success, value: nil)
+
+        let history = try CheckIn.history(of: habit, calendar: calendar, context: store.context)
+
+        #expect(history.ids.count == 1)
+        #expect(history.months.map(\.count) == [1])
+        #expect(try CheckIn.days(of: habit, context: store.context) == [day(12, 12)])
     }
 
     // MARK: - What it says
@@ -223,7 +271,9 @@ import Testing
         for date in [calendar.adding(days: -1, to: theDay), theDay, at(1, on: theDay)] {
             store.makeCheckIn(for: habit, on: date, type: .success, value: nil)
         }
-        let counted = CheckInDeletion(days: try history(of: habit).days, through: theDay, calendar: calendar)
+        try store.save()
+        let counted = CheckInDeletion(
+            days: try CheckIn.days(of: habit, context: store.context), through: theDay, calendar: calendar)
 
         let deleted = try habit.removeCheckIns(throughDate: theDay, calendar: calendar, context: store.context)
 
