@@ -8,6 +8,8 @@ struct HabitGridHeader: View {
     let metrics: GridMetrics
     /// What the dates are drawn on: the grid, or the card that holds a habit's recent days.
     var base: Color = .grid
+    /// Room over the dates, which the columns' fills run through: none on the grid.
+    var topRoom: CGFloat = 0
 
     var body: some View {
         HStack(spacing: 0) {
@@ -25,10 +27,12 @@ struct HabitGridHeader: View {
                 .frame(width: metrics.cellWidth - 4)
                 .background(day.isToday ? .todayDate : .clear, in: .rect(cornerRadius: 9))
                 .padding(.vertical, 2)
+                .padding(.top, topRoom)
                 .frame(width: metrics.cellWidth)
                 .frame(minHeight: Constants.minTappableDimension, maxHeight: .infinity)
-                // Today's column takes its fill below the chip.
-                .background(day.isToday ? .clear : day.background)
+                // Today's column takes its fill below the chip. Named as a rectangle, since a plain color takes the
+                // rounded shape of the card it's on.
+                .background(day.isToday ? .clear : day.background, in: .rect)
                 // The whole date, since the column shows only part of it.
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(day.title)

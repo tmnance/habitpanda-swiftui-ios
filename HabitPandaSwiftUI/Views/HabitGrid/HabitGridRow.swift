@@ -150,7 +150,8 @@ struct HabitGridCell: View {
         Color.clear
             .frame(width: metrics.cellWidth, height: metrics.cellHeight)
             .overlay { HabitGridMark(cell: cell, asToday: day.isToday, metrics: metrics) }
-            .background(isPressed || isOpen ? Color.controlFill : .clear)
+            // Rectangles by name, here and below: a plain color takes the rounded shape of the card it's on.
+            .background(isPressed || isOpen ? Color.controlFill : .clear, in: .rect)
             .border(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), width: 2)
             .contentShape(.rect)
             .onTapGesture {
@@ -172,7 +173,7 @@ struct HabitGridCell: View {
             .accessibilityAction(named: "Day Options") {
                 grid.open(habit, on: day)
             }
-            .background(day.background)
+            .background(day.background, in: .rect)
     }
 }
 

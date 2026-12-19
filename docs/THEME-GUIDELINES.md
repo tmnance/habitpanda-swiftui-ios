@@ -78,7 +78,7 @@ The panda's green on a pale green-gray page, with rounded type. Green means done
 | Small text | Dates, counts, footers, and a row's current choice | `#556259` | `#A2B0A4` |
 | Hairline | Between rows, in the grid and in a card | `#DCE4DA` | `#2A352C` |
 | Control border | An unchosen day, an unchosen grade, and Finish Up before it's filled | `#748378` | `#6E7D71` |
-| Weekend | A weekend's column on the grid | `#F2F6EF` | `#141B15` |
+| Weekend | A weekend's column on the grid, and in Recent Days on details | `#F2F6EF` | `#141B15` |
 | Today's column | Today's cells, on the grid and on details | `#DDEEDD` | `#1D3323` |
 | Today's date | The chip behind "Today" above its column, and the text on it | `#1F6B3A`, `#FFFFFF` on it | `#7FD494`, `#0B1A0F` on it |
 | Tint | Text that acts, the selected tab, and the iPhone's own controls. It's the app's `AccentColor` | `#1F6B3A` | `#7FD494` |
@@ -166,7 +166,7 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | Empty | A dot, in the dot's color | A ring, in the ring's color. Its line is about a tenth of its width |
 | Before the first check-in | Nothing | A ring, as for any empty today, or a day off's Z's on a weekday the habit skips |
 
-* **A weekend's column** has the weekend's fill, top to bottom.
+* **A weekend's column** has the weekend's fill, top to bottom, with square corners, in Recent Days too.
 * **Today's column** has today's fill, and its date is "Today" over its number, in bold on a filled chip.
 * **The same marks are used everywhere:** in Recent Days on details, on a tile in the day's options, beside a check-in on All Check-Ins, and in a toast.
 * **The day's answer among the tiles** is a tile filled with done, filled, with a ring around it. Among the values on details it's a filled value button.
@@ -201,7 +201,7 @@ As drawn at the default text size, in points.
 | A button and a chip | A capsule |
 | A tile, and a toast | 20. A toast is 28 at the accessibility sizes |
 | A value button | 16 |
-| The chip behind "Today" | 9 |
+| The chip behind "Today" | 9. On the Recent Days card it has 8 more of room above it, clear of the card's corner |
 
 * **A hairline** is 1 thick. **A control's border** is 1.5.
 * **A toast** is 12 from the screen's sides, with a shadow and a faint edge in the text color.
@@ -240,13 +240,13 @@ As drawn, in points. The text sizes are the iPhone's own for each style; the res
 
 ### App Icon
 
-Today's icon, redrawn: the panda's face in a black outline, with a check box over its lower right corner, on Bamboo's green. The outline, the cat's mouth, and the box are what make it the icon the App Store app has, so they stay. The face is new: round ears, tilted eye patches with round eyes, and an oval nose.
+Today's icon, redrawn: the panda's face in a black outline, with a check box over its lower right corner, on the pale green of today's column. The outline, the cat's mouth, and the box are what make it the icon the App Store app has, so they stay. The face is new: round ears, tilted eye patches with round eyes, and an oval nose.
 
 The icon is `HabitPandaSwiftUI/SupportFiles/AppIcon.icon`, an Icon Composer file, and it's the master: change it in Icon Composer (Xcode, Open Developer Tool). It holds two layers: the face (the ears, the head and its outline, the eye patches, the eyes, the nose, and the mouth) in front of the background, and the check box with its check in front of the face. Each layer is a square SVG of 1,024 points with no rounded corners, since the iPhone cuts the shape, drawn once for each look: default, dark, and tinted, which the iPhone also uses for clear. Icon Composer adds the glass, the shine, and the shadow, and makes every size from the one file.
 
 | Part | Color |
 | :---- | :---- |
-| Background | `#62C27E` at the top to `#1F6B3A` at the bottom |
+| Background | `#DDEEDD` at the top to `#B5D3BA` at the bottom |
 | Ears, eye patches, nose, mouth, and both outlines | `#14201A` |
 | Head, eyes, and the check | `#FFFFFF` |
 | Check box | `#1F8A43` |
@@ -255,7 +255,8 @@ The icon is `HabitPandaSwiftUI/SupportFiles/AppIcon.icon`, an Icon Composer file
 2. **The box is square,** 40 units with corners of 10.8, and the check is centered in it.
 3. **The dark look:** a background of `#1D2C21` to `#0B120D`, the ears and both outlines `#4B6152`, the head, the eyes, and the check `#E9F0E8`, the eye patches, the nose, and the mouth `#0B120D`, and the box as it is.
 4. **The tinted and clear looks** are drawn in grays, which the iPhone turns into its tint: the head, the eyes, and the check white, the eye patches, the nose, the mouth, and both outlines black, the ears a light gray (`#A0A0A0`) so they don't vanish on a dark Home Screen, and the box a dark gray (`#2A2A2A`) under the white check, so the check reads in every look.
-5. **Not chosen:** a panda looking over the bottom edge at a large check ("Peek"), the other drawing strongly liked, and a whole face with one ear a done mark.
+5. **Not chosen:** a panda looking over the bottom edge at a large check ("Peek"), the other drawing strongly liked, and a whole face with one ear a done mark. The background was first `#62C27E` to `#1F6B3A`, which the owner found too loud on the iPhone; three deeper or grayer greens were drawn beside the pale one and not chosen.
+6. **The launch screen's panda is the same drawing:** `launchPanda` in the asset catalog holds the two layers as one picture, from the default look in light and the dark look in dark, without the background, the glass, or the shadow. When the face or the check box changes in the icon, it changes there too.
 
 ---
 
@@ -263,7 +264,7 @@ The icon is `HabitPandaSwiftUI/SupportFiles/AppIcon.icon`, an Icon Composer file
 
 1. **The top bar's title and the tab bar's labels in SF Rounded.** Confirmed: the title is set per screen, and the tab bar stays in SF Pro (see Type).
 2. **A pressed cell and a pressed row.** `docs/UX.md` asks that every control show when it's pressed. It wasn't drawn: a control's fill, the text at 9 percent, is the starting point. Built on the grid: a pressed cell and a pressed habit's line take a control's fill, and a day whose options are open keeps it, with a border in the tint.
-3. **The launch screen.** Not drawn. The grid's color, so the first frame matches the first screen. Built: the launch screen is the grid role.
+3. **The launch screen.** Built: the icon's panda, with its check box, in the middle of the grid's color, so the first screen comes up on the same background. No name is under it.
 4. **The largest accessibility size on the screens not drawn at it:** the forms, All Check-Ins, Settings, Backup, and Reorder.
 5. **The colors on the iPhone itself,** in bright light and in a dark room. They've only been judged on a Mac's screen.
 6. **The icon's dark, tinted, and clear looks,** on the iPhone's Home Screen and in Settings' list, where it's 29 points and the face is small. A drawing with the eye patches, eyes, nose, and mouth a seventh larger was made for that size and not chosen. Built: all six looks were judged in Icon Composer's own renderer, and the default look on the simulator's Home Screen. They're still to be seen on the iPhone.
@@ -276,4 +277,4 @@ The icon is `HabitPandaSwiftUI/SupportFiles/AppIcon.icon`, an Icon Composer file
 4. Today's column gets a filled mark, a ring when it's empty, and "Today" on a chip.
 5. A toast takes the color of what it shows.
 6. Buttons become capsules: one filled main button on a screen, and tinted second buttons.
-7. The icon's gray background becomes Bamboo's green, its teal check box becomes green, and its face is redrawn.
+7. The icon's gray background becomes a pale green, its teal check box becomes green, and its face is redrawn.

@@ -18,7 +18,8 @@ struct HabitDetailsRecentDays: View {
         let name = habit.name
         ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 0) {
-                HabitGridHeader(days: days, metrics: metrics, base: .card)
+                // With room for today's chip to clear the card's rounded corner.
+                HabitGridHeader(days: days, metrics: metrics, base: .card, topRoom: 8)
                 HStack(spacing: 0) {
                     ForEach(days) { day in
                         HabitGridCell(
