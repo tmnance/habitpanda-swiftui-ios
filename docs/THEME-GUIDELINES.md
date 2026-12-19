@@ -1,6 +1,6 @@
 # HabitPanda Theme Guidelines
 
-**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, the toasts, and Current Focus, with the grid's ring on each row and Finish Up floating above the tab bar. The marks on other screens, the other screens, and the app icon are not.
+**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, the toasts, Current Focus, with the grid's ring on each row and Finish Up floating above the tab bar, and the app icon. The marks on other screens and the other screens are not.
 
 **What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, type, shapes, and marks. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
 
@@ -241,7 +241,7 @@ As drawn, in points. The text sizes are the iPhone's own for each style; the res
 
 Today's icon, redrawn: the panda's face in a black outline, with a check box over its lower right corner, on Bamboo's green. The outline, the cat's mouth, and the box are what make it the icon the App Store app has, so they stay. The face is new: round ears, tilted eye patches with round eyes, and an oval nose.
 
-The master drawing is `docs/app-icon.svg`: a square of 1,024 points with no rounded corners, since the iPhone cuts the shape, and one named layer for each part. The icon is built from it as layers in Apple's Icon Composer, which makes the iPhone's default, dark, tinted, and clear looks from one file.
+The icon is `HabitPandaSwiftUI/SupportFiles/AppIcon.icon`, an Icon Composer file, and it's the master: change it in Icon Composer (Xcode, Open Developer Tool). It holds two layers: the face (the ears, the head and its outline, the eye patches, the eyes, the nose, and the mouth) in front of the background, and the check box with its check in front of the face. Each layer is a square SVG of 1,024 points with no rounded corners, since the iPhone cuts the shape, drawn once for each look: default, dark, and tinted, which the iPhone also uses for clear. Icon Composer adds the glass, the shine, and the shadow, and makes every size from the one file.
 
 | Part | Color |
 | :---- | :---- |
@@ -252,8 +252,9 @@ The master drawing is `docs/app-icon.svg`: a square of 1,024 points with no roun
 
 1. **One line weight.** The head's outline and the box's are the same, 3.2 of the drawing's 120 units. The mouth's line is 2.6.
 2. **The box is square,** 40 units with corners of 10.8, and the check is centered in it.
-3. **The dark look as drawn:** a background of `#1D2C21` to `#0B120D`, ears and outlines `#4B6152`, the head `#E9F0E8`, and the box as it is. The tinted and clear looks were drawn only roughly. All three are the starting point in Icon Composer, not a specification.
-4. **Not chosen:** a panda looking over the bottom edge at a large check ("Peek"), the other drawing strongly liked, and a whole face with one ear a done mark.
+3. **The dark look:** a background of `#1D2C21` to `#0B120D`, the ears and both outlines `#4B6152`, the head, the eyes, and the check `#E9F0E8`, the eye patches, the nose, and the mouth `#0B120D`, and the box as it is.
+4. **The tinted and clear looks** are drawn in grays, which the iPhone turns into its tint: the head, the eyes, and the check white, the eye patches, the nose, the mouth, and both outlines black, the ears a light gray (`#A0A0A0`) so they don't vanish on a dark Home Screen, and the box a dark gray (`#2A2A2A`) under the white check, so the check reads in every look.
+5. **Not chosen:** a panda looking over the bottom edge at a large check ("Peek"), the other drawing strongly liked, and a whole face with one ear a done mark.
 
 ---
 
@@ -264,7 +265,7 @@ The master drawing is `docs/app-icon.svg`: a square of 1,024 points with no roun
 3. **The launch screen.** Not drawn. The grid's color, so the first frame matches the first screen. Built: the launch screen is the grid role.
 4. **The largest accessibility size on the screens not drawn at it:** the forms, All Check-Ins, Settings, Backup, and Reorder.
 5. **The colors on the iPhone itself,** in bright light and in a dark room. They've only been judged on a Mac's screen.
-6. **The icon's dark, tinted, and clear looks,** on the iPhone's Home Screen and in Settings' list, where it's 29 points and the face is small. A drawing with the eye patches, eyes, nose, and mouth a seventh larger was made for that size and not chosen.
+6. **The icon's dark, tinted, and clear looks,** on the iPhone's Home Screen and in Settings' list, where it's 29 points and the face is small. A drawing with the eye patches, eyes, nose, and mouth a seventh larger was made for that size and not chosen. Built: all six looks were judged in Icon Composer's own renderer, and the default look on the simulator's Home Screen. They're still to be seen on the iPhone.
 
 ## What Changes from the App as It Is
 

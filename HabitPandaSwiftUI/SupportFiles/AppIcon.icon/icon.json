@@ -1,0 +1,110 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.38431,0.76078,0.49412,1.00000",
+          "srgb:0.12157,0.41961,0.22745,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.11373,0.17255,0.12941,1.00000",
+          "srgb:0.04314,0.07059,0.05098,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Check box",
+      "layers": [
+        {
+          "name": "check-box",
+          "glass": true,
+          "image-name-specializations": [
+            {
+              "value": "check-box.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "check-box-dark.svg"
+            },
+            {
+              "appearance": "tinted",
+              "value": "check-box-tinted.svg"
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      },
+      "specular": true
+    },
+    {
+      "name": "Face",
+      "layers": [
+        {
+          "name": "face",
+          "glass": true,
+          "image-name-specializations": [
+            {
+              "value": "face.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "face-dark.svg"
+            },
+            {
+              "appearance": "tinted",
+              "value": "face-tinted.svg"
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      },
+      "specular": true
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ]
+  }
+}
