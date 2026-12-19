@@ -25,7 +25,7 @@ enum Theme {
     static let tileCorner: CGFloat = 20
     /// A toast's corner at the accessibility text sizes, where it's taller.
     static let tallToastCorner: CGFloat = 28
-    /// The shadow under what floats, the toast: the same in light and dark, so not a role.
+    /// The shadow under what floats, the toast and Finish Up: the same in light and dark, so not a role.
     static let floatingShadow = Color.black.opacity(0.28)
     /// The ring around the day's answer among the tiles: how far out it reaches, past a gap of 2, and how thick it is.
     static let answerRingOutset: CGFloat = 4.5

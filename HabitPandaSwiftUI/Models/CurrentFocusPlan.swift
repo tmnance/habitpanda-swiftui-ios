@@ -21,9 +21,12 @@ struct CurrentFocusPlan {
         case clear
     }
 
-    let focus: Focus
-    /// "Undo last finish" shows when a window was finished today and still exists.
+    private(set) var focus: Focus
+    /// Undo Last Finish shows when a window was finished today and still exists.
     let canUndo: Bool
+    /// Where Finish Up goes: the window after the one shown today, or today's first after yesterday's. Nil when
+    /// finishing ends the day.
+    let next: TimeWindow?
     let today: Date
     let yesterday: Date
 
@@ -56,6 +59,7 @@ struct CurrentFocusPlan {
                 habits, in: leftYesterday, on: yesterday, checkIns: checkIns, calendar: calendar)
             if let finishing = leftYesterday.last, !openYesterday.isEmpty {
                 focus = .wrapUpYesterday(finishing: finishing, habits: openYesterday)
+                next = Self.active(timeWindows, on: today, calendar: calendar).first
                 return
             }
         }
@@ -65,9 +69,52 @@ struct CurrentFocusPlan {
             focus = .window(
                 current,
                 habits: Self.openHabits(habits, in: [current], on: today, checkIns: checkIns, calendar: calendar))
+            next = leftToday.dropFirst().first
         } else {
             focus = .done
+            next = nil
         }
+    }
+
+    // MARK: - What it shows
+
+    /// The habits left in the window shown, in the habits' order.
+    var habits: [Habit] {
+        switch focus {
+        case .wrapUpYesterday(_, let habits), .window(_, let habits): habits
+        case .done: []
+        }
+    }
+
+    /// The window Finish Up finishes, nil when every window is.
+    var window: TimeWindow? {
+        switch focus {
+        case .wrapUpYesterday(let window, _), .window(let window, _): window
+        case .done: nil
+        }
+    }
+
+    var isForYesterday: Bool {
+        if case .wrapUpYesterday = focus { true } else { false }
+    }
+
+    /// The day the habits are checked in on.
+    var day: Date { isForYesterday ? yesterday : today }
+
+    /// Whether the other shows the same window on the same day, or is done too.
+    func showsTheSameWindow(as other: CurrentFocusPlan) -> Bool {
+        isForYesterday == other.isForYesterday && window?.persistentModelID == other.window?.persistentModelID
+    }
+
+    /// The same plan, listing `habits` in the window instead.
+    func listing(_ habits: [Habit]) -> CurrentFocusPlan {
+        var plan = self
+        switch focus {
+        case .wrapUpYesterday(let finishing, _): plan.focus = .wrapUpYesterday(finishing: finishing, habits: habits)
+        case .window(let window, _): plan.focus = .window(window, habits: habits)
+        case .done: break
+        }
+        return plan
     }
 
     /// The first day whose check-ins the plan reads: yesterday, less the longest cooldown, so a cooldown that started

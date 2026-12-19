@@ -281,18 +281,19 @@ Name and Target are enough to save. The rest have defaults and come after.
 * The habits are in one card, as on details. Each row has the name, with progress under it, and the grid's ring at the right edge. A tap on the ring checks in, as it does on the grid.
 * Finish Up names the time of day ("Finish Up Morning") and stays above the tab bar while the habits scroll under it. It's filled once nothing is left.
 * Undo Last Finish is after the last habit.
+* Built. A habit's name opens its details on this tab, so Back comes back, and a hold on its row opens the grid's day options (the same sheet). Wrapping up yesterday, the title is "Yesterday", with "3 left" under it, and Finish Up says "Finish Up Yesterday".
 
-**Also holds:** progress against the target on each row (Q14), without the habit's times of day (Q27). Tapping a habit's name opens its details; now the rows open nothing. Undo Last Finish, once something is finished today.
+**Also holds:** progress against the target on each row (Q14), without the habit's times of day (Q27). Tapping a habit's name opens its details. Undo Last Finish, once something is finished today.
 
 **States**
 
 | State | What it says |
 | :---- | :---- |
 | Habits left | The window and its habits, in the owner's order |
-| Nothing left in this window | That nothing is left, and where Finish Up goes next |
+| Nothing left in this window | That nothing is left, and where Finish Up goes next: "Nothing Left This Morning", over "Afternoon is next." or, for the day's last, "Finish Up ends the day." |
 | Wrapping up yesterday | That these are yesterday's. A check-in here goes to yesterday, and its toast says so |
-| Every window finished | That the day is finished, and either that everything is done or how many habits are left, with a button to All Habits (Q28). Now it adds "or your next window hasn't started yet", which can't happen: windows have no times |
-| No habits at all | The same as the empty grid: "No Habits Yet", with Add Habit, and nothing explaining what will show here. Now it says "You're all caught up for Morning!" |
+| Every window finished | That the day is finished, and either that everything is done or how many habits are left, with a button to All Habits (Q28): "2 Habits Are Left Today", over "Every time of day is finished. What's left is on All Habits.", or "All Done Today" |
+| No habits at all | The same as the empty grid: "No Habits Yet", with Add Habit, and nothing explaining what will show here |
 | Can't read the data | Keeps what it showed and says so |
 
 **Each type:** plain and pass or fail habits check in with one tap, and a pass or fail habit's tap is a pass. Grade and mood habits open their values. Missed and Day Off are in the day's options, reached by holding the row or from details.
@@ -355,7 +356,7 @@ Taps are counted from the tab's first screen. Typing, scrolling, and setting a t
 
 1. Tap today's cell on the grid, or Check In on Current Focus or details.
 2. The check-in is saved and shows at once. A toast names the habit and the day, with Undo.
-3. On Current Focus the row shows its mark for about a second, then leaves the list. Until it does, another tap on it does nothing, so a quick second tap can't check in the habit that takes its place. Undo brings it back to its place.
+3. On Current Focus the row shows its mark for about a second, then leaves the list. Until it does, another tap on it does nothing, so a quick second tap can't check in the habit that takes its place. Undo brings it back to its place. Built: its name fades while it waits. When it was the last of yesterday's habits, all of yesterday waits with it before Current Focus moves on to today; when it was the last of a window today, the window then says nothing is left, and Finish Up moves on. With VoiceOver, the focus goes to the habit that takes its place.
 
 Tapping a plain habit again adds another check-in, since it can be done more than once a day. Tapping a pass or fail habit that already has today's answer opens the day's options, to change it (Q21, as now).
 
@@ -450,7 +451,7 @@ They hold for any theme. Sizes are in points on the owner's screen, 402 × 874.
 1. **No text has a fixed size,** including the chart's labels and text inside buttons.
 2. **Nothing is cut off, squashed, or split mid-word** at the largest size. Side by side becomes stacked.
 3. **Every screen scrolls when it has to,** forms included.
-4. **The habit's name is never smaller than its details.** Now it is, on Current Focus.
+4. **The habit's name is never smaller than its details.**
 5. **Checked at three sizes:** the default, the largest standard size, and the largest accessibility size.
 
 ### VoiceOver, Color, and Motion
@@ -484,23 +485,23 @@ Title case for titles, buttons, and menu items. Sentences for everything else, w
 
 In the order they'd be noticed. Anything not listed stays.
 
-1. Current Focus and details check in with one tap and Undo, not through a menu (Q12).
+1. Current Focus and details check in with one tap and Undo, not through a menu (Q12). Built on Current Focus.
 2. Habit details is one page, as a grouped list. Delete Habit is at its end, the history is a screen of its own (Q13), and a grade or mood is recorded on the page itself (Q22).
-3. Progress shows beside the target (Q14). Built on the grid.
+3. Progress shows beside the target (Q14). Built on the grid and Current Focus.
 4. About becomes Settings (Q15), and "Snooze for today" becomes "Day Off" (Q16).
 5. Forms are sheets, and ask before discarding a change. The habit form is one row for each field, on one screen, and the reminder form is a short sheet.
 6. A new reminder starts with the habit's days.
 7. The first launch asks nothing. The permission comes with the first reminder, and a refusal is explained where it matters.
-8. Current Focus checks in with the grid's ring, and Finish Up stays above the tab bar. Its rows open the habit, and its empty states say what's true, including how many habits are left once the day is finished (Q28).
+8. Current Focus checks in with the grid's ring, and Finish Up stays above the tab bar. Its rows open the habit, and its empty states say what's true, including how many habits are left once the day is finished (Q28). Built.
 9. An empty today is a ring, an empty past day a dot, and the stripes before a habit's first check-in are gone (Q18). The grid says how many are left today (Q17). Built.
 10. All text grows, and nothing breaks at the largest size.
-11. VoiceOver goes habit by habit, with actions on each. Built on the grid.
+11. VoiceOver goes habit by habit, with actions on each. Built on the grid and Current Focus.
 12. A grade or mood habit can set the lowest value that counts toward its target (Q20), under Tracking (Q25). One below it still answers the day: the habit isn't left today, and its reminders stop.
 13. A grade, a mood, or a pass or miss replaces what its day has instead of adding to it (Q21). Built: the grid, Current Focus, and details all replace, with Undo, and the habit form limits these types to 7 a week.
 14. All Check-Ins is one card a month, with the mark and its word on each check-in. Delete Check-Ins is one sheet with the number on its button, and it asks once more (Q30).
 15. A toast is a card with the mark it recorded, in that mark's color. Built.
 16. Settings keeps About's order and adds the date of the last backup (Q31). Backup's buttons are in title case, and its note is shorter.
-17. With no habits, the grid and Current Focus say only "No Habits Yet", over Add Habit, and Reorder is dimmed until there are two habits. Built on the grid.
+17. With no habits, the grid and Current Focus say only "No Habits Yet", over Add Habit, and Reorder is dimmed until there are two habits. Built.
 
 ## What the Grid's Wireframes Were Scored On
 

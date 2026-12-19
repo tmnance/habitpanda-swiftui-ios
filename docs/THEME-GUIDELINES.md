@@ -1,6 +1,6 @@
 # HabitPanda Theme Guidelines
 
-**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, and the toasts. The marks on other screens, the other screens, and the app icon are not.
+**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, the toasts, and Current Focus, with the grid's ring on each row and Finish Up floating above the tab bar. The marks on other screens, the other screens, and the app icon are not.
 
 **What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, type, shapes, and marks. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
 

@@ -149,7 +149,7 @@ private struct HabitGridCell: View {
         // dates.
         Color.clear
             .frame(width: metrics.cellWidth, height: metrics.cellHeight)
-            .overlay { HabitGridMark(cell: cell, isToday: day.isToday, metrics: metrics) }
+            .overlay { HabitGridMark(cell: cell, asToday: day.isToday, metrics: metrics) }
             .background(isPressed || isOpen ? Color.controlFill : .clear)
             .border(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), width: 2)
             .contentShape(.rect)
@@ -177,10 +177,12 @@ private struct HabitGridCell: View {
 }
 
 /// What a cell shows for its day. Today's marks are filled, so today stands out by shape as well as by its column's
-/// color; an empty today is a ring, and an empty past day a dot.
-private struct HabitGridMark: View {
+/// color; an empty today is a ring, and an empty past day a dot. Current Focus draws the day it shows as today, at the
+/// end of each row.
+struct HabitGridMark: View {
     let cell: GridReport.Cell
-    let isToday: Bool
+    /// Drawn as today is: filled, and a ring when empty.
+    let asToday: Bool
     let metrics: GridMetrics
 
     var body: some View {
@@ -189,14 +191,14 @@ private struct HabitGridMark: View {
             counted(count) { check }
         case .missed(let count):
             counted(count) {
-                if isToday {
+                if asToday {
                     disc(.missed) { symbol("xmark", in: metrics.disc * 0.68, color: .grid) }
                 } else {
                     symbol("xmark", in: metrics.mark, color: .missed)
                 }
             }
         case .grade(let letter) where !letter.isEmpty:
-            if isToday {
+            if asToday {
                 disc(.doneFilled) {
                     Text(letter)
                         .font(.system(size: metrics.disc * 0.6, weight: .bold))
@@ -216,7 +218,7 @@ private struct HabitGridMark: View {
         case .dayOff:
             symbol("zzz", in: metrics.mark, color: .dayOff)
         case .empty, .beforeStart:
-            if isToday {
+            if asToday {
                 Circle()
                     .strokeBorder(.ring, lineWidth: metrics.disc / 10)
                     .frame(width: metrics.disc, height: metrics.disc)
@@ -229,7 +231,7 @@ private struct HabitGridMark: View {
     }
 
     @ViewBuilder private var check: some View {
-        if isToday {
+        if asToday {
             disc(.doneFilled) { symbol("checkmark", in: metrics.disc * 0.68, color: .onDoneFilled) }
         } else {
             symbol("checkmark", in: metrics.mark, color: .doneDrawn)
@@ -247,7 +249,7 @@ private struct HabitGridMark: View {
                         .monospacedDigit()
                         .foregroundStyle(.text)
                         .fixedSize()
-                        .offset(x: (isToday ? metrics.disc : metrics.mark) + 1)
+                        .offset(x: (asToday ? metrics.disc : metrics.mark) + 1)
                 }
             }
     }

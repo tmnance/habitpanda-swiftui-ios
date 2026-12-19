@@ -18,7 +18,7 @@ enum FeedbackAppState {
             timeWindows = try TimeWindow.getAll(context: context)
             reminders = try Reminder.getAll(context: context)
             checkInCount = try context.checkedCount(FetchDescriptor<CheckIn>())
-            todays = try CheckIn.forCurrentFocus(from: today, context: context)
+            todays = try CheckIn.onDay(today, calendar: calendar, context: context)
         } catch {
             // Its domain and code, without the row a store error can hold.
             let error = error as NSError

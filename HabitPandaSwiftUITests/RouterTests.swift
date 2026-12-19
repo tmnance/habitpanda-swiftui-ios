@@ -18,4 +18,17 @@ import Testing
         #expect(router.tab == .allHabits)
         #expect(router.path == NavigationPath([habit]))
     }
+
+    /// A habit deleted from details opened on Current Focus must not stay open there.
+    @Test func resetClosesWhatsOpenOnBothTabs() {
+        let habit = store.makeHabit()
+        let router = Router()
+        router.path.append(habit)
+        router.focusPath.append(habit)
+
+        router.reset()
+
+        #expect(router.path.isEmpty)
+        #expect(router.focusPath.isEmpty)
+    }
 }

@@ -35,14 +35,14 @@ import Testing
         MostRecentTimeWindowStore.Entry(date: day, timeWindowID: window.uuid!)
     }
 
-    /// Builds the plan as the view does: its check-ins come from Current Focus's own fetch.
+    /// Builds the plan from the check-ins it needs, which Current Focus reads with the grid's fetch.
     func plan(_ habits: [Habit], lastFinished: MostRecentTimeWindowStore.Entry?) throws -> CurrentFocusPlan {
         try store.save()
         let start = CurrentFocusPlan.checkInsStart(habits: habits, today: today, calendar: calendar)
         return CurrentFocusPlan(
             timeWindows: windows,
             habits: habits,
-            checkIns: try CheckIn.forCurrentFocus(from: start, context: store.context),
+            checkIns: try CheckIn.forGrid(from: start, context: store.context),
             mostRecent: lastFinished,
             today: today,
             calendar: calendar
@@ -106,6 +106,19 @@ import Testing
         let afterEvening = try plan(habits, lastFinished: entry(evening, on: today))
         #expect(shown(afterEvening) == "done")
         #expect(afterEvening.canUndo)
+    }
+
+    /// What Finish Up moves to, which "Nothing left" names: the next window today, none after the last, and today's
+    /// first after yesterday's wrap-up.
+    @Test func eachPlanKnowsWhereFinishUpGoesNext() throws {
+        let habits = [habit("Anytime")]
+
+        #expect(try plan(habits, lastFinished: entry(evening, on: yesterday)).next?.name == "Afternoon")
+        #expect(try plan(habits, lastFinished: entry(afternoon, on: today)).next == nil)
+        let wrapUp = try plan(habits, lastFinished: nil)
+        #expect(wrapUp.isForYesterday)
+        #expect(wrapUp.next?.name == "Morning")
+        #expect(try plan(habits, lastFinished: entry(evening, on: today)).next == nil)
     }
 
     @Test func windowsInactiveTodayAreSkipped() throws {

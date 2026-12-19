@@ -122,7 +122,8 @@ extension CheckIn {
 
     // MARK: - Named queries, each for one screen
 
-    /// The All Habits grid's check-ins: every habit's, from the first day shown on, newest first.
+    /// The grid's check-ins: every habit's, from the first day shown on, newest first. Current Focus reads these too,
+    /// from the earlier of a week ago and yesterday less the longest cooldown.
     static func forGrid(from startDate: Date, context: ModelContext) throws -> [CheckIn] {
         let descriptor = FetchDescriptor<CheckIn>(
             predicate: #Predicate { $0.checkInDate >= startDate },
@@ -131,16 +132,6 @@ extension CheckIn {
             return try context.fetch(descriptor)
         } catch {
             Logger.persistence.failure("Couldn't fetch the grid's check-ins", error)
-            throw error
-        }
-    }
-
-    /// Current Focus's check-ins: every habit's, from `startDate` on (yesterday, less the longest cooldown).
-    static func forCurrentFocus(from startDate: Date, context: ModelContext) throws -> [CheckIn] {
-        do {
-            return try context.fetch(FetchDescriptor<CheckIn>(predicate: #Predicate { $0.checkInDate >= startDate }))
-        } catch {
-            Logger.persistence.failure("Couldn't fetch Current Focus's check-ins", error)
             throw error
         }
     }
@@ -179,7 +170,7 @@ extension CheckIn {
             sortBy: [SortDescriptor(\.createdAt)])
     }
 
-    /// One day's check-ins of every habit, for the reminders still to come that day.
+    /// One day's check-ins of every habit: for the reminders still to come that day, and for a feedback note.
     static func onDay(_ day: Date, calendar: Calendar, context: ModelContext) throws -> [CheckIn] {
         let start = calendar.startOfDay(for: day)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start

@@ -3,7 +3,8 @@ import SwiftData
 import SwiftUI
 
 /// The All Habits grid's state, and what its cells, titles, and day sheet do. A class, so every row holds the same
-/// reference: a check-in then redraws only the cell it changed, and the taps can be tested.
+/// reference: a check-in then redraws only the cell it changed, and the taps can be tested. Current Focus has one of
+/// its own (`CurrentFocusModel`), for its rings and the day's options.
 @Observable
 final class HabitGridModel {
     /// The day whose options are open.
@@ -17,6 +18,9 @@ final class HabitGridModel {
     var openDay: OpenDay?
     var habitToEdit: Habit?
     var toast: FancyToast?
+    /// Called with the check-ins each time they're read, for a screen that builds more from them, as Current Focus
+    /// does: `afterAdding` when a check-in or a day off was just added.
+    @ObservationIgnored var didRead: ((_ checkIns: [CheckIn], _ afterAdding: Bool) -> Void)?
 
     @ObservationIgnored private var habits: [Habit] = []
     @ObservationIgnored private var days: [GridDay] = []
@@ -54,15 +58,18 @@ final class HabitGridModel {
     }
 
     /// When the check-ins can't be read, the grid keeps what it showed and says so, rather than show none.
-    private func reload(context: ModelContext) {
+    private func reload(context: ModelContext, afterAdding: Bool = false) {
         guard let start = days.first?.date else { return }
+        let checkIns: [CheckIn]
         do {
-            report = GridReport(
-                habits: habits, checkIns: try CheckIn.forGrid(from: start, context: context), startDate: start,
-                dayCount: days.count, calendar: calendar)
+            checkIns = try CheckIn.forGrid(from: start, context: context)
         } catch {
             fail(.couldNotLoad(error))
+            return
         }
+        report = GridReport(
+            habits: habits, checkIns: checkIns, startDate: start, dayCount: days.count, calendar: calendar)
+        didRead?(checkIns, afterAdding)
     }
 
     // MARK: - Taps
@@ -71,9 +78,14 @@ final class HabitGridModel {
     /// habit's today, to choose the value. So does a pass or fail habit's today once it has an answer, since another
     /// pass would change nothing, and changing it to a miss is a choice.
     func tap(_ habit: Habit, on day: GridDay, context: ModelContext) {
+        tap(habit, on: day, checksInAtOnce: day.isToday, context: context)
+    }
+
+    /// The same, for a day that checks in at once as today does: the day Current Focus shows, yesterday's too.
+    func tap(_ habit: Habit, on day: GridDay, checksInAtOnce: Bool, context: ModelContext) {
         let type = habit.checkInType
         let isAnswered = type.holdsOneAnswerADay && report.row(for: habit).hasCheckIn(day.offset)
-        if day.isToday, !type.asksForValue, !isAnswered {
+        if checksInAtOnce, !type.asksForValue, !isAnswered {
             checkIn(habit, on: day, value: type.doneValue, context: context)
         } else {
             open(habit, on: day)
@@ -140,7 +152,7 @@ final class HabitGridModel {
             return
         }
         openDay = nil
-        finish(context: context)
+        finish(context: context, afterAdding: true)
         toast = .recorded(type, value: value, habit: habit.name, on: day.date, today: today, calendar: calendar) {
             [weak self] in
             self?.undo(added, of: habit, context: context)
@@ -166,9 +178,9 @@ final class HabitGridModel {
     /// The last day shown, which is today.
     private var today: Date { days.last?.date ?? .now }
 
-    private func finish(context: ModelContext) {
+    private func finish(context: ModelContext, afterAdding: Bool = false) {
         // The day may be done, which silences its remaining reminders, or be open again.
         refreshReminders()
-        reload(context: context)
+        reload(context: context, afterAdding: afterAdding)
     }
 }

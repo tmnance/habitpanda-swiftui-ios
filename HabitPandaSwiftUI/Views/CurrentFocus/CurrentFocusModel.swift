@@ -1,0 +1,191 @@
+import Observation
+import SwiftData
+import SwiftUI
+
+/// Current Focus's state, and what its rows and Finish Up do. Its check-ins, its rings, and the day's options are the
+/// grid's: it has a `HabitGridModel` of its own, over the days it needs, the last 7 for progress and yesterday less the
+/// longest cooldown for the plan, and builds the plan from the check-ins that one reads. A class, so the rows hold one
+/// reference and the taps can be tested.
+@Observable
+final class CurrentFocusModel {
+    let grid: HabitGridModel
+    /// What the screen shows. For a moment after a check-in it also shows the habits just done, with their marks, so
+    /// a quick second tap can't land on the habit that moves up into a done one's place.
+    private(set) var plan: CurrentFocusPlan?
+    /// The habits shown that are done and about to leave. A tap on one does nothing.
+    private(set) var leaving: Set<PersistentIdentifier> = []
+    /// The days the grid's model holds, through today.
+    private(set) var days: [GridDay] = []
+
+    /// What's true now, which `plan` becomes once the habits just done have left.
+    @ObservationIgnored private var latest: CurrentFocusPlan?
+    @ObservationIgnored private var timeWindows: [TimeWindow] = []
+    @ObservationIgnored private var habits: [Habit] = []
+    @ObservationIgnored private var checkIns: [CheckIn] = []
+    /// What a load brought, kept until its check-ins are read, so a read that fails leaves the plan, its check-ins,
+    /// and its days as they were.
+    @ObservationIgnored private var loaded: (timeWindows: [TimeWindow], habits: [Habit], days: [GridDay])?
+    @ObservationIgnored private var settling: Task<Void, Never>?
+    @ObservationIgnored private let store: MostRecentTimeWindowStore
+    @ObservationIgnored private let calendar: Calendar
+    @ObservationIgnored private let leaveAfter: Duration
+
+    init(
+        calendar: Calendar = .current,
+        store: MostRecentTimeWindowStore = .shared,
+        leaveAfter: Duration = .seconds(1),
+        refreshReminders: @escaping () -> Void = { ReminderNotificationService.refreshNotificationsForAllReminders() }
+    ) {
+        grid = HabitGridModel(calendar: calendar, refreshReminders: refreshReminders)
+        self.calendar = calendar
+        self.store = store
+        self.leaveAfter = leaveAfter
+        grid.didRead = { [weak self] checkIns, afterAdding in
+            self?.read(checkIns, afterAdding: afterAdding)
+        }
+    }
+
+    /// Reads the check-ins and builds the plan: on appear, on a new day, and when the habits or time windows change.
+    /// When the check-ins can't be read, the screen keeps what it showed and says so.
+    func load(timeWindows: [TimeWindow], habits: [Habit], today: Date = .today, context: ModelContext) {
+        let today = calendar.startOfDay(for: today)
+        let weekAgo = calendar.date(byAdding: .day, value: -6, to: today) ?? today
+        let start = min(weekAgo, CurrentFocusPlan.checkInsStart(habits: habits, today: today, calendar: calendar))
+        let days = GridDay.days(from: start, through: today, calendar: calendar)
+        loaded = (timeWindows, habits, days)
+        grid.load(habits: habits, days: days, context: context)
+    }
+
+    private func read(_ checkIns: [CheckIn], afterAdding: Bool) {
+        if let loaded {
+            timeWindows = loaded.timeWindows
+            habits = loaded.habits
+            if days != loaded.days {
+                days = loaded.days
+            }
+            self.loaded = nil
+        }
+        self.checkIns = checkIns
+        rebuild(holdingWhatsDone: afterAdding)
+    }
+
+    // MARK: - What it shows
+
+    /// The column of the day shown: today, or yesterday while wrapping it up.
+    var day: GridDay? {
+        guard let plan else { return nil }
+        return plan.isForYesterday ? days.dropLast().last : days.last
+    }
+
+    /// How many habits are left in the window shown, not counting those just done.
+    var left: Int {
+        (plan?.habits.count ?? 0) - leaving.count
+    }
+
+    // MARK: - Taps
+
+    /// A tap on a habit's ring checks it in on the day shown, yesterday's too; a grade or mood habit, or one already
+    /// answered, opens the day's options.
+    func tap(_ habit: Habit, context: ModelContext) {
+        guard let day, !leaving.contains(habit.persistentModelID) else { return }
+        grid.tap(habit, on: day, checksInAtOnce: true, context: context)
+    }
+
+    /// A hold on a habit's row opens the day's options.
+    func open(_ habit: Habit) {
+        guard let day, !leaving.contains(habit.persistentModelID) else { return }
+        grid.open(habit, on: day)
+    }
+
+    /// Finishes the window shown and moves on, without asking, with Undo in its toast. The Undo puts back what was
+    /// finished before, which isn't always one window back: wrapping up yesterday finishes all of yesterday at once.
+    func finishUp() {
+        guard let plan, let window = plan.window, let id = window.uuid else { return }
+        let before = store.getMostRecent()
+        store.markCompleted(timeWindowID: id, on: plan.day)
+        rebuild(holdingWhatsDone: false)
+        grid.toast = .done("Finished Up", plan.isForYesterday ? "Yesterday" : window.displayName) { [weak self] in
+            self?.store.restore(before)
+            self?.rebuild(holdingWhatsDone: false)
+        }
+    }
+
+    /// Goes back one window, at any time later in the day.
+    func undoLastFinish() {
+        guard let entry = store.getMostRecent(),
+            let undo = CurrentFocusPlan.undo(entry, timeWindows: timeWindows, calendar: calendar)
+        else { return }
+
+        if case .backTo(let previous, let day) = undo, let previousID = previous.uuid {
+            store.markCompleted(timeWindowID: previousID, on: day)
+            rebuild(holdingWhatsDone: false)
+            grid.toast = .undone("Back to \(previous.displayName).")
+        } else {
+            store.reset()
+            rebuild(holdingWhatsDone: false)
+            grid.toast = .undone("No time of day is finished.")
+        }
+    }
+
+    // MARK: - Building the plan
+
+    /// After a check-in or a day off, the habits it took off the list stay shown for a moment, where they were. When
+    /// it moved Current Focus on to another window, the whole window stays for that moment, every habit in it done.
+    private func rebuild(holdingWhatsDone holds: Bool) {
+        guard let today = days.last?.date else { return }
+        let fresh = CurrentFocusPlan(
+            timeWindows: timeWindows, habits: habits, checkIns: checkIns, mostRecent: store.getMostRecent(),
+            today: today, calendar: calendar)
+        latest = fresh
+        guard holds, let shown = plan, !shown.habits.isEmpty else {
+            show(fresh)
+            return
+        }
+        if fresh.showsTheSameWindow(as: shown) {
+            let freshIDs = Set(fresh.habits.map(\.persistentModelID))
+            let done = Set(shown.habits.map(\.persistentModelID)).subtracting(freshIDs)
+            guard !done.isEmpty else {
+                show(fresh)
+                return
+            }
+            leaving = done
+            plan = fresh.listing(Self.inOrder(habits, keeping: freshIDs.union(done)))
+        } else {
+            leaving = Set(shown.habits.map(\.persistentModelID))
+        }
+        settling?.cancel()
+        settling = Task { [weak self, leaveAfter] in
+            try? await Task.sleep(for: leaveAfter)
+            guard !Task.isCancelled else { return }
+            self?.settle()
+        }
+    }
+
+    /// The habits just done leave the list.
+    func settle() {
+        guard let latest else { return }
+        show(latest)
+    }
+
+    private func show(_ plan: CurrentFocusPlan) {
+        settling?.cancel()
+        settling = nil
+        self.plan = plan
+        leaving = []
+    }
+
+    /// The habits whose IDs are `kept`, in the habits' order.
+    static func inOrder(_ habits: [Habit], keeping kept: Set<PersistentIdentifier>) -> [Habit] {
+        habits.filter { kept.contains($0.persistentModelID) }
+    }
+
+    /// Where VoiceOver goes when the habit it's on leaves the list: the habit that takes its place, or else the one
+    /// before it. Nil when none is left.
+    static func neighbor(
+        of habit: PersistentIdentifier, in shown: [PersistentIdentifier], keeping kept: [PersistentIdentifier]
+    ) -> PersistentIdentifier? {
+        guard let index = shown.firstIndex(of: habit) else { return nil }
+        let kept = Set(kept)
+        return shown[(index + 1)...].first(where: kept.contains) ?? shown[..<index].last(where: kept.contains)
+    }
+}

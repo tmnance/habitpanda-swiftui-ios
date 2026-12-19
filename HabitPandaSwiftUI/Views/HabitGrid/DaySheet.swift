@@ -1,10 +1,11 @@
 import SwiftData
 import SwiftUI
 
-/// One day's options for a habit, from the grid, as tiles that show the mark each leaves: Check In, or a grade or mood
-/// habit's five values; Missed, for a pass or fail habit; and Day Off, which says why when it can't be tapped. Then the
-/// day's check-ins, each with Remove. The day's answer is a filled tile with a ring. Every action closes the sheet, and
-/// its toast shows on the grid. The sheet is as tall as what it holds, and scrolls when that's more than the screen.
+/// One day's options for a habit, from the grid or Current Focus, as tiles that show the mark each leaves: Check In, or
+/// a grade or mood habit's five values; Missed, for a pass or fail habit; and Day Off, which says why when it can't be
+/// tapped. Then the day's check-ins, each with Remove. The day's answer is a filled tile with a ring. Every action
+/// closes the sheet, and its toast shows on the screen it came from. The sheet is as tall as what it holds, and scrolls
+/// when that's more than the screen.
 struct DaySheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

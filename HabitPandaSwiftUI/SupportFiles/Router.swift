@@ -24,9 +24,13 @@ final class Router {
     var tab = AppTab.allHabits
     /// What's open on the All Habits tab.
     var path = NavigationPath()
+    /// What's open on the Current Focus tab: a habit's details, opened from its row.
+    var focusPath = NavigationPath()
 
+    /// Back to each tab's first screen, as after a habit is deleted, whichever tab showed it.
     func reset() {
         path = NavigationPath()
+        focusPath = NavigationPath()
     }
 
     /// Shows the habit's details, from whichever tab is showing.

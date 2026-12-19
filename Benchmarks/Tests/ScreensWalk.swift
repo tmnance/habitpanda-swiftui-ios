@@ -3,7 +3,7 @@ import XCTest
 /// Opens every screen of the HabitPanda that scripts/screens.sh installed and saves a screenshot of each, for
 /// `make screens`. The script sets the simulator's appearance and text size between runs, and each run seeds the
 /// same synthetic data, so runs before and after a change show the same thing. The walk only looks: every menu,
-/// sheet, form, and alert it opens, it closes without acting. Its one exception is at the end, where it shows three
+/// sheet, form, and alert it opens, it closes without acting. Its one exception is at the end, where it shows four
 /// toasts and undoes each at once.
 @MainActor
 final class ScreensWalk: XCTestCase {
@@ -45,7 +45,7 @@ final class ScreensWalk: XCTestCase {
         XCTAssertTrue(dayOff.waitForExistence(timeout: 5), "the habit's actions")
         capture("02-grid-habit-actions")
         dismissMenu(until: dayOff)
-        // The Check In menus on details and Current Focus still say it this way.
+        // The Check In menu on details still says it this way.
         let snooze = app.buttons["Snooze for today"]
 
         cell("Meditate", yesterday).tap()
@@ -111,11 +111,11 @@ final class ScreensWalk: XCTestCase {
         back()
 
         tab("Current Focus")
-        let checkIn = app.buttons["Check In!"].firstMatch
-        capture("19-focus", after: checkIn)
-        checkIn.tap()
-        capture("20-focus-checkin-menu", after: snooze)
-        dismissMenu(until: snooze)
+        let focusRow = app.buttons.matching(identifier: "focusRow").firstMatch
+        capture("19-focus", after: focusRow)
+        focusRow.press(forDuration: 1)
+        capture("20-focus-day-options", after: app.buttons["Day Off"])
+        closeSheet()
         tab("All Habits")
 
         // A check-in, a day off, and a removal, each undone, so the data is as seeded again.
@@ -137,6 +137,24 @@ final class ScreensWalk: XCTestCase {
             tap(remove)
             capture("23-toast-removed", after: app.buttons["Undo"])
         }
+
+        // A check-in from Current Focus, whose toast shows above Finish Up.
+        tab("Current Focus")
+        let undo = app.buttons["Undo"]
+        if undo.exists {
+            // The last toast, from the grid, would be taken for this one.
+            XCTAssertTrue(undo.waitForNonExistence(timeout: 10), "the grid's toast closes")
+        }
+        // The ring is at the row's end, and the row is one element.
+        focusRow.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        // A grade or mood opens its values instead. Waiting for them first would let the toast time out.
+        if !undo.waitForExistence(timeout: 3) {
+            for value in ["Great", "A"] where app.buttons[value].exists {
+                app.buttons[value].tap()
+                break
+            }
+        }
+        toast("24-toast-focus")
     }
 
     // MARK: - Steps

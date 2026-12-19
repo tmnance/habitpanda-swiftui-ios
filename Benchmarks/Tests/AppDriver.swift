@@ -55,7 +55,7 @@ struct AppDriver {
 
     func openCurrentFocus() {
         tab("Current Focus")
-        XCTAssertTrue(app.buttons["Check In!"].firstMatch.waitForExistence(timeout: 10), "Current Focus's habits")
+        XCTAssertTrue(focusRows.firstMatch.waitForExistence(timeout: 10), "Current Focus's habits")
     }
 
     func openAllHabits() {
@@ -63,12 +63,22 @@ struct AppDriver {
         waitForGrid()
     }
 
-    /// Checks in the first habit Current Focus offers, which then leaves the list.
+    /// Checks in the first habit Current Focus shows, with a tap on its ring, and a value in the day's options when the
+    /// habit asks for one. Waits for the habit to leave the list, which it does a second after, by design.
     func checkInFromCurrentFocus() {
-        let button = app.buttons["Check In!"].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "a habit to check in")
-        button.tap()
-        chooseDayAndValue()
+        let row = focusRows.firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "a habit to check in")
+        let name = row.label
+        // The ring is at the row's end, and the row is one element.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        // The check-in's toast, or a mood's or a grade's values, whichever the habit brings.
+        let next = app.buttons.matching(NSPredicate(format: "label IN %@", ["Undo", "Great", "A"])).firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 10), "the check-in or the habit's values")
+        if next.label != "Undo" {
+            next.tap()
+        }
+        let done = focusRows.matching(NSPredicate(format: "label == %@", name)).firstMatch
+        XCTAssertTrue(done.waitForNonExistence(timeout: 10), "the habit leaves the list")
     }
 
     /// Checks in by tapping the habit's cell for today, and waits for the cell to show it.
@@ -96,6 +106,9 @@ struct AppDriver {
         waitForGrid()
     }
 
+    /// Current Focus's habits, each one element.
+    private var focusRows: XCUIElementQuery { app.buttons.matching(identifier: "focusRow") }
+
     private var habitTitle: XCUIElement {
         // Its days' labels start with the name, and the title's ends with it.
         app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", habitName)).firstMatch
@@ -108,19 +121,5 @@ struct AppDriver {
     private func tab(_ name: String) {
         let tabBarButton = app.tabBars.buttons[name]
         (tabBarButton.exists ? tabBarButton : app.buttons[name].firstMatch).tap()
-    }
-
-    /// Picks today (or yesterday, when Current Focus is wrapping up yesterday), then a value if the habit asks for
-    /// one, and waits for the menu to close.
-    private func chooseDayAndValue() {
-        let today = app.buttons["Today"].firstMatch
-        let day = today.waitForExistence(timeout: 5) ? today : app.buttons["Yesterday"].firstMatch
-        XCTAssertTrue(day.exists, "a day to check in")
-        day.tap()
-        for value in ["😄", "A", "✅"] where app.buttons[value].firstMatch.waitForExistence(timeout: 0.5) {
-            app.buttons[value].firstMatch.tap()
-            break
-        }
-        XCTAssertTrue(day.waitForNonExistence(timeout: 5), "the menu closes")
     }
 }
