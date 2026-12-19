@@ -85,7 +85,7 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 **Always shows, at every text size and scroll position**
 * The habit's name, on every row.
 * Today's column, when the screen opens, and which column is today.
-* The date of every column, pinned while the rows scroll.
+* The date of every column, pinned while the rows scroll: the weekday over the day's number, with "Today" for today. The 1st, and the first day shown, have the month in place of the weekday.
 * What each visible day holds, without opening it.
 * Add Habit.
 
@@ -108,8 +108,8 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | Missed | Pass or fail habits only |
 | A grade, A to F | One a day (Q21). One too low to count looks the same (Q23) |
 | A mood, one of five | The same |
-| Day off | Taken by hand, a weekday the habit isn't active on, or a cooldown day after a check-in. All three look the same |
-| Empty, today | The one to act on: a ring, for every type of habit, including one never checked in. Now it looks like an empty past day |
+| Day off | Taken by hand, a weekday the habit isn't active on, or a cooldown day after a check-in. All three look the same. Today is one on such a weekday even for a habit never checked in, so the rings agree with "left today" |
+| Empty, today | The one to act on: a ring, for every type of habit, including one never checked in, on a day it's active. Now it looks like an empty past day |
 | Empty, a past day | A dot. Not done, and not marked as missed |
 | Before the habit's first check-in | Nothing at all. Reads as "not started", never as missed |
 | Pressed, and open | While a finger is on it, and while its options are open |

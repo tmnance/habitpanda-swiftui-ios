@@ -75,6 +75,23 @@ import Testing
         #expect(daysOff(startsBefore) == [0, 6, 7, 13])
     }
 
+    /// A habit that isn't due today has a day off today even before its first check-in, so today's rings agree with
+    /// "left today". The days before today still show nothing.
+    @Test func todayIsADayOffForAHabitNotYetStartedThatIsNotDue() {
+        // Day 0 is a Sunday, and day 6, the last shown, a Saturday.
+        let weekdays = store.makeHabit(name: "Weekdays", activeDays: Array(1...5))
+        let everyDay = store.makeHabit(name: "Every day")
+
+        let onSaturday = report([weekdays, everyDay])
+        #expect(onSaturday.row(for: weekdays).cell(6) == .dayOff)
+        #expect(onSaturday.row(for: weekdays).noDayOff(6) == .notOneOfItsDays)
+        #expect((0..<6).allSatisfy { onSaturday.row(for: weekdays).cell($0) == .beforeStart })
+        #expect(onSaturday.row(for: everyDay).cell(6) == .beforeStart)
+
+        let onFriday = report([weekdays], days: 6)
+        #expect((0..<6).allSatisfy { onFriday.row(for: weekdays).cell($0) == .beforeStart })
+    }
+
     @Test func cooldownDaysFollowTheLatestCheckInThatIsNotADayOff() {
         let habit = store.makeHabit()
         habit.checkInCooldownDays = 2

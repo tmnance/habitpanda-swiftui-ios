@@ -102,12 +102,17 @@ import Testing
         #expect(try status(coolingDown).why == "Cooling down until tomorrow.")
     }
 
-    @Test func nothingYetBeforeTheFirstCheckIn() throws {
-        let habit = makeHabit(.success, activeDays: Array(1...5))
-        // Saturday isn't one of its days, but before the first check-in nothing is off.
-        let status = try status(habit)
-        #expect(status.words == "Nothing yet today")
-        #expect(status.why == nil)
+    /// Before the first check-in, today is open on a day the habit is active, and a day off on one it isn't, as on the
+    /// grid. Today is a Saturday.
+    @Test func todayBeforeTheFirstCheckIn() throws {
+        let weekends = try status(makeHabit(.success, activeDays: [0, 6]))
+        #expect(weekends.words == "Nothing yet today")
+        #expect(weekends.why == nil)
+
+        let weekdays = try status(makeHabit(.success, activeDays: Array(1...5)))
+        #expect(weekdays.words == "Day off today")
+        #expect(weekdays.why == "Saturday isn't one of its days, so it's a day off.")
+        #expect(weekdays.buttons == .checkInAndDayOptions)
     }
 
     // MARK: - Delete

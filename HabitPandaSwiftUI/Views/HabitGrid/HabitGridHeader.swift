@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The dates above the columns: pinned on the grid while the rows scroll, and above a habit's recent days on details.
-/// Today's says "Today" on a filled chip.
+/// Each is the weekday over the day's number, with the month in place of the weekday where one starts. Today's says
+/// "Today" on a filled chip.
 struct HabitGridHeader: View {
     let days: [GridDay]
     let metrics: GridMetrics
@@ -11,26 +12,26 @@ struct HabitGridHeader: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(days) { day in
-                Group {
-                    if day.isToday {
-                        Text(day.header)
-                            .bold()
-                            .foregroundStyle(.onTodayDate)
-                            .padding(.vertical, 3)
-                            .frame(width: metrics.cellWidth - 4)
-                            .background(.todayDate, in: .rect(cornerRadius: 9))
-                    } else {
-                        Text(day.header)
-                            .foregroundStyle(.smallText)
-                    }
+                VStack(spacing: 0) {
+                    Text(day.heading)
+                        .font(.caption.weight(day.isToday ? .bold : day.namesMonth ? .semibold : .regular))
+                        .foregroundStyle(day.isToday ? .onTodayDate : day.namesMonth ? .text : .smallText)
+                    Text(day.number)
+                        .font(.body.weight(day.isToday ? .bold : .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(day.isToday ? .onTodayDate : .text)
                 }
-                .font(.caption)
-                .monospacedDigit()
-                .multilineTextAlignment(.center)
+                .padding(.vertical, 3)
+                .frame(width: metrics.cellWidth - 4)
+                .background(day.isToday ? .todayDate : .clear, in: .rect(cornerRadius: 9))
+                .padding(.vertical, 2)
                 .frame(width: metrics.cellWidth)
                 .frame(minHeight: Constants.minTappableDimension, maxHeight: .infinity)
                 // Today's column takes its fill below the chip.
                 .background(day.isToday ? .clear : day.background)
+                // The whole date, since the column shows only part of it.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(day.title)
             }
         }
         .fixedSize(horizontal: false, vertical: true)

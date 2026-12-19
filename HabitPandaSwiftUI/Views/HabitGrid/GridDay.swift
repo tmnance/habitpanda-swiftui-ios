@@ -6,7 +6,12 @@ struct GridDay: Equatable, Identifiable {
     let offset: Int
     let date: Date
     let isToday: Bool
-    let header: String
+    /// Above the day's number over its column: the weekday, "Today", or the month where one starts.
+    let heading: String
+    /// The day of the month, over its column.
+    let number: String
+    /// Whether the heading is the month. The 1st has it, and the first day shown, so there's always one to scroll to.
+    let namesMonth: Bool
     /// How VoiceOver says the day.
     let spoken: String
     /// The day at the top of its options: "Today, Tuesday, March 10", "Yesterday, Monday, March 9", or "Wednesday,
@@ -18,21 +23,6 @@ struct GridDay: Equatable, Identifiable {
 
     var id: Int { offset }
 
-    private static let headerFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.locale = .current
-        df.dateFormat = "EEE'\n'M'/'d"
-        return df
-    }()
-
-    /// Today's column says "Today" in place of the weekday.
-    private static let todayHeaderFormatter: DateFormatter = {
-        let df = DateFormatter()
-        df.locale = .current
-        df.dateFormat = "'Today\n'M'/'d"
-        return df
-    }()
-
     /// The days from `start` through `today`, each at the start of the day.
     static func days(from start: Date, through today: Date, calendar: Calendar) -> [GridDay] {
         let last = calendar.dateComponents([.day], from: start, to: today).day ?? 0
@@ -42,11 +32,16 @@ struct GridDay: Equatable, Identifiable {
             guard let date = calendar.date(byAdding: .day, value: offset, to: start) else { return nil }
             let isToday = offset == last
             let relative = isToday ? "Today, " : offset == last - 1 ? "Yesterday, " : ""
+            let dayOfMonth = calendar.component(.day, from: date)
+            let namesMonth = !isToday && (dayOfMonth == 1 || offset == 0)
             return GridDay(
                 offset: offset,
                 date: date,
                 isToday: isToday,
-                header: (isToday ? todayHeaderFormatter : headerFormatter).string(from: date),
+                heading: isToday
+                    ? "Today" : date.formatted(namesMonth ? style.month(.abbreviated) : style.weekday(.abbreviated)),
+                number: dayOfMonth.formatted(),
+                namesMonth: namesMonth,
                 spoken: isToday ? "today" : date.formatted(.dateTime.weekday(.wide).month(.wide).day()),
                 title: relative + date.formatted(style.weekday(.wide).month(.wide).day()),
                 shortTitle: relative + date.formatted(style.weekday(.abbreviated).month(.abbreviated).day()),

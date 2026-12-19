@@ -206,7 +206,7 @@ struct HabitGridMark: View {
                 }
             } else {
                 Text(letter)
-                    .font(.title3.weight(.semibold))
+                    .font(.body)
                     .foregroundStyle(.text)
             }
         case .mood(let emoji) where !emoji.isEmpty:

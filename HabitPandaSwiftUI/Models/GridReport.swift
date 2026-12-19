@@ -85,7 +85,7 @@ struct GridReport {
         var firstCheckInOffset: Int?
         /// The shown days with a day off taken by hand.
         var taken: Set<Int> = []
-        /// The shown days the habit skips, from the day after its first check-in.
+        /// The shown days the habit skips, from the day after its first check-in, and today whether or not it has one.
         var skipped: Set<Int> = []
         /// The days of the cooldown after the latest check-in, as shown days: it can run past today.
         var cooldown: ClosedRange<Int>?
@@ -228,14 +228,14 @@ struct GridReport {
         }
 
         let startWeekday = DayOfWeek.convertWeekdayToOffset(calendar.component(.weekday, from: startDate))
+        let today = dayCount - 1
         for habit in habits {
-            guard var row = rows[habit.persistentModelID], let firstCheckInOffset = row.firstCheckInOffset else {
-                continue
-            }
-            // From the day after the first check-in, the habit's inactive weekdays are days off.
-            let afterFirstCheckIn = max(firstCheckInOffset + 1, 0)
-            if habit.hasInactiveDaysOfWeek, afterFirstCheckIn < dayCount {
-                for dayOffset in afterFirstCheckIn..<dayCount
+            guard var row = rows[habit.persistentModelID] else { continue }
+            // From the day after the first check-in, the habit's inactive weekdays are days off. So is today before
+            // any check-in, or it would show the ring of a habit that's due, which "left today" doesn't count.
+            let firstSkippable = max(min(row.firstCheckInOffset.map { $0 + 1 } ?? today, today), 0)
+            if habit.hasInactiveDaysOfWeek {
+                for dayOffset in firstSkippable..<dayCount
                 where !habit.isActiveOnDay(DayOfWeek.offset(addingDays: dayOffset, to: startWeekday)) {
                     row.days[dayOffset][.dayOff, default: []].append(nil)
                     row.skipped.insert(dayOffset)
@@ -254,8 +254,7 @@ struct GridReport {
         }
         self.rows = rows
 
-        // A cooldown day and a weekday the habit skips are days off in its row already, once it has a check-in.
-        let today = dayCount - 1
+        // A cooldown day and a weekday the habit skips are days off in its row already.
         let todayWeekday = DayOfWeek.offset(addingDays: today, to: startWeekday)
         leftToday = habits.count { habit in
             habit.isActiveOnDay(todayWeekday) && rows[habit.persistentModelID]?.day(today).isEmpty != false

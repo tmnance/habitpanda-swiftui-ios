@@ -135,7 +135,8 @@ SF Rounded, for everything the app draws itself: titles, names, numbers, buttons
 | :---- | :---- | :---- |
 | A habit's name as a page's title, and the large count beside the chart ("4 of 5") | Title | Bold |
 | "No Habits Yet" | Title 2 | Bold |
-| A grade's letter in a cell | Title 3 | Semibold |
+| A day's number above its column | Body | Semibold |
+| A grade's letter in a cell | Body | Regular |
 | A grade's letter on a value button or a tile | Title 2 | Bold |
 | A habit's name on the grid and on Current Focus; a heading above a card; a button | Body | Semibold |
 | A row, and what it holds | Body | Regular |
@@ -143,9 +144,9 @@ SF Rounded, for everything the app draws itself: titles, names, numbers, buttons
 | The line under a name: times of day, a reminder's days, progress on Current Focus | Subheadline | Regular |
 | A toast: what happened, then the habit and the day | Subheadline, then footnote | Bold, then regular |
 | A footer, a note under a field, and the version | Footnote | Regular |
-| The dates above the columns, and progress at the end of a habit's line | Caption | Regular, with the count in semibold |
+| The weekday above a day's number, and progress at the end of a habit's line | Caption | Regular, with the month and the count in semibold |
 
-* **Small print is in the small text color.** Progress on the grid has its count in the text color.
+* **Small print is in the small text color.** Progress on the grid has its count in the text color, and the dates have their number and their month in it.
 * **Counts and dates use digits of one width.**
 * **The top bar's title and the tab bar's labels** are drawn rounded, but the iPhone draws them, and the root's rounded design doesn't reach them. A screen's title is made rounded by that screen, with a title toolbar item beside its navigation title, which still names the screen for VoiceOver and the back button. The tab bar's labels stay in SF Pro: the only setting is UIKit's, at a fixed size that doesn't follow the text size.
 * **Emoji stay where they're data:** a mood, a time of day's emoji, and the panda in the grid's title (Q36). The app's own marks are SF Symbols.
@@ -163,10 +164,10 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | A mood | Its emoji | Its emoji, with no disc |
 | Day off | Three Z's, in day off | The same |
 | Empty | A dot, in the dot's color | A ring, in the ring's color. Its line is about a tenth of its width |
-| Before the first check-in | Nothing | A ring, as for any empty today |
+| Before the first check-in | Nothing | A ring, as for any empty today, or a day off's Z's on a weekday the habit skips |
 
 * **A weekend's column** has the weekend's fill, top to bottom.
-* **Today's column** has today's fill, and its date is "Today" in bold on a filled chip.
+* **Today's column** has today's fill, and its date is "Today" over its number, in bold on a filled chip.
 * **The same marks are used everywhere:** in Recent Days on details, on a tile in the day's options, beside a check-in on All Check-Ins, and in a toast.
 * **The day's answer among the tiles** is a tile filled with done, filled, with a ring around it. Among the values on details it's a filled value button.
 
