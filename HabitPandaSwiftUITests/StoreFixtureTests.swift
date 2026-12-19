@@ -116,7 +116,7 @@ import Testing
             ])
     }
 
-    /// Both indexes V2 adds, which the grid's and the Check-ins tab's fetches use, as their columns in the file.
+    /// Both indexes V2 adds, which the grid's and All Check-Ins' fetches use, as their columns in the file.
     @Test func checkInsGetBothIndexes() throws {
         _ = try ModelContainer.habitPanda(url: url)
 

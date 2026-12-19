@@ -103,10 +103,14 @@ struct AppDriver {
         }
     }
 
-    /// Opens the habit's whole history from its details, and waits for the list.
+    /// Opens the habit's whole history from its details, and waits for the list: Delete Check-Ins can be tapped once
+    /// the history is read.
     func openAllCheckIns() {
         allCheckIns.tap()
-        XCTAssertTrue(app.navigationBars["All Check-Ins"].waitForExistence(timeout: 10), "the habit's history")
+        let delete = app.buttons["Delete Check-Ins"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 10), "the habit's history")
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: delete)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 10), .completed, "the habit's history is read")
     }
 
     func backToDetails() {

@@ -283,7 +283,7 @@ import Testing
             store.makeCheckIn(for: habit, on: day, type: .success, value: nil)
         }
         try makeTheNextSaveFail()
-        let list = try CheckIn.forCheckInsTab(habit: habit, context: store.context)
+        let history = try CheckIn.history(of: habit, calendar: calendar, context: store.context)
 
         #expect(throws: (any Error).self) {
             try habit.removeCheckIns(
@@ -293,8 +293,8 @@ import Testing
         #expect(!store.context.hasChanges)
         #expect(habit.firstCheckInDate == days[0])
         try #require(try rows(of: habit).map(\.day) == days)
-        // Nothing saved, so the Check-ins tab keeps the list it has. Reading a row whose check-in is gone crashes.
-        #expect(list.checkIns.map(\.checkInDate) == days.reversed())
+        // Nothing saved, so All Check-Ins keeps the history it has. Reading a row whose check-in is gone crashes.
+        #expect(history.checkIns.map(\.checkInDate) == days.reversed())
     }
 
     @Test func aFailedHabitDeleteKeepsTheHabitAndItsCheckIns() throws {

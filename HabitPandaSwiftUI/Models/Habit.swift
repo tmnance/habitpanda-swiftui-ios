@@ -94,8 +94,8 @@ extension Habit {
     // them back.
 
     /// Deletes the habit's check-ins through the given day, or all of them with no day, and returns how many. Through
-    /// a day means before the next one starts, so a check-in saved at another hour of that day goes too, as the
-    /// Check-ins tab counts it.
+    /// a day means before the next one starts, so a check-in saved at another hour of that day goes too, as Delete
+    /// Check-Ins counts it.
     @discardableResult
     func removeCheckIns(
         throughDate: Date? = nil,

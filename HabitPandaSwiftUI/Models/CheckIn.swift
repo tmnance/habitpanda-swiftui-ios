@@ -18,15 +18,6 @@ nonisolated enum CheckInType: String, Hashable {
         sentimentEmoji,  // something you want to score with a sentiment emoji
         dayOff  // treat as a day off, e.g. on vacation or sick
     static let defaultValue: CheckInType = .success
-    func descriptionWithCheckInValue(_ checkInValue: String? = nil) -> String {
-        switch self {
-        case .success: return "Success ✅"
-        case .successOrFailure: return ((checkInValue ?? "✅") == "✅" ? "Success ✅" : "Missed ❌")
-        case .dayOff: return "Day off 💤 (override)"
-        case .letterGrade: return "Grade: \(checkInValue ?? "unknown")"
-        case .sentimentEmoji: return "Sentiment: \(checkInValue ?? "unknown")"
-        }
-    }
     var label: String {
         switch self {
         case .success: return "Success (✔️)"
@@ -72,8 +63,8 @@ nonisolated enum CheckInType: String, Hashable {
     }
     /// Each mood's word, which shows under its face in the day's options and is what VoiceOver reads for it.
     static let moodWords = ["😄": "Great", "🙂": "Good", "😐": "Okay", "😟": "Bad", "😢": "Awful"]
-    /// What a check-in of this type holding `value` is called in the day's options: Done, Missed, Day Off, a grade's
-    /// letter, or a mood's word. A grade or mood stored without a value, from before one was asked for, is Done.
+    /// What a check-in of this type holding `value` is called in the day's options and on All Check-Ins: Done, Missed,
+    /// Day Off, a grade's letter, or a mood's word. A grade or mood stored without a value, from before one was asked for, is Done.
     func name(of value: String?) -> String {
         switch self {
         case .success: "Done"
@@ -159,26 +150,29 @@ extension CheckIn {
         }
     }
 
-    /// The Check-ins tab's list: the habit's whole history, newest first, fetched in batches of 50, so the rows not
-    /// yet shown are held only as keys. Load it after saving: a batched fetch leaves out unsaved changes.
-    static func forCheckInsTab(habit: Habit, context: ModelContext) throws -> CheckInsTabList {
+    /// All Check-Ins' history: the habit's whole history, newest first, in months, with the rows read in batches of
+    /// 50 as they're drawn. Load it after saving: a batched fetch leaves out unsaved changes.
+    static func history(of habit: Habit, calendar: Calendar, context: ModelContext) throws -> CheckInHistory {
         let habitID = habit.persistentModelID
         var descriptor = FetchDescriptor<CheckIn>(
             predicate: #Predicate { $0.habit.persistentModelID == habitID },
             sortBy: [SortDescriptor(\.checkInDate, order: .reverse), SortDescriptor(\.createdAt, order: .reverse)])
         descriptor.includePendingChanges = false
-        return CheckInsTabList(
-            ids: try context.fetchIdentifiers(descriptor),
-            checkIns: try context.fetch(descriptor, batchSize: 50))
-    }
-
-    /// The days of the habit's check-ins, for the Check-ins tab's bulk delete to count. The tab's own list can't be
-    /// counted by day: reading every row loads the whole history, 50 at a time.
-    static func days(of habit: Habit, context: ModelContext) throws -> [Date] {
-        let habitID = habit.persistentModelID
-        var descriptor = FetchDescriptor<CheckIn>(predicate: #Predicate { $0.habit.persistentModelID == habitID })
-        descriptor.propertiesToFetch = [\.checkInDate]
-        return try context.fetch(descriptor).map(\.checkInDate)
+        // The days alone, in the same order, for the rows' IDs, the months, and Delete Check-Ins' counts.
+        var daysOnly = descriptor
+        daysOnly.propertiesToFetch = [\.checkInDate]
+        do {
+            let rows = try context.fetch(daysOnly)
+            let days = rows.map(\.checkInDate)
+            return CheckInHistory(
+                ids: rows.map(\.persistentModelID),
+                days: days,
+                checkIns: try context.fetch(descriptor, batchSize: 50),
+                months: CheckInHistory.months(of: days, calendar: calendar))
+        } catch {
+            Logger.persistence.failure("Couldn't fetch the habit's history", error)
+            throw error
+        }
     }
 
     /// One day of a habit, for the day's options on the grid: in the order they were added.
@@ -205,39 +199,15 @@ extension CheckIn {
             throw error
         }
     }
-
-    func wasAddedForPriorDate() -> Bool {
-        return getAddedVsCheckInDateDayOffset() > 0
-    }
-
-    func getAddedVsCheckInDateDayOffset() -> Int {
-        return Calendar.current.dateComponents(
-            [.day],
-            from: checkInDate.stripTime(),
-            to: createdAt.stripTime()
-        ).day ?? 0
-    }
 }
 
-/// Counts by calendar day, for the Check-ins tab's bulk delete, from `CheckIn.days(of:context:)`.
-extension Sequence where Element == Date {
-    /// How many fall on the given day.
-    func count(onDay day: Date, calendar: Calendar) -> Int {
-        count { calendar.isDate($0, inSameDayAs: day) }
-    }
-
-    /// How many fall on the given day or before it.
+/// Counts by calendar day, for Delete Check-Ins, from the history's days. Nonisolated, as `CheckInDeletion` is.
+nonisolated extension Sequence where Element == Date {
+    /// How many fall on the given day or before it: before the next day starts, as `Habit.removeCheckIns` deletes,
+    /// compared as instants so the calendar is asked once, not once a date.
     func count(throughDay day: Date, calendar: Calendar) -> Int {
-        let lastDay = calendar.startOfDay(for: day)
-        return count { calendar.startOfDay(for: $0) <= lastDay }
+        let start = calendar.startOfDay(for: day)
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        return count { $0 < end }
     }
-}
-
-/// The Check-ins tab's list, from `CheckIn.forCheckInsTab`. A list tells its rows apart by ID before drawing any, and
-/// reading a check-in's ID from a batched fetch loads its batch, so asking each check-in would load the whole
-/// history. `ids` comes from one query of IDs alone, in the same order, so a row reads its check-in only when drawn.
-/// Nonisolated because `CheckIn`'s extension, which is nonisolated, builds it.
-nonisolated struct CheckInsTabList {
-    let ids: [PersistentIdentifier]
-    let checkIns: FetchResultsCollection<CheckIn>
 }

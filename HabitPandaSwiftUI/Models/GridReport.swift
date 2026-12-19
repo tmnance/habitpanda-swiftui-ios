@@ -32,6 +32,17 @@ struct GridReport {
             case .empty, .beforeStart: "not checked in"
             }
         }
+
+        /// One check-in's mark, as All Check-Ins draws it beside the check-in.
+        init(_ type: CheckInType, value: String?) {
+            switch type {
+            case .success: self = .done(1)
+            case .successOrFailure: self = value == "❌" ? .missed(1) : .done(1)
+            case .letterGrade: self = .grade(value ?? "")
+            case .sentimentEmoji: self = .mood(value ?? "")
+            case .dayOff: self = .dayOff
+            }
+        }
     }
 
     /// Why Day Off can't be tapped on a day, which the day's options say.

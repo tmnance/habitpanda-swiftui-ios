@@ -3,8 +3,8 @@ import XCTest
 /// Opens every screen of the HabitPanda that scripts/screens.sh installed and saves a screenshot of each, for
 /// `make screens`. The script sets the simulator's appearance and text size between runs, and each run seeds the
 /// same synthetic data, so runs before and after a change show the same thing. The walk only looks: every menu,
-/// sheet, form, and alert it opens, it closes without acting. Its one exception is at the end, where it shows four
-/// toasts and undoes each at once.
+/// sheet, form, swipe, and alert it opens, it closes without acting. Its one exception is at the end, where it shows
+/// four toasts and undoes each at once.
 @MainActor
 final class ScreensWalk: XCTestCase {
     private let app = XCUIApplication(bundleIdentifier: "nyc.tmn.HabitPandaSwiftUI")
@@ -82,13 +82,27 @@ final class ScreensWalk: XCTestCase {
         capture("11b-reminder-edit", after: app.buttons["Cancel"])
         cancel()
         tap(app.buttons["All Check-Ins"])
-        let bulkDelete = app.buttons["Bulk Delete Check-Ins"]
-        capture("08-details-checkins", after: bulkDelete)
-        bulkDelete.tap()
-        let throughDate = app.buttons["Delete Through Date"]
-        capture("09-details-bulk-delete", after: throughDate)
-        // The dialog has no Cancel, and at the largest text it covers the title, but never its own button.
-        dismissMenu(until: throughDate, tapping: bulkDelete)
+        let deleteCheckIns = app.buttons["Delete Check-Ins"]
+        capture("08-details-checkins", after: deleteCheckIns)
+        // A swipe shows Remove, which the walk leaves untapped, and a swipe back hides it. A month's heading is a
+        // cell too, so the check-in is found by its own identifier.
+        let firstCheckIn = app.descendants(matching: .any).matching(identifier: "checkInRow").firstMatch
+        firstCheckIn.swipeLeft()
+        let swipedRemove = app.buttons["Remove"]
+        capture("08b-details-checkins-remove", after: swipedRemove)
+        firstCheckIn.swipeRight()
+        XCTAssertTrue(swipedRemove.waitForNonExistence(timeout: 5), "Remove hides")
+        deleteCheckIns.tap()
+        capture("09-details-bulk-delete", after: app.buttons["Through a Date"])
+        // Its button asks once more, and the walk cancels.
+        let deleteSome = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "Delete [0-9]+ Check-Ins?"))
+            .firstMatch
+        scroll(to: deleteSome)
+        deleteSome.tap()
+        capture("09b-details-bulk-delete-question", after: app.alerts.firstMatch)
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "the question closes")
+        closeSheet()
         back()
         tap(app.navigationBars.buttons["Edit"])
         capture("12-habit-edit", after: app.staticTexts["Edit Habit"])
@@ -238,14 +252,10 @@ final class ScreensWalk: XCTestCase {
     }
 
     /// Closes a menu by tapping outside it, and waits until `item` is gone, so the next tap can't land on the menu.
-    /// Menus have no element to tap for this, and a tap in the status bar doesn't reach them, so the tap goes on
-    /// `outside` (a control the menu never covers), or else on the navigation title.
-    private func dismissMenu(until item: XCUIElement, tapping outside: XCUIElement? = nil) {
-        let point = outside ?? app
-        point.coordinate(
-            withNormalizedOffset: outside == nil ? CGVector(dx: 0.3, dy: 0.12) : CGVector(dx: 0.5, dy: 0.5)
-        )
-        .tap()
+    /// Menus have no element to tap for this, and a tap in the status bar doesn't reach them, so the tap goes on the
+    /// navigation title.
+    private func dismissMenu(until item: XCUIElement) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.12)).tap()
         XCTAssertTrue(item.waitForNonExistence(timeout: 5), "the menu closes")
     }
 
