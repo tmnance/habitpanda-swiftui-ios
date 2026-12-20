@@ -291,6 +291,8 @@ final class ScreensWalk: XCTestCase {
         // The keyboard explains swipe typing the first time it shows.
         let keyboardTip = app.buttons["Continue"]
         if keyboardTip.waitForExistence(timeout: 2) { keyboardTip.tap() }
+        // Empty, it shows an example, which VoiceOver reads as a hint: the field still has to say what it is.
+        XCTAssertTrue(app.textFields["Name"].exists, "the name field has a name")
     }
 
     /// Closes a menu by tapping outside it, and waits until `item` is gone, so the next tap can't land on the menu.

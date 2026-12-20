@@ -91,6 +91,7 @@ struct HabitAddEditView: View {
                     .foregroundStyle(.text)
                     .focused($focus, equals: .name)
                     .submitLabel(.done)
+                    .accessibilityLabel("Name")
                     .accessibilityHint(example)
             }
             .padding(.horizontal, 16)
