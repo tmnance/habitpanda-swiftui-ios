@@ -8,82 +8,87 @@
 import SwiftData
 import SwiftUI
 
+/// Changes the order of the habits on the grid and Current Focus: the system's list with handles, in a form's sheet.
+/// `HabitOrder` holds the order chosen so far.
 struct HabitReorderView: View {
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
-    @State var habits: [Habit] = []
-    @State var isHovering: Bool = false
-    @State private var toast: FancyToast? = nil
+    @State private var order: HabitOrder
+    @State private var toast: FancyToast?
+
+    /// The habits in the order the grid shows them.
+    init(habits: [Habit]) {
+        _order = State(initialValue: HabitOrder(habits))
+    }
 
     var body: some View {
-        NavigationStack {
-            VStack {
-                if habits.isEmpty {
-                    Text("No habits").font(.title2)
-                    Spacer()
-                } else {
-                    List {
-                        ForEach(habits) { habit in
-                            HStack(spacing: 8) {
-                                TimeWindowShortDisplayView(timeWindows: habit.orderedTimeWindows)
-                                    .frame(width: 36)
+        FormFrame(title: "Reorder Habits", isChanged: order.isChanged, toast: $toast) {
+            try order.save(context: modelContext)
+        } content: {
+            List {
+                ForEach(order.habits) { habit in
+                    ReorderRow(habit: habit, order: $order)
+                        .listRowBackground(Color.card)
+                        .listRowSeparatorTint(.hairline)
+                }
+                .onMove { order.move(from: $0, to: $1) }
+            }
+            // Shows the handles.
+            .environment(\.editMode, .constant(.active))
+            .environment(\.defaultMinListRowHeight, Constants.minTappableDimension + 8)
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, 8, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+        }
+    }
+}
 
-                                Text(habit.name)
-                                Spacer()
-                            }
-                        }
-                        .onMove { indices, newOffset in
-                            habits.move(
-                                fromOffsets: indices,
-                                toOffset: newOffset
-                            )
-                        }
-                    }
-                    .environment(\.editMode, .constant(.active))
-                    .listStyle(.plain)
-                    Spacer()
-                }
+/// A habit's name, with its times of day where the grid has them: at the end, or under the name at the accessibility
+/// text sizes. VoiceOver can't drag a handle easily, so it has Move Up and Move Down.
+private struct ReorderRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let habit: Habit
+    @Binding var order: HabitOrder
+
+    var body: some View {
+        let timeWindows = habit.orderedTimeWindows
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Text(habit.name)
+                .fontWeight(.medium)
+                .foregroundStyle(.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !timeWindows.isEmpty {
+                Text(timeWindows.map(\.displayEmoji).joined())
+                    .fixedSize()
             }
-            .onAppear {
-                do {
-                    habits = try Habit.getAll(sortBy: [SortDescriptor(\.order)], context: modelContext)
-                } catch {
-                    toast = .couldNotLoad(error)
-                }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(habit.name)
+        .accessibilityValue(timeWindows.map(\.displayName).formatted(.list(type: .and)))
+        .accessibilityActions {
+            if order.canMove(habit, by: -1) {
+                Button("Move Up") { move(by: -1) }
             }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark", role: .cancel) {
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark", role: .confirm) {
-                        do {
-                            try updateHabitOrder()
-                            dismiss()
-                        } catch {
-                            toast = .couldNotSave(error)
-                        }
-                    }
-                }
+            if order.canMove(habit, by: 1) {
+                Button("Move Down") { move(by: 1) }
             }
-            .navigationTitle("Reorder Habits")
-            .navigationBarTitleDisplayMode(.inline)
-            .toastView(toast: $toast)
         }
     }
 
-    func updateHabitOrder() throws {
-        for (order, habit) in habits.enumerated() {
-            habit.order = Int32(order)
-        }
-        try modelContext.saveAction()
+    private func move(by step: Int) {
+        guard let place = order.move(habit, by: step) else { return }
+        AccessibilityNotification.Announcement(place).post()
     }
 }
 
 #Preview {
-    HabitReorderView()
+    Color.page
+        .sheet(isPresented: .constant(true)) {
+            HabitReorderView(habits: (try? Habit.getAll(context: ModelContainer.preview.mainContext)) ?? [])
+        }
         .modelContainer(.preview)
+        .fontDesign(.rounded)
 }

@@ -59,11 +59,12 @@ struct HabitPandaSwiftUIApp: App {
             if restorer.isRestoring {
                 ProgressView("Restoring…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.page)
             } else {
                 tabs
             }
         }
-        .alert("Nothing was changed", item: $restorer.failure) { _ in
+        .alert("Nothing Was Changed", item: $restorer.failure) { _ in
             Button("OK") {}
         } message: { failure in
             Text(failure)

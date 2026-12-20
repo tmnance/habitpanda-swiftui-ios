@@ -124,9 +124,9 @@ struct HabitListCheckInGridView: View {
             }
             ToolbarItem(placement: .topBarLeading) {
                 NavigationLink {
-                    AboutView()
+                    SettingsView()
                 } label: {
-                    Text("About")
+                    Label("Settings", systemImage: "gearshape")
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -152,8 +152,8 @@ struct HabitListCheckInGridView: View {
         .sheet(isPresented: $isAddHabitViewPresented) {
             HabitAddEditView()
         }
-        .fullScreenCover(isPresented: $isReorderHabitsViewPresented) {
-            HabitReorderView()
+        .sheet(isPresented: $isReorderHabitsViewPresented) {
+            HabitReorderView(habits: habits)
         }
     }
 

@@ -94,7 +94,7 @@ struct AllCheckInsView: View {
                                 Button("Remove", role: .destructive) {
                                     remove(checkIn)
                                 }
-                                .tint(.delete)
+                                .tint(.deleteSwipe)
                             }
                     }
                 } header: {

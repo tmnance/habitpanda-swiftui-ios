@@ -6,7 +6,7 @@ struct StoreUnavailableView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("HabitPanda can't open its data", systemImage: "exclamationmark.triangle")
+            Label("HabitPanda Can't Open Its Data", systemImage: "exclamationmark.triangle")
         } description: {
             Text("Nothing was changed. Try again; if it keeps happening, check that the iPhone has free storage.")
         } actions: {

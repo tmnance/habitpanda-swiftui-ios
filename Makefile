@@ -73,7 +73,7 @@ bench: $(PROJECT)/project.pbxproj ## Measure SQL, CPU time and memory per action
 screens: $(PROJECT)/project.pbxproj ## Screenshot every screen in light, dark, and the largest text into Design/Screens/
 	$(STRICT) scripts/screens.sh "$(SIM)" "$(SCREENS_LABEL)"
 
-# The simulator keeps its own store, apart from the phone's. To fill it, use About > Admin (DEBUG builds).
+# The simulator keeps its own store, apart from the phone's. To fill it, use Settings > Admin (DEBUG builds).
 # Xcode 27 shows simulators in DeviceHub; older Xcodes in Simulator.app. Showing the window is optional.
 run: build ## Build, install and launch on the simulator
 	$(STRICT) udid=$$(scripts/sim-udid.sh "$(SIM)"); \
@@ -85,7 +85,7 @@ run: build ## Build, install and launch on the simulator
 
 # Installs over the app on the phone and keeps its data, which the new build then opens. If the schema changed
 # since the phone's build, run `make backup` first. The build number is the time of the build
-# (20261210.1532), which About shows, so each install can be told apart.
+# (20261210.1532), which Settings shows, so each install can be told apart.
 device: $(PROJECT)/project.pbxproj ## Build, install and launch on a connected iPhone
 	$(STRICT) dev=$(or $(DEVICE),$$(scripts/device-udid.sh)); \
 	build=$$(date +%Y%m%d.%H%M); \

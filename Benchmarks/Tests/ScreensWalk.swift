@@ -155,14 +155,22 @@ final class ScreensWalk: XCTestCase {
         cancel()
         tap(app.buttons["Reorder Habits"])
         capture("16-reorder", after: app.staticTexts["Reorder Habits"])
-        cancel()
+        // With a habit moved, Cancel asks, and the walk discards it. The grid's own button is still behind the sheet.
+        let handles = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Reorder ' AND label != 'Reorder Habits'"))
+        handles.element(boundBy: 2).press(
+            forDuration: 0.5, thenDragTo: handles.element(boundBy: 0), withVelocity: .slow, thenHoldForDuration: 0.3)
+        capture("16b-reorder-moved")
+        app.buttons["Cancel"].firstMatch.tap()
+        capture("16c-reorder-discard", after: discard)
+        discard.tap()
+        XCTAssertTrue(app.staticTexts["Reorder Habits"].waitForNonExistence(timeout: 5), "the sheet closes")
 
-        tap(app.buttons["About"])
-        let backup = app.staticTexts["Backup"].firstMatch
-        capture("17-about", after: backup)
-        // The row's link is transparent, so it's tapped where the row is.
-        backup.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        capture("18-backup", after: app.buttons["Back up now"])
+        tap(app.buttons["Settings"])
+        let backup = app.buttons["Backup"].firstMatch
+        capture("17-settings", after: backup)
+        backup.tap()
+        capture("18-backup", after: app.buttons["Back Up Now"])
         back()
         back()
 

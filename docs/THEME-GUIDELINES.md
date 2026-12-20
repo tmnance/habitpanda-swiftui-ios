@@ -1,6 +1,6 @@
 # HabitPanda Theme Guidelines
 
-**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, the toasts, Current Focus, with the grid's ring on each row and Finish Up floating above the tab bar, habit details, with its cards, today's values as tiles, and the chart, All Check-Ins, with a card a month and the grid's mark on each check-in, the habit form and the reminder form, with their chips and stepper, and the app icon. The other screens are not.
+**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, the toasts, Current Focus, with the grid's ring on each row and Finish Up floating above the tab bar, habit details, with its cards, today's values as tiles, and the chart, All Check-Ins, with a card a month and the grid's mark on each check-in, the habit form and the reminder form, with their chips and stepper, Settings, Backup, and Reorder Habits, as the system's grouped lists on the page's color, and the app icon. That's every screen. Admin, in debug builds only, keeps the system's look.
 
 **What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, type, shapes, and marks. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
 
@@ -92,7 +92,8 @@ The panda's green on a pale green-gray page, with rounded type. Green means done
 | Check-in toast | Behind a check-in, a grade, or a mood, and the text on it | `#1F6B3A`, `#FFFFFF` on it | `#7FD494`, `#0B1A0F` on it |
 | Miss toast | Behind a miss or a removal, and the text on it. Neutral | `#2B352D`, `#FFFFFF` on it | `#E9F0E8`, `#17211A` on it |
 | Day off toast | Behind a day off, and the text on it | `#4B5A50`, `#FFFFFF` on it | `#B6C2B8`, `#17211A` on it |
-| Delete and error | Delete Habit, Remove, Delete Check-Ins, an error's toast, and the text on it | `#8A2F1B`, `#FFFFFF` on it | `#FFB4A1`, `#3A0D03` on it |
+| Delete and error | Delete Habit, Remove Reminder, Delete Check-Ins, an error's toast, and the text on it | `#8A2F1B`, `#FFFFFF` on it | `#FFB4A1`, `#3A0D03` on it |
+| Delete, in a swipe | Behind a swipe's Remove or Delete, whose text the iPhone always draws in white | `#8A2F1B`, `#FFFFFF` on it | `#B8452D`, `#FFFFFF` on it |
 | Chart fill | Under the chart's line | `#DDEEDD` | `#1D3323` |
 
 Two fills are mixed from roles, and aren't roles themselves:
@@ -104,7 +105,7 @@ Two fills are mixed from roles, and aren't roles themselves:
 
 ### Contrast
 
-All 43 pairs checked on the judging page pass in light and in dark. The closest are a day off on today's column, at 3.3 to 1 in light and 3.8 in dark against a floor of 3, and a tinted button's words on its fill, at 5.3 in light against a floor of 4.5. The lowest text pair in dark is 6.9.
+All 43 pairs checked on the judging page pass in light and in dark, and so do the two added since, for a swipe's button. The closest are a day off on today's column, at 3.3 to 1 in light and 3.8 in dark against a floor of 3, and a tinted button's words on its fill, at 5.3 in light against a floor of 4.5. The lowest text pair in dark is 6.9.
 
 The pairs the test holds, each as what's drawn on what:
 
@@ -115,6 +116,7 @@ The pairs the test holds, each as what's drawn on what:
   * The text on the main button, and on today's date.
   * The text on the day's answer among the tiles.
   * The delete color on a card, and on a control's fill, where the iPhone's alert puts it. The text on the delete color.
+  * White, as the iPhone draws it, on a swipe's button.
   * Text on a control's fill, on a card and on the page.
   * The text on each of the four toasts.
 * **Marks and borders, at 3 to 1**
@@ -123,6 +125,7 @@ The pairs the test holds, each as what's drawn on what:
   * The ring on today's column, and on a card, where Current Focus has it.
   * A miss, and a day off, each on the grid, a weekend, and today's column.
   * A dot on the grid and a weekend.
+  * A swipe's button on the page.
   * A control's border on a card and on the grid.
 
 Two pairs weren't on the judging page and belong in the test. The cross on today's miss mark, which is the grid's color on the miss's gray, is 6.4 to 1 in light and 8.4 in dark. The text on the day's answer among the tiles, such as Check In or a mood's word, is 4.96 to 1 in light and 10.1 in dark: the judging page held its mark to 3 to 1, but its words are text.
@@ -186,7 +189,8 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | A value button, on details | A rounded rectangle with a control border; today's is filled with done, filled |
 | A tile, in the day's options | A rounded rectangle in the card's color with a hairline border, 86 high |
 | Delete Habit, and Remove Reminder | A row of its own, with its words in the delete color, in semibold |
-| Delete Check-Ins' button, and a swipe's Remove | Filled with the delete color |
+| Delete Check-Ins' button | Filled with the delete color |
+| A swipe's Remove or Delete | The system's, filled with the swipe's delete color. The iPhone draws its text in white and takes no other color |
 | A segmented control, the time wheel, the calendar, and an alert | The system's, with the tint. An alert's Delete is in the delete color |
 
 Save, a chosen day, and the day's answer are all filled green. They're told apart by where they are and by their shape.
@@ -266,7 +270,7 @@ The icon is `HabitPandaSwiftUI/SupportFiles/AppIcon.icon`, an Icon Composer file
 1. **The top bar's title and the tab bar's labels in SF Rounded.** Confirmed: the title is set per screen, and the tab bar stays in SF Pro (see Type).
 2. **A pressed cell and a pressed row.** `docs/UX.md` asks that every control show when it's pressed. It wasn't drawn: a control's fill, the text at 9 percent, is the starting point. Built on the grid: a pressed cell and a pressed habit's line take a control's fill, and a day whose options are open keeps it, with a border in the tint.
 3. **The launch screen.** Built: the icon's panda, with its check box, in the middle of the grid's color, so the first screen comes up on the same background. No name is under it.
-4. **The largest accessibility size on the screens not drawn at it:** Settings, Backup, and Reorder. Built and checked: All Check-Ins, the habit form, and the reminder form.
+4. **The largest accessibility size on the screens not drawn at it.** Built and checked on all of them: All Check-Ins, the habit form, the reminder form, Settings, Backup, and Reorder.
 5. **The colors on the iPhone itself,** in bright light and in a dark room. They've only been judged on a Mac's screen.
 6. **The icon's dark, tinted, and clear looks,** on the iPhone's Home Screen and in Settings' list, where it's 29 points and the face is small. A drawing with the eye patches, eyes, nose, and mouth a seventh larger was made for that size and not chosen. Built: all six looks were judged in Icon Composer's own renderer, and the default look on the simulator's Home Screen. They're still to be seen on the iPhone.
 

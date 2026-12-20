@@ -29,7 +29,7 @@ settings:
     # 0.x until release, apart from the older App Store HabitPanda's versions. Whether the release updates that
     # listing or ships as a new app is still open, and that decides the release's version.
     MARKETING_VERSION: "0.1.0"
-    # `make device` replaces it with the time of the build (20261210.1532), so About tells installs apart.
+    # `make device` replaces it with the time of the build (20261210.1532), so Settings tells installs apart.
     CURRENT_PROJECT_VERSION: "1"
     CLANG_CXX_LANGUAGE_STANDARD: gnu++20
   configs:

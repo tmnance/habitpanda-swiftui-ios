@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Back up now, the copies kept, Restore, and the CSV export. A restore replaces everything, so it says what the file
+/// Back Up Now, the copies kept, Restore, and the CSV export. A restore replaces everything, so it says what the file
 /// holds and asks first.
 struct BackupView: View {
     @Environment(\.modelContext) private var modelContext
@@ -22,73 +22,59 @@ struct BackupView: View {
     var body: some View {
         List {
             Section {
-                Button("Back up now") {
+                Button("Back Up Now") {
                     work {
                         let backup = try Backup.make(context: modelContext)
                         try await backup.write()
                         list()
-                        toast = .done("Backed Up", holdings(backup))
+                        toast = .done("Backed Up", BackupWords.holdings(backup, locale: .current))
                     }
                 }
-            } header: {
-                Spacer(minLength: 0)
+                .fontWeight(.semibold)
             } footer: {
-                Text(
-                    "A copy is saved each time you tap Back up now. They're in the Files app under On My iPhone, HabitPanda. Deleting the app deletes them, so share one somewhere else now and then."
+                SettingsNote(
+                    "A copy is saved each time you tap Back Up Now. They're in the Files app under On My iPhone, HabitPanda. Deleting the app deletes them."
                 )
             }
+            .settingsCard()
             if !copies.isEmpty {
-                Section("Copies") {
+                Section {
                     ForEach(copies) { copy in
-                        HStack {
-                            Button {
-                                offer(copy.id)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(copy.title).foregroundStyle(.text)
-                                        .multilineTextAlignment(.leading)
-                                    Text(copy.size).font(.footnote).foregroundStyle(.smallText)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                                .contentShape(Rectangle())
-                            }
-                            .accessibilityHint("Asks whether to restore this copy")
-                            ShareLink(item: copy.id) {
-                                Image(systemName: "square.and.arrow.up")
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .accessibilityLabel("Share \(copy.title)")
-                        }
-                        // Two buttons in one row: each takes only its own taps.
-                        .buttonStyle(.borderless)
+                        row(copy)
                     }
-                    .onDelete(perform: delete)
+                } header: {
+                    Text("Copies")
+                        .font(.headline)
+                        .foregroundStyle(.text)
+                        .textCase(nil)
                 }
+                .settingsCard()
             }
             Section {
-                Button("Restore from a file") { isPicking = true }
+                Button("Restore from a File") { isPicking = true }
+                    .fontWeight(.semibold)
             } footer: {
-                Text(
+                SettingsNote(
                     "Restoring replaces everything in the app. What's here now is kept first, as \(Backup.beforeRestore)."
                 )
             }
+            .settingsCard()
             Section {
                 ShareLink(
                     item: CheckInsExport(container: modelContext.container),
                     preview: SharePreview("HabitPanda check-ins", icon: Image(systemName: "tablecells"))
                 ) {
-                    Text("Export check-ins as CSV")
+                    Text("Export Check-Ins as CSV")
+                        .fontWeight(.semibold)
                 }
             } footer: {
-                Text("One line a check-in, for a spreadsheet or another app.")
+                SettingsNote("One line a check-in, for a spreadsheet or another app.")
             }
+            .settingsCard()
         }
-        .listStyle(.insetGrouped)
+        .settingsPage("Backup")
         .disabled(isWorking)
         .overlay { if isWorking { ProgressView() } }
-        .navigationTitle("Backup")
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear { list() }
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [.json]) { result in
             switch result {
@@ -96,20 +82,57 @@ struct BackupView: View {
             case .failure(let error): failure = error.localizedDescription
             }
         }
-        .alert("Restore this backup?", item: $offered) { backup in
+        .alert("Restore This Backup?", item: $offered) { backup in
             Button("Replace Everything", role: .destructive) {
                 Task { await Restorer.shared.replaceEverything(with: backup, context: modelContext) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { backup in
-            Text("It holds \(holdings(backup))\(newest(backup)). Everything in the app now is replaced.")
+            Text(BackupWords.restoreQuestion(backup, calendar: .current, locale: .current))
         }
-        .alert("Nothing was changed", item: $failure) { _ in
+        .alert("Nothing Was Changed", item: $failure) { _ in
             Button("OK") {}
         } message: { failure in
             Text(failure)
         }
         .toastView(toast: $toast)
+    }
+
+    /// A copy: its date and size, which offer to restore it, and Share. A swipe deletes it.
+    private func row(_ copy: Copy) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                offer(copy.id)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(copy.title)
+                        .foregroundStyle(.text)
+                        .multilineTextAlignment(.leading)
+                    Text(copy.size)
+                        .font(.footnote)
+                        .foregroundStyle(.smallText)
+                }
+                .frame(maxWidth: .infinity, minHeight: Constants.minTappableDimension, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .accessibilityHint("Asks whether to restore this copy")
+            ShareLink(item: copy.id) {
+                Image(systemName: "square.and.arrow.up")
+                    .frame(
+                        minWidth: Constants.minTappableDimension, minHeight: Constants.minTappableDimension
+                    )
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("Share \(copy.title)")
+        }
+        // Two buttons in one row: each takes only its own taps.
+        .buttonStyle(.borderless)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button("Delete", role: .destructive) {
+                delete(copy)
+            }
+            .tint(.deleteSwipe)
+        }
     }
 
     private func list() {
@@ -125,23 +148,19 @@ struct BackupView: View {
     }
 
     /// A swipe deletes at once, with Undo in the toast.
-    private func delete(_ offsets: IndexSet) {
-        let deleting = offsets.map { copies[$0] }
-        var deleted: [Backup.DeletedFile] = []
+    private func delete(_ copy: Copy) {
         do {
-            for copy in deleting { deleted.append(try Backup.delete(copy.id)) }
+            let deleted = try Backup.delete(copy.id)
+            toast = .removed("Deleted", copy.title) { putBack(deleted) }
         } catch {
             toast = .failed("Couldn't Delete", error.localizedDescription)
         }
         list()
-        guard !deleted.isEmpty else { return }
-        let message = deleted.count == 1 ? deleting[0].title : "\(deleted.count) copies"
-        toast = .removed("Deleted", message) { putBack(deleted) }
     }
 
-    private func putBack(_ deleted: [Backup.DeletedFile]) {
+    private func putBack(_ deleted: Backup.DeletedFile) {
         do {
-            for file in deleted { try file.putBack() }
+            try deleted.putBack()
         } catch {
             toast = .failed("Couldn't Put Back", error.localizedDescription)
         }
@@ -158,19 +177,6 @@ struct BackupView: View {
             do { try await job() } catch { failure = error.localizedDescription }
             isWorking = false
         }
-    }
-
-    private func holdings(_ backup: Backup) -> String {
-        "\(count(backup.habits.count, "habit")) and \(count(backup.checkInCount, "check-in"))"
-    }
-
-    private func newest(_ backup: Backup) -> String {
-        guard let last = backup.habits.flatMap(\.checkIns).map(\.checkInDate).max() else { return "" }
-        return ", the last on \(last.formatted(date: .abbreviated, time: .omitted))"
-    }
-
-    private func count(_ number: Int, _ noun: String) -> String {
-        "\(number) \(noun)\(number == 1 ? "" : "s")"
     }
 }
 
@@ -193,4 +199,5 @@ private nonisolated struct CheckInsExport: Transferable {
         BackupView()
     }
     .modelContainer(.preview)
+    .fontDesign(.rounded)
 }

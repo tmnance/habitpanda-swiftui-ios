@@ -1,6 +1,6 @@
 # HabitPanda UX: Screens and Flows
 
-**Status:** agreed by the owner on 2026-12-15. Nothing here is built unless it says "as now".
+**Status:** agreed by the owner on 2026-12-15. Nothing here is built unless it says "as now" or "Built".
 
 **What this covers:** which screens exist, what each is for, what each must always show, and how many taps each task may take. It says what the app should do after the look and feel pass, not how it looks. Where that differs from the app as it is, the change is listed under "What Changes from the App as It Is".
 
@@ -239,7 +239,7 @@ One page, without tabs (Q13).
 
 Name and Target are enough to save. The rest have defaults and come after.
 
-**States:** adding; editing; nothing changed (a swipe closes it); something changed (a swipe or Cancel asks "Discard changes?"); can't save (the form stays, with everything typed).
+**States:** adding; editing; nothing changed (a swipe closes it); something changed (a swipe or Cancel asks "Discard Changes?"); can't save (the form stays, with everything typed).
 
 **Notes under Target, in plain words**
 * The type was changed and the target came down to 7: "Was 14. A grade habit takes one answer a day, so 7 is the most."
@@ -273,7 +273,9 @@ Name and Target are enough to save. The rest have defaults and come after.
 
 **Arrangement:** as drawn on 2026-12-15, and good as drawn (owner, 2026-12-17): the system's list with handles, in a sheet. A habit's times of day are at the right of its name, where the grid has them, and under it at the largest text. A swipe down closes it, and a change asks first. Its button on the grid is dimmed until there are two habits.
 
-**VoiceOver:** each row has Move Up and Move Down.
+**VoiceOver:** each row is one stop: the name and its times of day. Move Up and Move Down are its actions, and each says the habit's new place ("2 of 10").
+
+Built.
 
 ### Current Focus
 
@@ -311,11 +313,12 @@ Name and Target are enough to save. The rest have defaults and come after.
 
 **For:** backups, and the links.
 
-**Arrangement:** About's order, kept by the owner on 2026-12-17 over the wireframe that put Backup first. Website, Privacy Policy, and Contact Us, each with an arrow for leaving the app; then Backup, fourth, as now; then Admin, in debug builds; and the version, centered at the end.
-* Backup's row ends with the date of the last copy, or "None yet" (Q31).
+**Arrangement:** About's order, kept by the owner on 2026-12-17 over the wireframe that put Backup first. Website, Privacy Policy, and Contact Us, each with an arrow for leaving the app; then Backup, fourth; then Admin, in debug builds; and the version, centered at the end.
+* Backup's row ends with the date of the last copy, or "None yet" (Q31), with the year once it isn't this one. The copy a restore keeps, `Before restore.json`, doesn't count, since nobody asked for it.
+* Built.
 * Contact Us opens the website's home page, https://habitpanda.app, as now (Q32). A contact page there can take its place once the site has one.
 
-**Backup** stays as it was built on 2026-12-15, apart from its words (good as drawn, owner, 2026-12-17). Back Up Now, Restore from a File, and Export Check-Ins as CSV are in title case. A copy's swipe button says Delete, since it deletes a file, and still offers Undo. The note under Back Up Now is shorter: where the copies are, and that deleting the app deletes them, without "so share one somewhere else now and then".
+**Backup** stays as it was built on 2026-12-15, apart from its words (good as drawn, owner, 2026-12-17). Back Up Now, Restore from a File, and Export Check-Ins as CSV are in title case. A copy's swipe button says Delete, since it deletes a file, and still offers Undo. The note under Back Up Now is shorter: where the copies are, and that deleting the app deletes them, without "so share one somewhere else now and then". Built.
 
 ### When the App Can't Open Its Data
 
@@ -427,7 +430,7 @@ Restoring a backup that has reminders onto a phone that was never asked also ask
 
 ### 11. Change a Form and Back Out
 
-A swipe down or Cancel closes a form that wasn't changed. One that was asks "Discard changes?", with Discard Changes and Keep Editing. Built on the habit form and the reminder form.
+A swipe down or Cancel closes a form that wasn't changed. One that was asks "Discard Changes?", with Discard Changes and Keep Editing. Built on the habit form, the reminder form, and Reorder Habits.
 
 ---
 
@@ -493,19 +496,19 @@ In the order they'd be noticed. Anything not listed stays.
 1. Current Focus and details check in with one tap and Undo, not through a menu (Q12). Built.
 2. Habit details is one page, as a grouped list. Delete Habit is at its end, the history is a screen of its own (Q13), and a grade or mood is recorded on the page itself (Q22). Built.
 3. Progress shows beside the target (Q14). Built.
-4. About becomes Settings (Q15), and "Snooze for today" becomes "Day Off" (Q16).
-5. Forms are sheets, and ask before discarding a change. The habit form is one row for each field, on one screen, and the reminder form is a short sheet. Built, except Reorder.
+4. About becomes Settings (Q15), and "Snooze for today" becomes "Day Off" (Q16). Built.
+5. Forms are sheets, and ask before discarding a change. The habit form is one row for each field, on one screen, and the reminder form is a short sheet. Built.
 6. A new reminder starts with the habit's days. Built.
 7. The first launch asks nothing. The permission comes with the first reminder, and a refusal is explained where it matters. Built.
 8. Current Focus checks in with the grid's ring, and Finish Up stays above the tab bar. Its rows open the habit, and its empty states say what's true, including how many habits are left once the day is finished (Q28). Built.
 9. An empty today is a ring, an empty past day a dot, and the stripes before a habit's first check-in are gone (Q18). The grid says how many are left today (Q17). Built.
-10. All text grows, and nothing breaks at the largest size.
-11. VoiceOver goes habit by habit, with actions on each. Built on the grid, Current Focus, and details.
+10. All text grows, and nothing breaks at the largest size. Built.
+11. VoiceOver goes habit by habit, with actions on each. Built on the grid, Current Focus, details, and Reorder.
 12. A grade or mood habit can set the lowest value that counts toward its target (Q20), under Tracking (Q25). One below it still answers the day: the habit isn't left today, and its reminders stop.
 13. A grade, a mood, or a pass or miss replaces what its day has instead of adding to it (Q21). Built: the grid, Current Focus, and details all replace, with Undo, and the habit form limits these types to 7 a week.
 14. All Check-Ins is one card a month, with the mark and its word on each check-in. Delete Check-Ins is one sheet with the number on its button, and it asks once more (Q30). Built.
 15. A toast is a card with the mark it recorded, in that mark's color. Built.
-16. Settings keeps About's order and adds the date of the last backup (Q31). Backup's buttons are in title case, and its note is shorter.
+16. Settings keeps About's order and adds the date of the last backup (Q31). Backup's buttons are in title case, and its note is shorter. Built.
 17. With no habits, the grid and Current Focus say only "No Habits Yet", over Add Habit, and Reorder is dimmed until there are two habits. Built.
 
 ## What the Grid's Wireframes Were Scored On

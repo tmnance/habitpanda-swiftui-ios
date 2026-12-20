@@ -60,6 +60,7 @@ import Testing
         text("The delete color on a card", .role(.delete), on: .role(.card)),
         text("The delete color on a control's fill, as the alert has it", .role(.delete), on: .controlFill(on: .card)),
         text("The text on the delete color, on a button and an error's toast", .role(.onDelete), on: .role(.delete)),
+        text("The white text the iPhone puts on a swipe's button", .role(.white), on: .role(.deleteSwipe)),
         text("Text on a control's fill, on a card", .role(.text), on: .controlFill(on: .card)),
         text("Text on a control's fill, on the page", .role(.text), on: .controlFill(on: .page)),
         text("The text on the check-in toast", .role(.onCheckInToast), on: .role(.checkInToast)),
@@ -84,10 +85,11 @@ import Testing
         mark("A dot on a weekend", .role(.dot), on: .role(.weekend)),
         mark("A control's border on a card", .role(.controlBorder), on: .role(.card)),
         mark("A control's border on the grid", .role(.controlBorder), on: .role(.grid)),
+        mark("A swipe's button on the page", .role(.deleteSwipe), on: .role(.page)),
     ]
 
     @Test func everyPairMeetsItsFloor() {
-        #expect(Self.pairs.count == 43)
+        #expect(Self.pairs.count == 45)
         for scheme in [ColorScheme.light, .dark] {
             for pair in Self.pairs {
                 let ratio = Self.contrast(Self.resolve(pair.drawn, in: scheme), Self.resolve(pair.on, in: scheme))

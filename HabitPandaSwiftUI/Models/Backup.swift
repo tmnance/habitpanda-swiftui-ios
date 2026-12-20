@@ -86,11 +86,19 @@ nonisolated extension Backup {
     /// What the store held before the last restore. One file, outside the count.
     static let beforeRestore = "Before restore.json"
 
-    /// The copies Back up now wrote, newest first.
+    /// The copies Back Up Now wrote, newest first.
     static func files(in folder: URL = folder) -> [URL] {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
         return names.filter { $0.hasPrefix(prefix) && $0.hasSuffix(".json") }.sorted(by: >)
             .map { folder.appending(path: $0) }
+    }
+
+    /// When the newest of those copies was made, or nil with none. It goes by each file's own date, since a copy can
+    /// be renamed in the Files app. What a restore kept isn't one: nobody asked for it.
+    static func lastCopyDate(in folder: URL = folder) -> Date? {
+        files(in: folder)
+            .compactMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
+            .max()
     }
 
     /// The moment it was written, so the names sort by age.
