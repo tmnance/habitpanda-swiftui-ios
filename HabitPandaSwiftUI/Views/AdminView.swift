@@ -43,10 +43,12 @@ struct AdminView: View {
                         showToast("Sent notifications removed")
                     }
 
-                    Button("Remove orphaned sent notifications") {
-                        ReminderNotificationService.removeOrphanedDeliveredNotifications()
-                        self.loadNotificationData()
-                        showToast("Orphaned sent notifications removed")
+                    Button("Remove outdated sent notifications") {
+                        Task {
+                            await ReminderNotificationService.removeOutdatedDeliveredNotifications()
+                            self.loadNotificationData()
+                            showToast("Outdated sent notifications removed")
+                        }
                     }
 
                     Button("(Re)set all notifications") {

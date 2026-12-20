@@ -17,6 +17,11 @@ extension View {
     func onNewDay(today: @escaping () -> Date = { .today }, perform action: @escaping () -> Void) -> some View {
         modifier(NewDayModifier(today: today, action: action))
     }
+
+    /// Runs `action` after a check-in recorded from a reminder's notification, which no screen did itself.
+    func onReminderAnswered(perform action: @escaping () -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: .reminderAnswered)) { _ in action() }
+    }
 }
 
 private struct NewDayModifier: ViewModifier {

@@ -161,11 +161,18 @@ import Testing
             try shown(plan([checkedIn, snoozed, open], lastFinished: entry(evening, on: yesterday))) == "Morning: Open")
     }
 
-    @Test func todaysCheckInsDontCloseYesterday() throws {
-        let checkedIn = habit("Checked in today")
-        store.makeCheckIn(for: checkedIn, on: today, type: .success, value: nil)
+    /// From the grid or a reminder, with nothing finished today. One from before yesterday ends nothing.
+    @Test(arguments: [CheckInType.success, .dayOff])
+    func aCheckInOrDayOffTodayEndsYesterdaysWrapUp(type: CheckInType) throws {
+        let done = habit("Done today")
+        let open = habit("Open")
+        store.makeCheckIn(for: done, on: calendar.adding(days: -1, to: yesterday), type: type, value: nil)
+        #expect(
+            try shown(plan([done, open], lastFinished: nil)) == "yesterday, finishing Evening: Done today, Open")
 
-        #expect(try shown(plan([checkedIn], lastFinished: nil)) == "yesterday, finishing Evening: Checked in today")
+        store.makeCheckIn(for: done, on: today, type: type, value: nil)
+        #expect(try shown(plan([done, open], lastFinished: nil)) == "Morning: Open")
+        #expect(try shown(plan([done, open], lastFinished: entry(morning, on: yesterday))) == "Morning: Open")
     }
 
     @Test func aCooldownKeepsAHabitOffUntilItEnds() throws {

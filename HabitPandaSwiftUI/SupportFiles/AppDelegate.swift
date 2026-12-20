@@ -25,7 +25,6 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     func setupNotificationCenter() {
         UNUserNotificationCenter.current().delegate = self
         NotificationHelper.setCategories()
-        NotificationHelper.cleanRepeatingNotifications()
     }
 
     // These two stay on the main actor, not nonisolated: an async delegate method reports that it's done from
@@ -43,35 +42,25 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse
     ) async {
         let request = response.notification.request
-        let reminderUUID = (request.content.userInfo["reminderUUID"] as? String).flatMap(UUID.init(uuidString:))
-        handleNotificationResponse(
-            actionIdentifier: response.actionIdentifier,
-            requestIdentifier: request.identifier,
-            reminderUUID: reminderUUID
-        )
+        Logger.reminders.notice(
+            """
+            Notification \(request.identifier, privacy: .public) \
+            got \(response.actionIdentifier, privacy: .public)
+            """)
+        if let answer = ReminderAnswer(rawValue: response.actionIdentifier) {
+            await ReminderNotificationService.record(answer, from: request)
+        } else {
+            open(request)
+        }
     }
 
-    private func handleNotificationResponse(
-        actionIdentifier: String,
-        requestIdentifier: String,
-        reminderUUID: UUID?
-    ) {
-        NotificationHelper.cleanRepeatingNotifications()
-        Logger.reminders.notice(
-            "Notification \(requestIdentifier, privacy: .public) got \(actionIdentifier, privacy: .public)")
-
-        // A reminder that can't be read just opens the app; the read logged why.
-        if let reminderUUID, let context = ModelContainer.app?.mainContext,
+    /// Shows the habit of a tapped reminder. One that can't be read just opens the app; the read logged why.
+    private func open(_ request: UNNotificationRequest) {
+        guard
+            let reminderUUID = (request.content.userInfo["reminderUUID"] as? String).flatMap(UUID.init(uuidString:)),
+            let context = ModelContainer.app?.mainContext,
             let reminder = try? Reminder.get(withUUID: reminderUUID, context: context)
-        {
-            // TODO: find a way to do this without relying on a class singleton
-            Router.shared.navigateToHabit(reminder.habit)
-        }
-
-        if actionIdentifier == "clear.repeat.action" {
-            UNUserNotificationCenter.current().removePendingNotificationRequests(
-                withIdentifiers: [requestIdentifier]
-            )
-        }
+        else { return }
+        Router.shared.navigateToHabit(reminder.habit)
     }
 }

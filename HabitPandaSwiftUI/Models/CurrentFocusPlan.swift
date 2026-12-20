@@ -5,8 +5,8 @@ import SwiftData
 /// `checkInsStart` on, and the last window finished. It doesn't fetch.
 struct CurrentFocusPlan {
     enum Focus {
-        /// Nothing is finished today yet and yesterday has windows left with habits still open in them. Finish
-        /// completes the last of those windows, on yesterday.
+        /// Today hasn't started (no window finished and no check-in or day off), and yesterday has windows left with
+        /// habits still open in them. Finish completes the last of those windows, on yesterday.
         case wrapUpYesterday(finishing: TimeWindow, habits: [Habit])
         /// Today's current window: the first active one, or the next after the last finished today.
         case window(TimeWindow, habits: [Habit])
@@ -50,7 +50,9 @@ struct CurrentFocusPlan {
         let anythingFinishedToday = mostRecent.map { calendar.isDate($0.date, inSameDayAs: today) } ?? false
         canUndo = finishedToday != nil
 
-        if !anythingFinishedToday {
+        // A check-in today, from the grid or a reminder, says yesterday is over as much as finishing a window does.
+        let hasCheckInToday = checkIns.contains { calendar.isDate($0.checkInDate, inSameDayAs: today) }
+        if !anythingFinishedToday, !hasCheckInToday {
             let finishedYesterday = lastFinished.flatMap {
                 calendar.isDate($0.day, inSameDayAs: yesterday) ? $0.window : nil
             }

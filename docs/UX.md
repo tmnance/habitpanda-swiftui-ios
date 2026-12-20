@@ -418,7 +418,14 @@ A later check-in the same day ends a day off, and Undo of that check-in brings t
 
 Restoring a backup that has reminders onto a phone that was never asked also asks, after the restore. Built, all of it.
 
-**When a reminder arrives:** it names the habit. Tapping it opens the habit's details, with Check In or the values on the first screen, so a check-in is two taps from the lock screen, for every type.
+**When a reminder arrives:** it names the habit, with "Time to check in. Your target is 5 times a week, B or better." under it. Built.
+
+* **A tap** opens the habit's details, with Check In or the values on the first screen, so a check-in is two taps from the lock screen, for every type.
+* **A hold** shows its buttons, which answer without opening the app: Check In for a plain habit, and Check In and Missed for a pass or fail one. A grade or mood has none, since its values are on the screen a tap opens. Day Off is in the app only.
+* **An answer goes to the reminder's own day,** so last night's, answered this morning, is yesterday's. It does nothing once that day is done.
+* **There's no Undo,** since no screen of the app is there to show it. The day's options remove it, as any check-in.
+* **One that can't be saved** comes back as a notification that says so.
+* **A reminder leaves Notification Center** once its day is done, wherever it was done, once its habit or the reminder is deleted, and two days after it was sent. What was just done in the app takes it away as the app is left, so Undo leaves it there.
 
 ### 9. Delete a Habit
 
@@ -428,7 +435,7 @@ Restoring a backup that has reminders onto a phone that was never asked also ask
 
 ### 10. Walk Through the Day
 
-1. Current Focus opens on the window after the last one finished, or on yesterday if habits were left open there.
+1. Current Focus opens on the window after the last one finished, or on yesterday if habits were left open there. Yesterday is over once today has a check-in or a day off, from anywhere: someone who has started today isn't asked about yesterday. Built.
 2. Check in each habit.
 3. Finish Up moves to the next window. It never asks, even with habits left, and its toast offers Undo. Undo Last Finish goes back one at any time later that day.
 
@@ -515,6 +522,8 @@ In the order they'd be noticed. Anything not listed stays.
 15. A toast is a card with the mark it recorded, in that mark's color. Built.
 16. Settings keeps About's order and adds the date of the last backup (Q31). Backup's buttons are in title case, and its note is shorter. Built.
 17. With no habits, the grid and Current Focus say only "No Habits Yet", over Add Habit, and Reorder is dimmed until there are two habits. Built.
+18. A reminder can be answered without opening the app, and it leaves Notification Center once its day is done. Built.
+19. Current Focus leaves yesterday once today has a check-in or a day off. Built.
 
 ## What the Grid's Wireframes Were Scored On
 

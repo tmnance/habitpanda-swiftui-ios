@@ -130,6 +130,7 @@ struct HabitDetailsView: View {
             today = .today
             load()
         }
+        .onReminderAnswered(perform: load)
         // Every action on the page saves, and the count follows.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
             countCheckIns()
@@ -263,7 +264,6 @@ struct HabitDetailsView: View {
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()
-        ReminderNotificationService.removeOrphanedDeliveredNotifications()
         router.reset()
     }
 }

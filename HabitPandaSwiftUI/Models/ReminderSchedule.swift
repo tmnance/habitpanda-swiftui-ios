@@ -53,6 +53,11 @@ struct ReminderSchedule {
         checkIns.contains { $0.type == .dayOff } || checkIns.count >= dailyShare(of: habit)
     }
 
+    /// The same for a day whose check-ins aren't loaded.
+    static func isSettled(_ habit: Habit, on day: Date, calendar: Calendar, context: ModelContext) throws -> Bool {
+        isSettled(habit, by: try context.fetch(CheckIn.onDay(day, of: habit, calendar: calendar)))
+    }
+
     /// How many check-ins a day the habit's target asks for: one, up to 7 a week, and always for a habit whose day
     /// holds one answer, even with a target set above 7 before that was the limit. Above 7, the target spread over
     /// the habit's active days, rounded up.

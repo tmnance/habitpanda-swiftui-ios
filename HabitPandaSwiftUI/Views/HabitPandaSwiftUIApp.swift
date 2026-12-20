@@ -46,6 +46,8 @@ struct HabitPandaSwiftUIApp: App {
             case .background: Task { await ReminderNotificationService.requestBackgroundRefresh() }
             default: break
             }
+            // Pulling down Notification Center leaves the app too, so what was just done is gone from it.
+            Task { await ReminderNotificationService.removeOutdatedDeliveredNotifications() }
         }
         .backgroundTask(.appRefresh(ReminderNotificationService.backgroundRefreshID)) {
             await ReminderNotificationService.refreshInBackground()

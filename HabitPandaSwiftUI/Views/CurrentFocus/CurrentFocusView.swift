@@ -80,6 +80,7 @@ struct CurrentFocusView: View {
             .modifier(FocusDayCloser(grid: focus.grid))
             .onAppear(perform: load)
             .onNewDay { load() }
+            .onReminderAnswered(perform: load)
             // A habit added, deleted, or reordered elsewhere, or a time window changed.
             .onChange(of: habits) { load() }
             .onChange(of: timeWindows) { load() }

@@ -96,6 +96,7 @@ struct HabitListCheckInGridView: View {
                 .onChange(of: habits) { load() }
                 // A new day moves the columns along.
                 .onChange(of: days) { load() }
+                .onReminderAnswered(perform: load)
 
                 // mask out any content showing above the frozen header when scrolling
                 Rectangle()

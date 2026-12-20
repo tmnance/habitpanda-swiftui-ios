@@ -13,7 +13,8 @@ import UserNotifications
 
 /// Keeps the reminders' notifications scheduled. Each is for one date, not repeating, so a check-in can silence that
 /// day's alone; `ReminderSchedule` decides which. They're scheduled again after anything that changes them, when the
-/// app opens, and in the background now and then.
+/// app opens, and in the background now and then. The ones already delivered go once there's nothing left to do about
+/// them, and an answer given on one is recorded, here too.
 enum ReminderNotificationService {
     /// Builds the schedule before removing anything, so when the store can't be read the notifications already
     /// pending stay as they were.
@@ -57,22 +58,29 @@ enum ReminderNotificationService {
     }
 
     static func request(for entry: ReminderSchedule.Entry, calendar: Calendar) -> UNNotificationRequest? {
-        guard let reminderUUID = entry.reminder.uuid else { return nil }
         let date = calendar.dateComponents([.calendar, .year, .month, .day, .hour, .minute], from: entry.date)
-        let day = String(format: "%04d-%02d-%02d", date.year ?? 0, date.month ?? 0, date.day ?? 0)
+        return request(
+            for: entry, calendar: calendar, trigger: UNCalendarNotificationTrigger(dateMatching: date, repeats: false))
+    }
+
+    private static func request(
+        for entry: ReminderSchedule.Entry, calendar: Calendar, trigger: UNNotificationTrigger
+    ) -> UNNotificationRequest? {
+        guard let reminderUUID = entry.reminder.uuid else { return nil }
+        let id = ReminderNotificationID(
+            reminderUUID: reminderUUID, date: entry.date, minutes: entry.reminder.getTimeInMinutes(),
+            calendar: calendar)
         return UNNotificationRequest(
-            identifier: "\(reminderUUID.uuidString).\(day).\(entry.reminder.getTimeInMinutes())",
-            content: content(for: entry.reminder),
-            trigger: UNCalendarNotificationTrigger(dateMatching: date, repeats: false))
+            identifier: id.identifier, content: content(for: entry.reminder), trigger: trigger)
     }
 
     private static func content(for reminder: Reminder) -> UNNotificationContent {
+        let habit = reminder.habit
         let content = UNMutableNotificationContent()
-        let frequencyPerWeek = Int(reminder.habit.frequencyPerWeek)
-        content.title = "Habit check-in reminder!"
-        content.body =
-            "Friendly reminder regarding your habit \"\(reminder.habit.name)\" that you are "
-            + "aiming to perform \(frequencyPerWeek) time\(frequencyPerWeek == 1 ? "" : "s") / week."
+        content.title = habit.name
+        content.body = ReminderWords.body(for: habit)
+        // The buttons, for a type that has any.
+        content.categoryIdentifier = ReminderAnswer.category(for: habit.checkInType) ?? ""
         content.userInfo = [
             "reminderUUID": reminder.uuid?.uuidString ?? ""
         ]
@@ -104,56 +112,111 @@ extension ReminderNotificationService {
     static func refreshInBackground() async {
         await requestBackgroundRefresh()
         refreshNotificationsForAllReminders()
-        // The system may suspend the app once this returns. The answer comes after the requests above are handled.
+        // The system may suspend the app once this returns. The answers come after the requests are handled.
+        await removeOutdatedDeliveredNotifications()
         let pending = await UNUserNotificationCenter.current().pendingNotificationRequests().count
         Logger.reminders.notice("Refreshed in the background: \(pending, privacy: .public) notifications pending")
     }
 }
 
+// MARK: - Answers
+extension Notification.Name {
+    /// A check-in was recorded from a reminder's notification, so a screen that's open reads its check-ins again.
+    static let reminderAnswered = Notification.Name("nyc.tmn.HabitPandaSwiftUI.reminderAnswered")
+}
+
+extension ReminderNotificationService {
+    /// Records an answer given on a reminder's notification, most often with the app in the background. There's no
+    /// screen then to say it wasn't saved, so the notification comes back and says so.
+    static func record(_ answer: ReminderAnswer, from request: UNNotificationRequest) async {
+        guard let id = ReminderNotificationID(request.identifier, calendar: .current) else { return }
+        let center = UNUserNotificationCenter.current()
+        do {
+            guard let context = ModelContainer.app?.mainContext else { throw StoreNotOpenError() }
+            try answer.record(for: id, calendar: .current, context: context)
+        } catch {
+            Logger.reminders.failure("Couldn't record a reminder's answer", error)
+            do {
+                try await center.add(unsaved(request))
+            } catch {
+                Logger.reminders.failure("Couldn't say that an answer wasn't recorded", error)
+            }
+            return
+        }
+        NotificationCenter.default.post(name: .reminderAnswered, object: nil)
+        refreshNotificationsForAllReminders()
+        // The system may suspend the app once this returns. The answers come after the requests are handled.
+        await removeOutdatedDeliveredNotifications()
+        _ = await center.pendingNotificationRequests()
+    }
+
+    /// The same notification again, at once, saying that its answer wasn't saved.
+    static func unsaved(_ request: UNNotificationRequest) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = request.content.title
+        content.body = "That wasn't saved. Open the habit to check in."
+        content.categoryIdentifier = request.content.categoryIdentifier
+        content.userInfo = request.content.userInfo
+        return UNNotificationRequest(identifier: request.identifier, content: content, trigger: nil)
+    }
+}
+
 // MARK: - Cleanup Methods
 extension ReminderNotificationService {
-    static func removeOrphanedDeliveredNotifications() {
-        guard let modelContext = ModelContainer.app?.mainContext else { return }
-        Task {
-            let center = UNUserNotificationCenter.current()
-            let identifiersToRemove = await center.deliveredNotifications()
-                .map(\.request)
-                .filter { request in
-                    guard
-                        let reminderUUIDString = request.content.userInfo["reminderUUID"] as? String,
-                        let reminderUUID = UUID(uuidString: reminderUUIDString)
-                    else { return true }
-                    // One whose reminder can't be read is kept.
-                    return (try? Reminder.get(withUUID: reminderUUID, context: modelContext)) == .some(nil)
-                }
-                .map(\.identifier)
+    /// Takes the reminders that nothing is left to do about out of Notification Center. It's called as the app comes
+    /// forward or is left, not after each change, since one taken away can't be put back when the change is undone.
+    static func removeOutdatedDeliveredNotifications() async {
+        let center = UNUserNotificationCenter.current()
+        let delivered = await center.deliveredNotifications().map(\.request)
+        guard !delivered.isEmpty, let context = ModelContainer.app?.mainContext else { return }
+        let outdated = outdated(delivered, now: Date(), calendar: .current, context: context)
+        if !outdated.isEmpty {
+            center.removeDeliveredNotifications(withIdentifiers: outdated)
+        }
+    }
 
-            if !identifiersToRemove.isEmpty {
-                center.removeDeliveredNotifications(withIdentifiers: identifiersToRemove)
+    /// The identifiers of the delivered notifications nothing is left to do about: the reminder is gone, its day is
+    /// settled or is before yesterday, or its buttons are for a way the habit is no longer tracked. One that can't be
+    /// checked stays.
+    static func outdated(
+        _ delivered: [UNNotificationRequest], now: Date, calendar: Calendar, context: ModelContext
+    ) -> [String] {
+        let today = calendar.startOfDay(for: now)
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today
+        return delivered.filter { request in
+            guard let id = ReminderNotificationID(request.identifier, calendar: calendar), id.day >= yesterday else {
+                return true
+            }
+            do {
+                guard let habit = try Reminder.get(withUUID: id.reminderUUID, context: context)?.habit else {
+                    return true
+                }
+                // One from before reminders had buttons has no category, and is as good as it was.
+                let category = request.content.categoryIdentifier
+                if !category.isEmpty, category != ReminderAnswer.category(for: habit.checkInType) { return true }
+                return try ReminderSchedule.isSettled(habit, on: id.day, calendar: calendar, context: context)
+            } catch {
+                Logger.reminders.failure("Kept a delivered notification that couldn't be checked", error)
+                return false
             }
         }
+        .map(\.identifier)
     }
 }
 
 // MARK: - Testing Methods
 extension ReminderNotificationService {
+    /// The first reminder's notification, in 3 seconds, with its buttons working.
     static func sendTestNotification() {
         guard
             let context = ModelContainer.app?.mainContext,
-            let reminder = try? Reminder.getAll(withLimit: 1, context: context).first
+            let reminder = try? Reminder.getAll(withLimit: 1, context: context).first,
+            let request = request(
+                for: ReminderSchedule.Entry(reminder: reminder, date: .now), calendar: .current,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false))
         else {
             return
         }
-
-        let identifier = "testIdentifier"
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false)
-
-        let request = UNNotificationRequest(
-            identifier: identifier,
-            content: content(for: reminder),
-            trigger: trigger
-        )
-
         UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
 }

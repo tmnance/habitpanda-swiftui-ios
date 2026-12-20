@@ -25,36 +25,21 @@ enum NotificationHelper {
         ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 
+    /// The buttons on a reminder, by how its habit is tracked.
     static func setCategories() {
-        let clearRepeatAction = UNNotificationAction(
-            identifier: "clear.repeat.action",
-            title: "Stop Repeat",
-            options: []
-        )
-        let habitCategory = UNNotificationCategory(
-            identifier: "habit.reminder.category",
-            actions: [clearRepeatAction],
-            intentIdentifiers: [],
-            options: []
-        )
-        UNUserNotificationCenter.current().setNotificationCategories([habitCategory])
-    }
-
-    static func cleanRepeatingNotifications() {
-        // cleans notifications with a userInfo key endDate which have expired
-        Task {
-            let center = UNUserNotificationCenter.current()
-            let now = Date()
-            let expiredIdentifiers = await center.pendingNotificationRequests()
-                .filter { request in
-                    guard let endDate = request.content.userInfo["endDate"] as? Date else { return false }
-                    return now >= endDate
-                }
-                .map(\.identifier)
-            if !expiredIdentifiers.isEmpty {
-                center.removePendingNotificationRequests(withIdentifiers: expiredIdentifiers)
+        let categories = [CheckInType.success, .successOrFailure].compactMap { type in
+            ReminderAnswer.category(for: type).map { category in
+                UNNotificationCategory(
+                    identifier: category,
+                    actions: ReminderAnswer.offered(for: type).map { answer in
+                        UNNotificationAction(
+                            identifier: answer.rawValue, title: answer.title, options: [],
+                            icon: UNNotificationActionIcon(systemImageName: answer.symbol))
+                    },
+                    intentIdentifiers: [])
             }
         }
+        UNUserNotificationCenter.current().setNotificationCategories(Set(categories))
     }
 
     static func removeAllPendingNotifications() {
