@@ -117,7 +117,9 @@ private struct HabitGridLine: View {
         .accessibilityAddTraits(.isHeader)
         .accessibilityActions {
             if let today {
-                Button("Check In") { grid.tap(habit, on: today, context: modelContext) }
+                // The same tap as today's cell, which takes a done-or-not habit's check-in back once it's done.
+                let takesBack = habit.isDoneOrNot && row.hasCheckIn(today.offset)
+                Button(takesBack ? "Remove Check-In" : "Check In") { grid.tap(habit, on: today, context: modelContext) }
                 Button("Day Options") { grid.open(habit, on: today) }
                 priorityButton(hasSymbol: false)
             }

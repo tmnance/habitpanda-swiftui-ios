@@ -91,7 +91,7 @@ final class HabitGridModel {
     /// Today checks in at once. A past day opens its options, so filling one in is deliberate, and so does a graded
     /// habit's today, to choose the value, and a number habit's, to pick or type its amount. So does a pass or fail
     /// habit's today once it has an answer, since another pass would change nothing, and changing it to a miss is a
-    /// choice.
+    /// choice. A done-or-not habit's today, once it's done, takes the check-in back.
     func tap(_ habit: Habit, on day: GridDay, context: ModelContext) {
         tap(habit, on: day, checksInAtOnce: day.isToday, context: context)
     }
@@ -99,8 +99,10 @@ final class HabitGridModel {
     /// The same, for a day that checks in at once as today does: the day Current Focus shows, yesterday's too.
     func tap(_ habit: Habit, on day: GridDay, checksInAtOnce: Bool, context: ModelContext) {
         let type = habit.checkInType
-        let isAnswered = type.holdsOneAnswerADay && report.row(for: habit).hasCheckIn(day.offset)
-        if checksInAtOnce, type.checksInWithOneTap, !isAnswered {
+        let isDone = report.row(for: habit).hasCheckIn(day.offset)
+        if checksInAtOnce, habit.isDoneOrNot, isDone {
+            takeBack(habit, on: day, context: context)
+        } else if checksInAtOnce, type.checksInWithOneTap, !(type.holdsOneAnswerADay && isDone) {
             checkIn(habit, on: day, value: type.doneValue, context: context)
         } else {
             open(habit, on: day)
@@ -147,6 +149,30 @@ final class HabitGridModel {
         openDay = nil
         finish(context: context)
         toast = .removed(habit: habit.name, on: day, today: today, calendar: calendar) { [weak self] in
+            self?.restore(deleted, of: habit, context: context)
+        }
+    }
+
+    /// Takes back a done-or-not habit's check-ins on the day, which is one unless the day was checked in more than once
+    /// before a second tap took one back. A day off stays.
+    func takeBack(_ habit: Habit, on day: GridDay, context: ModelContext) {
+        let checkIns: [CheckIn]
+        do {
+            checkIns = try context.fetch(CheckIn.onDay(day.date, of: habit, calendar: calendar))
+        } catch {
+            fail(.couldNotLoad(error))
+            return
+        }
+        let deleted: Habit.Deleted
+        do {
+            deleted = try habit.deleteCheckIns(checkIns.filter { $0.type != .dayOff }, context: context)
+        } catch {
+            fail(.couldNotSave(error))
+            return
+        }
+        openDay = nil
+        finish(context: context)
+        toast = .removed(habit: habit.name, on: day.date, today: today, calendar: calendar) { [weak self] in
             self?.restore(deleted, of: habit, context: context)
         }
     }

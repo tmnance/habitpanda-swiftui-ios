@@ -32,13 +32,15 @@ import Testing
         try store.save()
         let checkIns = try CheckIn.forGrid(from: start, of: habit.persistentModelID, context: store.context)
         let report = GridReport(habits: [habit], checkIns: checkIns, startDate: start, dayCount: 7, calendar: calendar)
-        return TodayStatus(type: habit.checkInType, row: report.row(for: habit), today: today, calendar: calendar)
+        return TodayStatus(habit: habit, row: report.row(for: habit), today: today, calendar: calendar)
     }
 
     // MARK: - Today
 
-    @Test func aPlainHabitAlwaysOffersCheckIn() throws {
+    /// A plain habit aiming above 7 a week can be done several times a day.
+    @Test func aPlainHabitAimingHighAlwaysOffersCheckIn() throws {
         let habit = makeHabit(.success)
+        habit.frequencyPerWeek = 14
         #expect(try status(habit).words == "Nothing yet today")
         #expect(try status(habit).buttons == .checkInAndDayOptions)
 
@@ -51,6 +53,16 @@ import Testing
         #expect(twice.buttons == .checkInAndDayOptions)
         #expect(twice.why == nil)
         #expect(twice.answer == nil)
+    }
+
+    /// One aiming at 7 a week or fewer is done or not, so once it's done, the page offers to take it back.
+    @Test func aDoneOrNotHabitOffersRemoveOnceDone() throws {
+        let habit = makeHabit(.success)
+        habit.frequencyPerWeek = 7
+        #expect(try status(habit).buttons == .checkInAndDayOptions)
+
+        store.makeCheckIn(for: habit, on: today.date, type: .success, value: nil)
+        #expect(try status(habit) == TodayStatus.expected("Done today", buttons: .removeAndDayOptions))
     }
 
     /// A pass or fail habit holds one answer a day, so once it has one, the page offers Change.
@@ -206,7 +218,7 @@ import Testing
         let row = grid.report.row(for: habit)
         #expect(row.progress == 1)
         #expect(
-            TodayStatus(type: habit.checkInType, row: row, today: today, calendar: calendar).words == "Done today")
+            TodayStatus(habit: habit, row: row, today: today, calendar: calendar).words == "Done today")
     }
 }
 

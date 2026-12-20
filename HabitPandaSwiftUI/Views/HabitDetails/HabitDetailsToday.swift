@@ -2,10 +2,11 @@ import SwiftData
 import SwiftUI
 
 /// Today, at the top of a habit's details: today's mark and what today holds, in words, then the buttons its type
-/// needs. A plain habit has Check In and Day Options; a pass or fail habit has them until today has its answer, then
-/// Change; a grade or mood habit has its five values, today's marked, so one tap records one, and Day Options under them.
-/// The values are in rows when the owner wrote what they mean. A number habit has its quick amounts, today's marked, then
-/// Other Amount, which opens the day's options on their field, and Day Options.
+/// needs. A plain habit has Check In and Day Options, and one that's done or not has Remove Check-In in place of Check
+/// In once today is done; a pass or fail habit has them until today has its answer, then Change; a grade or mood habit
+/// has its five values, today's marked, so one tap records one, and Day Options under them. The values are in rows
+/// when the owner wrote what they mean. A number habit has its quick amounts, today's marked, then Other Amount, which
+/// opens the day's options on their field, and Day Options.
 struct HabitDetailsToday: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -20,7 +21,7 @@ struct HabitDetailsToday: View {
     var body: some View {
         let metrics = GridMetrics(dynamicTypeSize)
         let priority = row.priority(today.offset)
-        let status = TodayStatus(type: habit.checkInType, row: row, today: today, calendar: .current)
+        let status = TodayStatus(habit: habit, row: row, today: today, calendar: .current)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
                 // The words say what it shows: VoiceOver would read a letter or a count twice.
@@ -62,6 +63,20 @@ struct HabitDetailsToday: View {
                     Text("Check In").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.main)
+                dayOptions("Day Options")
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        case .removeAndDayOptions:
+            let layout =
+                dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+            layout {
+                Button {
+                    grid.takeBack(habit, on: today, context: modelContext)
+                } label: {
+                    Text("Remove Check-In").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.second)
                 dayOptions("Day Options")
             }
             .fixedSize(horizontal: false, vertical: true)

@@ -54,12 +54,68 @@ import Testing
         #expect(checkIn.valueRaw == value)
     }
 
-    /// A plain habit can be done more than once a day, so a second tap is a second check-in.
-    @Test func tappingTodayAgainAddsAnother() throws {
+    /// A plain habit aiming above 7 a week can be done more than once a day, so a second tap is a second check-in.
+    @Test(arguments: [8, 14]) func tappingTodayAgainAddsAnother(timesAWeek: Int) throws {
         let habit = try makeHabit(.success)
+        habit.frequencyPerWeek = Int32(timesAWeek)
         grid.tap(habit, on: today, context: store.context)
         grid.tap(habit, on: today, context: store.context)
         #expect(cell(habit, today) == .done(2))
+    }
+
+    /// One aiming at 7 a week or fewer is done or not, so a second tap takes the check-in back, in one save, and its
+    /// toast's Undo brings it back.
+    @Test(arguments: [1, 7]) func tappingADoneTodayTakesItBack(timesAWeek: Int) throws {
+        let habit = try makeHabit(.success)
+        habit.frequencyPerWeek = Int32(timesAWeek)
+        grid.tap(habit, on: today, context: store.context)
+        let checkIn = try #require(try store.checkIns(of: habit).first)
+        let added = checkIn.createdAt
+
+        let saves = store.saveCount { grid.tap(habit, on: today, context: store.context) }
+
+        #expect(saves == 1)
+        #expect(grid.openDay == nil)
+        // Its only check-in gone, the habit hasn't started: today is a ring again.
+        #expect(cell(habit, today) == .beforeStart)
+        #expect(try store.checkIns(of: habit).isEmpty)
+        let toast = try #require(grid.toast)
+        #expect(toast.title == "Removed")
+        let undo = try #require(toast.undo)
+        undo()
+        #expect(cell(habit, today) == .done(1))
+        #expect(try store.checkIns(of: habit).map(\.createdAt) == [added])
+    }
+
+    /// A day checked in twice before a second tap took one back is done, so the tap takes both back.
+    @Test func tappingADayCheckedInTwiceTakesBothBack() throws {
+        let habit = try makeHabit(.success)
+        store.makeCheckIn(for: habit, on: today.date, type: .success, value: nil)
+        store.makeCheckIn(for: habit, on: today.date, type: .success, value: nil)
+        try store.save()
+        load()
+
+        grid.tap(habit, on: today, context: store.context)
+
+        #expect(cell(habit, today) == .beforeStart)
+        #expect(try store.checkIns(of: habit).isEmpty)
+        let undo = try #require(grid.toast?.undo)
+        undo()
+        #expect(cell(habit, today) == .done(2))
+    }
+
+    /// Taking one back is today's tap, and Current Focus's: a past day still opens its options.
+    @Test func tappingADonePastDayOpensIt() throws {
+        let habit = try makeHabit(.success)
+        store.makeCheckIn(for: habit, on: yesterday.date, type: .success, value: nil)
+        try store.save()
+        load()
+
+        let saves = store.saveCount { grid.tap(habit, on: yesterday, context: store.context) }
+
+        #expect(saves == 0)
+        #expect(grid.openDay?.day == yesterday)
+        #expect(cell(habit, yesterday) == .done(1))
     }
 
     /// A pass or fail habit's day holds one answer, so a second pass would change nothing: the tap opens the day, to

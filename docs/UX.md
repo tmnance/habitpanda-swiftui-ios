@@ -23,7 +23,7 @@ The owner took every recommendation on 2026-12-15, and the rest of this file fol
 | **Q18** | How do an empty past day and a day before the first check-in look? | A dot, and nothing at all. A habit's history starts where its dots start | Blank, and stripes, as now |
 | **Q19** | What does progress say past the target? | The real count: "8 of 7" | Stop at "7 of 7" |
 | **Q20** | What is a target for a grade or mood habit? | Still times a week, plus an optional lowest value that counts: "5 a week, B or better", or "Good or better" for a mood. A lower one is recorded but doesn't count toward the target | An average grade over the last 7 days |
-| **Q21** | Can a day hold several check-ins? | Only for a plain habit, where doing it twice is real. A grade, a mood, or a pass or miss is the day's one answer: a new one replaces it, with Undo | Several for every type, as now |
+| **Q21** | Can a day hold several check-ins? | Only for a plain habit, where doing it twice is real. A grade, a mood, or a pass or miss is the day's one answer: a new one replaces it, with Undo. Since 2026-12-20, only a plain habit aiming above 7 a week: one aiming at 7 or fewer is done or not, and a second tap takes its check-in back, with Undo | Several for every type, as now |
 | **Q22** | Where are a grade or mood habit's values on details? | On the page itself, so recording one takes one tap there. The grid and Current Focus still open the day's options | Behind Check In |
 | **Q23** | Does a grade or mood too low to count look different? | No. It has the same mark as any other, on the grid and on details | Fainter, with a dotted line |
 | **Q24** | What shows on details once a pass or fail habit has today's answer? | One button, Change, which opens the day's options | Change, with Day Options beside it |
@@ -119,7 +119,7 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | State | Notes |
 | :---- | :---- |
 | Done | Plain, and pass or fail habits |
-| Done more than once | Plain habits only (Q21). A small number beside the mark says how many. A day of any type from before Q21 can still hold several, and shows the number too |
+| Done more than once | Plain habits aiming above 7 a week only (Q21). A small number beside the mark says how many. A day of any type from before Q21 can still hold several, and shows the number too |
 | Missed | Pass or fail habits only |
 | A grade, A to F | One a day (Q21). One too low to count looks the same (Q23) |
 | A mood, one of five | The same |
@@ -141,7 +141,7 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 
 **Large text:** fewer days show, and the text stays its full size. The arrangement stays the same: about 6 days at the largest standard size, and 3 at the largest accessibility size, where progress and the time windows go on a line under the name.
 
-**VoiceOver:** each habit is one heading, so a swipe with the headings rotor goes from habit to habit. It reads the name, today's state, "priority" when it's one, and progress, and it has Check In, Make Priority, Day Options, Edit, and Reminders as actions. The days follow as their own stops. Now every habit is about 32 stops, with today's the last.
+**VoiceOver:** each habit is one heading, so a swipe with the headings rotor goes from habit to habit. It reads the name, today's state, "priority" when it's one, and progress, and it has Check In, Make Priority, Day Options, Edit, and Reminders as actions. Check In is Remove Check-In once a done-or-not habit is done today. The days follow as their own stops. Now every habit is about 32 stops, with today's the last.
 
 ### Day Options (Sheet)
 
@@ -200,7 +200,7 @@ One page, without tabs (Q13).
 
 **Holds, in this order**
 1. **Today:** what today holds, in words, then the buttons its type needs. A priority has its stars on today's mark.
-   * Plain: Check In and Day Options, always.
+   * Plain: Check In and Day Options. One aiming at 7 a week or fewer is done or not, so once today is done it has Remove Check-In in place of Check In, which takes the check-in back, with Undo. Built.
    * Pass or fail: Check In and Day Options, then only Change once today has its answer (Q24).
    * Grade or mood: the five values in a row, with today's marked, and Day Options under them (Q22). With a line on what any of them means, a row for each, as in the day's options (Q39).
    * Number: what today holds ("7.5 hours today"), the quick amounts, each a button that records it, then Other Amount and Day Options. With no quick amounts, Enter Amount is the filled button. Both open the day's options on the field. Built.
@@ -219,7 +219,7 @@ One page, without tabs (Q13).
 * **Each type:** tapping a grade or mood records it at once, with Undo, and tapping another replaces it. A grade or mood counts as one toward the target, unless it's below the habit's lowest that counts (Q20). Progress then names it: "4 of 5, B or better". One below it says that it's saved, and what counts: "Saved. B or better counts toward the target." Built.
 * **Only grades or moods too low to count:** the chart shows, at 0, with "None that count in these days." It isn't a habit never checked in.
 * **A number habit:** an amount a day counts a day that reaches it, "7 hours or more" or "2 coffees or fewer" (Q56), and one that doesn't says it's saved and what counts, as a grade does. A weekly total adds up its amounts: progress is "60 of 100 pages", the chart's line is the last 7 days' amounts added up (Q58), and By Month's weeks end with their totals. Built.
-* **Done today:** says so. A plain habit keeps Check In, since it can be done more than once a day. The other types can change the day's answer (Q21).
+* **Done today:** says so. A plain habit aiming above 7 a week keeps Check In, since it can be done more than once a day, and one aiming at 7 or fewer offers Remove Check-In. The other types can change the day's answer (Q21).
 * **Day off today:** says so and why (taken, not a day for this habit, or cooling down until a date).
 * **No reminders:** Add Reminder and one line on what a reminder does.
 * **Notifications off for the app:** the reminders stay listed, with a line that they won't arrive and a button to the iPhone's settings.
@@ -390,6 +390,7 @@ Taps are counted from the tab's first screen. Typing, scrolling, and setting a t
 | | | Grid, without a hold | 4 | **3** |
 | | | Current Focus | 3 | **2** with a hold, **3** without |
 | 5 | Undo what was just done | Anywhere | 1, but not after a check-in from Current Focus or details | **1** |
+| 5 | Take back today's check-in, a habit aiming at 7 a week or fewer | Grid | 2, with a hold and Remove | **1** |
 | 6 | See progress against the target | Grid | 1 | **0** |
 | | Finish a window of 4 plain habits | Current Focus | 9 | **5** |
 | 7 | Add a habit with a name only | Grid | 2 | **2** |
@@ -407,7 +408,7 @@ Taps are counted from the tab's first screen. Typing, scrolling, and setting a t
 2. The check-in is saved and shows at once. A toast names the habit and the day, with Undo.
 3. On Current Focus the row shows its mark for about a second, then leaves the list. Until it does, another tap on it does nothing, so a quick second tap can't check in the habit that takes its place. Undo brings it back to its place. Built: its name fades while it waits. When it was the last of yesterday's habits, all of yesterday waits with it before Current Focus moves on to today; when it was the last of a window today, the window then says nothing is left, and Finish Up moves on. With VoiceOver, the focus goes to the habit that takes its place.
 
-Tapping a plain habit again adds another check-in, since it can be done more than once a day. Tapping a pass or fail habit that already has today's answer opens the day's options, to change it (Q21, as now).
+Tapping a plain habit again takes its check-in back, with Undo, when it aims at 7 a week or fewer, since a day is done or not. One aiming higher adds another check-in, since it can be done more than once a day. Built. Tapping a pass or fail habit that already has today's answer opens the day's options, to change it (Q21, as now).
 
 ### 2. Check In with a Grade or Mood
 
@@ -589,6 +590,7 @@ In the order they'd be noticed. Anything not listed stays.
 20. A habit can be one of today's priorities, with stars on its cell (Q41, Q49 to Q52), and one notification at 8 PM for any still open. Built.
 21. Details shows a month at a time, with each week's count (Q45, Q46, Q48). Built.
 22. A habit can be tracked with a number, such as pages or hours, toward a weekly total or an amount a day, with "or more" or "or fewer" (Q53 to Q58). Its quick amounts record with one tap, and a reminder takes one typed in. Built.
+23. A plain habit aiming at 7 a week or fewer is done or not: a tap on today, once it's done, takes the check-in back, with Undo, in place of adding another (Q21). A past day still opens its options. Built.
 
 ## What the Grid's Wireframes Were Scored On
 

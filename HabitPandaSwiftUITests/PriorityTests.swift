@@ -165,6 +165,8 @@ import UserNotifications
 
     @Test func settingItAndDoingItEachPlayOnThatHabitAlone() throws {
         let habit = try makeHabit()
+        // Aiming above 7 a week, so each tap adds a check-in.
+        habit.frequencyPerWeek = 14
         let other = try makeHabit(name: "Other")
         grid.tap(habit, on: today, context: store.context)
         #expect(grid.effect(on: habit) == nil, "it isn't a priority yet")

@@ -206,7 +206,7 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | Control | Drawn as |
 | :---- | :---- |
 | The main button: Check In, Add Habit, and Finish Up once nothing is left | A capsule filled with the main button's color, 50 high |
-| The second button: Day Options, Change, and Remove in the day's options | A capsule in the tinted button's fill, with its words in the tint |
+| The second button: Day Options, Change, Remove Check-In on details, and Remove in the day's options | A capsule in the tinted button's fill, with its words in the tint |
 | Finish Up while habits are left | A capsule in the card's color with a control border, floating above the tab bar with a shadow |
 | A text button: Undo Last Finish, Add Reminder | The tint, in semibold, with a 44 high target |
 | Save, in a form's top bar | The system's round button, filled with the main button's color, with a check in the color of text on it |

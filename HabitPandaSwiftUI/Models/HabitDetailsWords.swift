@@ -3,8 +3,11 @@ import Foundation
 /// What habit details says about today, and the buttons it offers, from the habit's row on its own grid.
 struct TodayStatus: Equatable {
     enum Buttons: Equatable {
-        /// Check In and Day Options: a plain habit's always, and a pass or fail habit's until today has its answer.
+        /// Check In and Day Options: a plain habit's, until today is done for one that's done or not, and a pass or
+        /// fail habit's until today has its answer.
         case checkInAndDayOptions
+        /// Remove Check-In, which takes today's check-in back, and Day Options: a done-or-not habit's once today is done.
+        case removeAndDayOptions
         /// Change alone, which opens the day's options: a pass or fail habit's once today has its answer.
         case change
         /// A grade or mood habit's five values in a row, today's marked, with Day Options under them.
@@ -26,7 +29,8 @@ struct TodayStatus: Equatable {
 }
 
 extension TodayStatus {
-    init(type: CheckInType, row: GridReport.Row, today: GridDay, calendar: Calendar) {
+    init(habit: Habit, row: GridReport.Row, today: GridDay, calendar: Calendar) {
+        let type = habit.checkInType
         let cell = row.cell(today.offset)
         switch cell {
         case .grade(let value), .mood(let value):
@@ -66,6 +70,8 @@ extension TodayStatus {
             buttons = .amounts
         } else if type == .successOrFailure, row.hasCheckIn(today.offset) {
             buttons = .change
+        } else if habit.isDoneOrNot, row.hasCheckIn(today.offset) {
+            buttons = .removeAndDayOptions
         } else {
             buttons = .checkInAndDayOptions
         }

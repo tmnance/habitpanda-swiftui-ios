@@ -195,14 +195,14 @@ import UserNotifications
         let habit = try makeHabit()
         try record([6.5], for: habit)
         let status = TodayStatus(
-            type: .number, row: grid.report.row(for: habit), today: today, calendar: calendar)
+            habit: habit, row: grid.report.row(for: habit), today: today, calendar: calendar)
         #expect(status.words == "6.5 hours today")
         #expect(status.why == "Saved. 7 hours or more counts toward the target.")
         #expect(status.answer == "6.5")
         #expect(status.buttons == .amounts)
 
         grid.checkIn(habit, on: today, value: "7", context: store.context)
-        let enough = TodayStatus(type: .number, row: grid.report.row(for: habit), today: today, calendar: calendar)
+        let enough = TodayStatus(habit: habit, row: grid.report.row(for: habit), today: today, calendar: calendar)
         #expect(enough.why == nil)
     }
 

@@ -31,6 +31,12 @@ extension Habit {
         return CheckInType.getFromRawValue(checkInTypeRaw)
     }
 
+    /// A plain habit aiming at 7 a week or fewer is done or not each day, so a tap on today, once it's done, takes the
+    /// check-in back. One aiming higher can be done several times a day, so its check-ins add up.
+    var isDoneOrNot: Bool {
+        checkInType == .success && frequencyPerWeek <= 7
+    }
+
     /// What earns a grade or mood, in the owner's words, or nil when they left it out.
     func meaning(of value: String) -> String? {
         valueMeanings?[value]
