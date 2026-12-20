@@ -1,0 +1,246 @@
+import Foundation
+import SwiftData
+import Testing
+
+@testable import HabitPandaSwiftUI
+
+/// What the habit form says and allows, and what it saves.
+@Suite struct HabitFormTests {
+    let store = TestStore()
+
+    func makeHabit(_ type: CheckInType = .success, target: Int = 5, activeDays: [Int] = Array(0...6)) -> Habit {
+        let habit = store.makeHabit(name: "Meditate", activeDays: activeDays)
+        habit.checkInTypeRaw = type.rawValue
+        habit.frequencyPerWeek = Int32(target)
+        return habit
+    }
+
+    // MARK: - What's missing
+
+    @Test func aNewHabitNeedsOnlyAName() {
+        var form = HabitForm()
+        #expect(form.missing == "Needs a name")
+        form.values.name = "Meditate"
+        #expect(form.missing == nil)
+        #expect(form.target == 1)
+        #expect(form.daysWords == "Every day")
+        #expect(form.timeOfDayWords == "All day")
+        #expect(form.cooldownWords == "Off")
+    }
+
+    @Test func itSaysEverythingMissing() {
+        var form = HabitForm()
+        form.values.name = "  \n"
+        form.values.days = []
+        #expect(form.missing == "Needs a name and a day")
+        #expect(form.daysWords == "None")
+        form.values.name = "Meditate"
+        #expect(form.missing == "Needs a day")
+    }
+
+    // MARK: - Whether leaving loses anything
+
+    @Test func aFormIsChangedOnlyWhileItDiffersFromWhatItOpenedWith() {
+        var form = HabitForm(habit: makeHabit())
+        #expect(!form.isChanged)
+
+        form.values.days[contains: .sun] = false
+        #expect(form.isChanged)
+        form.values.days[contains: .sun] = true
+        #expect(!form.isChanged)
+
+        form.target = 6
+        #expect(form.isChanged)
+        form.target = 5
+        #expect(!form.isChanged)
+    }
+
+    @Test func aNewFormIsUnchangedUntilSomethingIsTyped() {
+        var form = HabitForm()
+        #expect(!form.isChanged)
+        form.values.name = "M"
+        #expect(form.isChanged)
+    }
+
+    // MARK: - The target
+
+    @Test func aTypeWithOneAnswerADayBringsTheTargetDownAndSaysSo() {
+        var form = HabitForm(habit: makeHabit(target: 14))
+        #expect(form.targetNotes.isEmpty)
+
+        form.type = .letterGrade
+        #expect(form.target == 7)
+        #expect(form.targetNotes == ["Was 14. A grade habit takes one answer a day, so 7 is the most."])
+
+        form.type = .successOrFailure
+        #expect(form.targetNotes == ["Was 14. A pass or fail habit takes one answer a day, so 7 is the most."])
+
+        // Changing back loses nothing.
+        form.type = .success
+        #expect(form.target == 14)
+        #expect(form.targetNotes.isEmpty)
+        #expect(!form.isChanged)
+    }
+
+    @Test func choosingAnotherTargetForgetsTheOneBroughtDown() {
+        var form = HabitForm(habit: makeHabit(target: 14))
+        form.type = .sentimentEmoji
+        form.target = 6
+        #expect(form.targetNotes.isEmpty)
+        form.type = .success
+        #expect(form.target == 6)
+    }
+
+    /// Set before 7 was the limit for the type. Opening the form alone changes nothing.
+    @Test func aStoredTargetOverTheLimitOpensAtIt() {
+        let form = HabitForm(habit: makeHabit(.letterGrade, target: 10))
+        #expect(form.target == 7)
+        #expect(form.targetNotes == ["Was 10. A grade habit takes one answer a day, so 7 is the most."])
+        #expect(!form.isChanged)
+    }
+
+    @Test func itSaysWhenTheDaysCantReachTheTarget() {
+        var form = HabitForm(habit: makeHabit(.letterGrade, target: 5, activeDays: [0, 6]))
+        #expect(form.targetNotes == ["It has 2 days a week, so 5 can't be reached."])
+        #expect(form.missing == nil)
+        form.values.days = [.mon]
+        #expect(form.targetNotes == ["It has 1 day a week, so 5 can't be reached."])
+        // With no days, that's what it says.
+        form.values.days = []
+        #expect(form.targetNotes.isEmpty)
+        // A plain habit can be done more than once a day.
+        form.values.days = [.mon]
+        form.type = .success
+        #expect(form.targetNotes.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("5", "5", 5), ("05", "5", 5), ("42", "42", 42), ("123", "12", 12), ("7x", "7", 7), ("", "", 3), ("0", "", 3),
+    ])
+    func typingATargetKeepsItsDigits(typed: String, shown: String, target: Int) {
+        var form = HabitForm(habit: makeHabit(target: 3))
+        #expect(form.typeTarget(typed) == shown)
+        #expect(form.target == target)
+    }
+
+    @Test func typingMoreThanTheTypeAllowsStopsAtItsLimit() {
+        var form = HabitForm(habit: makeHabit(.sentimentEmoji, target: 3))
+        #expect(form.typeTarget("12") == "7")
+        // The field then says 7, which isn't a new target.
+        #expect(form.typeTarget("7") == "7")
+        #expect(form.targetNotes == ["Was 12. A mood habit takes one answer a day, so 7 is the most."])
+    }
+
+    @Test func theTargetsWordsCount() {
+        var form = HabitForm()
+        #expect(form.targetUnit == "time a week")
+        form.target = 2
+        #expect(form.targetUnit == "times a week")
+        form.target = 0
+        #expect(form.target == 1)
+    }
+
+    // MARK: - The name
+
+    /// Return adds a line to a field that grows with its text, wherever the cursor is.
+    @Test(arguments: ["Make the bed\n", "Make\n the bed", "\nMake the bed"])
+    func returnEndsTheTyping(typed: String) {
+        let (name, isDone) = HabitForm.name(typing: typed, over: "Make the bed")
+        #expect(name == "Make the bed")
+        #expect(isDone)
+    }
+
+    @Test func pastedLinesGoOnOne() {
+        let (name, isDone) = HabitForm.name(typing: "Make\nthe bed\n", over: "")
+        #expect(name == "Make the bed")
+        #expect(!isDone)
+        #expect(HabitForm.name(typing: "Make t", over: "Make ").name == "Make t")
+    }
+
+    // MARK: - The words
+
+    @Test func timesOfDayAreSaidInTheirOrder() throws {
+        let evening = store.makeTimeWindow(name: "Evening", order: 2)
+        let morning = store.makeTimeWindow(name: "Morning", order: 0)
+        try store.save()
+        var form = HabitForm()
+        form.values.timeWindows[contains: evening] = true
+        form.values.timeWindows[contains: morning] = true
+        #expect(form.timeOfDayWords == "Morning, Evening")
+        form.values.timeWindows[contains: morning] = false
+        #expect(form.timeOfDayWords == "Evening")
+    }
+
+    @Test func aSetOfDaysIsChosenInOneTapAndStaysChosen() {
+        var days = DayOfWeek.WeekSubset.all.days
+        days[isExactly: DayOfWeek.WeekSubset.weekends.days] = true
+        #expect(days == [.sat, .sun])
+        #expect(FormWords.days(days) == "Weekends")
+        // Tapped again.
+        days[isExactly: DayOfWeek.WeekSubset.weekends.days] = false
+        #expect(days == [.sat, .sun])
+    }
+
+    @Test func theCooldownIsInWords() {
+        #expect(HabitForm.cooldownChoices.map(HabitForm.cooldownWords).prefix(3) == ["Off", "1 day off", "2 days off"])
+    }
+
+    // MARK: - Saving
+
+    @Test func aNewHabitIsSavedLastWithWhatWasChosen() throws {
+        let morning = store.makeTimeWindow(name: "Morning", order: 0)
+        store.makeHabit(name: "First")
+        try store.save()
+        var form = HabitForm()
+        form.values.name = " Meditate "
+        form.type = .letterGrade
+        form.target = 4
+        form.values.days = [.fri, .mon]
+        form.values.timeWindows = [morning]
+        form.values.cooldownDays = 2
+
+        let saves = try store.saveCount { try form.save(context: store.context) }
+
+        #expect(saves == 1)
+        let habits = try Habit.getAll(context: store.context)
+        #expect(habits.map(\.name) == ["First", "Meditate"])
+        let habit = try #require(habits.last)
+        #expect(habit.order == 1)
+        #expect(habit.checkInType == .letterGrade)
+        #expect(habit.frequencyPerWeek == 4)
+        #expect(habit.applicableDayIndexes == [1, 5])
+        #expect(habit.timeWindows == [morning])
+        #expect(habit.checkInCooldownDays == 2)
+    }
+
+    @Test func editingChangesTheHabitOnlyWhenSaved() throws {
+        let habit = makeHabit(target: 5)
+        try store.save()
+        var form = HabitForm(habit: habit)
+        form.values.name = "Meditate twice"
+        form.target = 2
+        #expect(habit.name == "Meditate")
+        #expect(!store.context.hasChanges)
+
+        try form.save(context: store.context)
+
+        #expect(habit.name == "Meditate twice")
+        #expect(habit.frequencyPerWeek == 2)
+        #expect(try Habit.getCount(context: store.context) == 1)
+    }
+
+    @Test func aFailedSaveAddsNoHabitAndKeepsTheForm() throws {
+        let store = TestStore(onDisk: true)
+        store.makeHabit()
+        try store.save()
+        var form = HabitForm()
+        form.values.name = "Meditate"
+        try store.breakFile()
+
+        #expect(throws: (any Error).self) { try form.save(context: store.context) }
+
+        #expect(!store.context.hasChanges)
+        #expect(form.values.name == "Meditate")
+        #expect(form.isChanged)
+    }
+}

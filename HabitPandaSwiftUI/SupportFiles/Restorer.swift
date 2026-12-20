@@ -28,5 +28,9 @@ final class Restorer {
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()
+        // A new iPhone was never asked to send the reminders it just got. Once the screens are back.
+        if backup.hasReminders {
+            Task { await NotificationHelper.askForPermissionIfNeverAsked() }
+        }
     }
 }

@@ -214,6 +214,9 @@
                     timeWindows=\(dataset.timeWindows.count)
                     """
                 )
+                // Asked here, for the harness to allow, so that every check-in measured schedules its notifications
+                // as on the phone.
+                Task { await NotificationHelper.askForPermissionIfNeverAsked() }
             }
 
             private static func replaceStore(with dataset: Dataset, context: ModelContext) throws {

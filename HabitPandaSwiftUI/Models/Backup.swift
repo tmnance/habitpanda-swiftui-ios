@@ -62,6 +62,7 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
     }
 
     var checkInCount: Int { habits.reduce(0) { $0 + $1.checkIns.count } }
+    var hasReminders: Bool { habits.contains { !$0.reminders.isEmpty } }
 }
 
 // MARK: - The file

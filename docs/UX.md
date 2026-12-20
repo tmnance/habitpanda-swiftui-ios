@@ -220,16 +220,17 @@ One page, without tabs (Q13).
 **Always shows:** Cancel, Save, and the field being typed in, above the keyboard. When Save can't be tapped, what's missing.
 
 **Arrangement:** chosen by the owner from three wireframes on 2026-12-15 (One Row Each).
-* The system's grouped form, in a full-height sheet. Each field is one row that says what's chosen now, so the whole habit is on one screen at the default text size.
+* A grouped form in cards, as habit details is, in a full-height sheet. Each field is one row that says what's chosen now, so the whole habit is on one screen at the default text size.
+* Built, all but What Counts, which needs a place in the data for the lowest value. Typing a target replaces its number, and a target brought down to 7 by the type comes back if the type is changed back.
 * Cancel and Save are the system's buttons in the top bar. What's missing is under the title: "Needs a name".
 * Name and Target have a card each, with a heading. Tracking and What Counts share a card, and so do Days, Time of Day, and Cooldown.
-* Target has a stepper. Tapping its number opens the number pad, for a target far from the one shown.
+* Target has a stepper, whose halves are each at least 50 × 44. Tapping its number opens the number pad, for a target far from the one shown.
 * Tracking, What Counts, and Cooldown open a menu. Days and Time of Day open in place, under their row.
 
 | Field | Now | Rule |
 | :---- | :---- | :---- |
 | **Name** | Habit Activity / Behavior | Required. Has the keyboard when adding. A long one wraps, and its row grows |
-| **Target** | Habit Target Frequency | 1 to 99 times a week for a plain habit, and 1 to 7 for the other types, which hold one answer a day (Q21, as now). Starts at 1 |
+| **Target** | Habit Target Frequency | 1 to 99 times a week for a plain habit, and 1 to 7 for the other types, which hold one answer a day (Q21). Starts at 1 |
 | **Tracking** | Tracking Type | Plain, pass or fail, grade, or mood |
 | **What Counts** | None | Grade and mood habits only (Q20, Q25). Any grade, D or better, C or better, B or better, or only A, and the same for moods. Starts at any |
 | **Days** | Days Active | At least one. Starts with every day |
@@ -256,12 +257,13 @@ Name and Target are enough to save. The rest have defaults and come after.
 * A sheet only as tall as what it holds, with the habit's details behind it.
 * The time wheel is open, with the time repeated in its heading. The days are under it: Every Day, Weekdays, and Weekends, then the seven days. The heading says the choice in words.
 * Remove Reminder is last.
+* Built. A new reminder's time starts at the time it is now, to the 5 minutes before.
 
-**Holds:** Time, in steps of 5 minutes. Days, which start as the habit's own days, so a new reminder can be saved at once. Now none are chosen, and Save can't be tapped until one is. Remove Reminder, when editing, which is built.
+**Holds:** Time, in steps of 5 minutes. Days, which start as the habit's own days, so a new reminder can be saved at once. Remove Reminder, when editing.
 
 **States:** as the habit form's.
 
-**Large text:** the sheet grows with the text, and at the accessibility sizes it's full height and scrolls, with a row for each day. The system's wheel keeps its text small, which the time in the heading makes up for. Now the form doesn't scroll, so its title goes under the status bar and its last days go off the screen.
+**Large text:** the sheet grows with the text, and at the accessibility sizes it's full height and scrolls, with a row for each day. The system's wheel keeps its text small, which the time in the heading makes up for.
 
 ### Reorder Habits (Sheet)
 
@@ -396,7 +398,7 @@ A later check-in the same day ends a day off, and Undo of that check-in brings t
 
 ### 7. Add the First Habit
 
-1. The first launch opens the empty grid. Nothing is asked: no permission, no tour.
+1. The first launch opens the empty grid. Nothing is asked: no permission, no tour. Built.
 2. Add Habit, type a name, Save.
 3. The habit is on the grid with today's cell ready to tap.
 
@@ -407,7 +409,7 @@ A later check-in the same day ends a day off, and Undo of that check-in brings t
 3. The first time, the iPhone asks for permission to send notifications, after the reminder is saved and with its reason on the screen behind it.
 4. If the answer is no, the reminder is kept, and the Reminders section says notifications are off, with a button to the iPhone's settings.
 
-Restoring a backup that has reminders onto a phone that was never asked also asks, after the restore.
+Restoring a backup that has reminders onto a phone that was never asked also asks, after the restore. Built, all of it.
 
 **When a reminder arrives:** it names the habit. Tapping it opens the habit's details, with Check In or the values on the first screen, so a check-in is two taps from the lock screen, for every type.
 
@@ -425,7 +427,7 @@ Restoring a backup that has reminders onto a phone that was never asked also ask
 
 ### 11. Change a Form and Back Out
 
-A swipe down or Cancel closes a form that wasn't changed. One that was asks "Discard changes?", with Discard Changes and Keep Editing.
+A swipe down or Cancel closes a form that wasn't changed. One that was asks "Discard changes?", with Discard Changes and Keep Editing. Built on the habit form and the reminder form.
 
 ---
 
@@ -492,9 +494,9 @@ In the order they'd be noticed. Anything not listed stays.
 2. Habit details is one page, as a grouped list. Delete Habit is at its end, the history is a screen of its own (Q13), and a grade or mood is recorded on the page itself (Q22). Built.
 3. Progress shows beside the target (Q14). Built.
 4. About becomes Settings (Q15), and "Snooze for today" becomes "Day Off" (Q16).
-5. Forms are sheets, and ask before discarding a change. The habit form is one row for each field, on one screen, and the reminder form is a short sheet.
-6. A new reminder starts with the habit's days.
-7. The first launch asks nothing. The permission comes with the first reminder, and a refusal is explained where it matters.
+5. Forms are sheets, and ask before discarding a change. The habit form is one row for each field, on one screen, and the reminder form is a short sheet. Built, except Reorder.
+6. A new reminder starts with the habit's days. Built.
+7. The first launch asks nothing. The permission comes with the first reminder, and a refusal is explained where it matters. Built.
 8. Current Focus checks in with the grid's ring, and Finish Up stays above the tab bar. Its rows open the habit, and its empty states say what's true, including how many habits are left once the day is finished (Q28). Built.
 9. An empty today is a ring, an empty past day a dot, and the stripes before a habit's first check-in are gone (Q18). The grid says how many are left today (Q17). Built.
 10. All text grows, and nothing breaks at the largest size.
@@ -544,7 +546,7 @@ Five were drawn on 2026-12-15, and Grouped List was chosen. It passes all ten. T
 
 Three of each were drawn on 2026-12-15. The built forms must pass these in every state above, in light and dark, at the three text sizes.
 
-One Row Each, the habit form, passes all but check 10 as drawn: the system's stepper needs a larger touch area than it comes with.
+One Row Each, the habit form, passes all but check 10 as drawn: the system's stepper needs a larger touch area than it comes with. The built one has a stepper of its own for that.
 
 | # | Check | Pass |
 | :---- | :---- | :---- |

@@ -74,7 +74,7 @@ struct CurrentFocusView: View {
             .sheet(item: $grid.openDay) { openDay in
                 DaySheet(openDay: openDay, grid: focus.grid)
             }
-            .fullScreenCover(isPresented: $isAddHabitViewPresented) {
+            .sheet(isPresented: $isAddHabitViewPresented) {
                 HabitAddEditView()
             }
             .modifier(FocusDayCloser(grid: focus.grid))

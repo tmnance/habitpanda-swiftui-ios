@@ -18,13 +18,14 @@ nonisolated enum CheckInType: String, Hashable {
         sentimentEmoji,  // something you want to score with a sentiment emoji
         dayOff  // treat as a day off, e.g. on vacation or sick
     static let defaultValue: CheckInType = .success
-    var label: String {
+    /// What the habit form calls the way a habit is tracked. A day off isn't one: it's a check-in any habit can have.
+    var trackingName: String {
         switch self {
-        case .success: return "Success (✔️)"
-        case .successOrFailure: return "Success/Failure (✅ ❌)"
-        case .dayOff: return "Day off"
-        case .letterGrade: return "Letter Grade (A to F)"
-        case .sentimentEmoji: return "Sentiment (😄 to 😢)"
+        case .success: "Plain"
+        case .successOrFailure: "Pass or Fail"
+        case .letterGrade: "Grade"
+        case .sentimentEmoji: "Mood"
+        case .dayOff: "Day Off"
         }
     }
     var options: [String] {
@@ -49,13 +50,10 @@ nonisolated enum CheckInType: String, Hashable {
     var holdsOneAnswerADay: Bool {
         self == .successOrFailure || asksForValue
     }
-    /// The most a week can hold, as a target: a type that holds one answer a day can't reach more than 7.
-    static let oneAnswerADayTargetLimit = 7
-    /// The target the habit form allows for the type: the one asked for, but no more than 7 a week for a type that
-    /// holds one answer a day.
-    func allowedTarget(_ target: Int) -> Int {
-        holdsOneAnswerADay ? min(target, Self.oneAnswerADayTargetLimit) : target
-    }
+    /// The most a target can be, a week: 7 for a type that holds one answer a day, which can't reach more.
+    var targetLimit: Int { holdsOneAnswerADay ? 7 : 99 }
+    /// The target the habit form allows for the type: the one asked for, up to the limit.
+    func allowedTarget(_ target: Int) -> Int { min(target, targetLimit) }
     /// The values a day's check-ins of this type hold, to mark the day's answer among the options: one, unless the
     /// day is from before a day held one answer. A pass or fail check-in with no value is a pass.
     func answers(in checkIns: [CheckIn]) -> Set<String> {

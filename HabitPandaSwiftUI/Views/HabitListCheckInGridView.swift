@@ -146,10 +146,10 @@ struct HabitListCheckInGridView: View {
         }
         .modifier(DayCloser(grid: grid))
         // An edit can change which days are off.
-        .fullScreenCover(item: $grid.habitToEdit, onDismiss: load) { habit in
+        .sheet(item: $grid.habitToEdit, onDismiss: load) { habit in
             HabitAddEditView(habitToEdit: habit)
         }
-        .fullScreenCover(isPresented: $isAddHabitViewPresented) {
+        .sheet(isPresented: $isAddHabitViewPresented) {
             HabitAddEditView()
         }
         .fullScreenCover(isPresented: $isReorderHabitsViewPresented) {

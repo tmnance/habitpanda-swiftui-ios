@@ -21,9 +21,20 @@ struct HabitDetailsRemindersView: View {
     /// Where a removal says what it did, with Undo: the details page's toast.
     let grid: HabitGridModel
     @Query private var reminders: [Reminder]
-    @State private var isFormPresented = false
-    @State private var reminderToEdit: Reminder? = nil
+    @State private var openForm: OpenForm?
+    /// A reminder was saved in the form that's closing.
+    @State private var hasSaved = false
     @State private var notificationsAreOff = false
+
+    /// The form that's open: for a new reminder, or for one of the habit's.
+    private enum OpenForm: Identifiable {
+        case adding
+        case editing(Reminder)
+
+        var id: PersistentIdentifier? {
+            if case .editing(let reminder) = self { reminder.persistentModelID } else { nil }
+        }
+    }
 
     init(habit: Habit, grid: HabitGridModel) {
         self.habit = habit
@@ -40,8 +51,7 @@ struct HabitDetailsRemindersView: View {
                     RowDivider()
                 }
                 Button {
-                    reminderToEdit = nil
-                    isFormPresented = true
+                    openForm = .adding
                 } label: {
                     HStack {
                         Text("Add Reminder")
@@ -79,17 +89,38 @@ struct HabitDetailsRemindersView: View {
                 .padding(.horizontal, 16)
             }
         }
-        .fullScreenCover(isPresented: $isFormPresented) {
-            ReminderAddEditView(habit: habit, reminderToEdit: $reminderToEdit) { reminder in
-                remove(reminder)
+        .sheet(item: $openForm, onDismiss: askForPermission) { form in
+            switch form {
+            case .adding:
+                ReminderAddEditView(addingTo: habit) { hasSaved = true }
+            case .editing(let reminder):
+                ReminderAddEditView(editing: reminder) {
+                    hasSaved = true
+                } onRemove: { reminder in
+                    remove(reminder)
+                }
             }
         }
         .task(id: scenePhase) {
             // Read again on coming back, as from Settings.
             guard scenePhase == .active else { return }
-            notificationsAreOff =
-                await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-                == .denied
+            await readPermission()
+        }
+    }
+
+    private func readPermission() async {
+        notificationsAreOff =
+            await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+    }
+
+    /// The iPhone asks to send notifications after the first reminder is saved, with the reminder on the screen behind
+    /// the question. A no keeps the reminder, and shows under it.
+    private func askForPermission() {
+        guard hasSaved else { return }
+        hasSaved = false
+        Task {
+            await NotificationHelper.askForPermissionIfNeverAsked()
+            await readPermission()
         }
     }
 
@@ -99,8 +130,7 @@ struct HabitDetailsRemindersView: View {
         let time = TimeOfDay.getDisplayTime(hour: Int(reminder.hour), minute: Int(reminder.minute))
         let days = DayOfWeek.words(forOffsets: reminder.frequencyDays)
         return Button {
-            reminderToEdit = reminder
-            isFormPresented = true
+            openForm = .editing(reminder)
         } label: {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -127,12 +157,10 @@ struct HabitDetailsRemindersView: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("reminderRow")
         .accessibilityAction {
-            reminderToEdit = reminder
-            isFormPresented = true
+            openForm = .editing(reminder)
         }
         .accessibilityAction(named: "Edit") {
-            reminderToEdit = reminder
-            isFormPresented = true
+            openForm = .editing(reminder)
         }
         .accessibilityAction(named: "Remove") {
             remove(reminder)

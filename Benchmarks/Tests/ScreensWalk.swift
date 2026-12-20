@@ -3,8 +3,8 @@ import XCTest
 /// Opens every screen of the HabitPanda that scripts/screens.sh installed and saves a screenshot of each, for
 /// `make screens`. The script sets the simulator's appearance and text size between runs, and each run seeds the
 /// same synthetic data, so runs before and after a change show the same thing. The walk only looks: every menu,
-/// sheet, form, swipe, and alert it opens, it closes without acting. Its one exception is at the end, where it shows
-/// four toasts and undoes each at once.
+/// sheet, form, swipe, and alert it opens, it closes without acting. Its exceptions are the first launch, which adds a
+/// habit and a reminder before anything is seeded, and the end, where it shows four toasts and undoes each at once.
 @MainActor
 final class ScreensWalk: XCTestCase {
     private let app = XCUIApplication(bundleIdentifier: "nyc.tmn.HabitPandaSwiftUI")
@@ -17,20 +17,30 @@ final class ScreensWalk: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// A fresh install: the notification prompt, then the empty grid and Current Focus.
+    /// A fresh install: the empty grid and Current Focus, with nothing asked. Then the first habit, with a name only,
+    /// and its first reminder, after which the iPhone asks to send notifications.
     func testFirstLaunch() {
         app.launchArguments = []
         app.launch()
-        let allow = springboard.alerts.buttons["Allow"]
-        XCTAssertTrue(allow.waitForExistence(timeout: 30), "the notification prompt of a first launch")
-        capture("00a-first-launch-permission")
-        allow.tap()
-        // The app asks twice at launch; the second may follow the first.
-        if allow.waitForExistence(timeout: 2) { allow.tap() }
         XCTAssertTrue(gridTitle.waitForExistence(timeout: 30), "the grid")
-        capture("00b-first-launch-grid")
+        let allow = springboard.alerts.buttons["Allow"]
+        XCTAssertFalse(allow.waitForExistence(timeout: 2), "a first launch asks nothing")
+        capture("00a-first-launch-grid")
         tab("Current Focus")
-        capture("00c-first-launch-focus")
+        capture("00b-first-launch-focus")
+        tab("All Habits")
+
+        openAddHabit()
+        app.typeText("Meditate")
+        tap(app.buttons["Save"])
+        line("Meditate").tap()
+        let addReminder = app.buttons["Add Reminder"]
+        scroll(to: addReminder)
+        addReminder.tap()
+        tap(app.buttons["Save"])
+        capture("00c-first-reminder-permission", after: allow)
+        allow.tap()
+        XCTAssertTrue(allow.waitForNonExistence(timeout: 5), "the prompt closes")
     }
 
     func testEveryScreen() {
@@ -80,6 +90,10 @@ final class ScreensWalk: XCTestCase {
         cancel()
         tap(app.buttons.matching(identifier: "reminderRow").firstMatch)
         capture("11b-reminder-edit", after: app.buttons["Cancel"])
+        // It scrolls only at the accessibility sizes. From under the time wheel, which a swipe would turn.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        capture("11c-reminder-edit-lower")
         cancel()
         tap(app.buttons["All Check-Ins"])
         let deleteCheckIns = app.buttons["Delete Check-Ins"]
@@ -106,9 +120,24 @@ final class ScreensWalk: XCTestCase {
         back()
         tap(app.navigationBars.buttons["Edit"])
         capture("12-habit-edit", after: app.staticTexts["Edit Habit"])
+        // The two fields that open in place.
+        for name in ["Days", "Time of Day"] {
+            let row = app.buttons[name]
+            scroll(to: row)
+            row.tap()
+        }
+        capture("13-habit-edit-open")
         app.swipeUp()
-        capture("13-habit-edit-lower")
-        cancel()
+        capture("13b-habit-edit-lower")
+        // With something changed, Cancel asks, and the walk discards it.
+        let evening = app.switches["Evening"]
+        scroll(to: evening)
+        evening.tap()
+        app.buttons["Cancel"].firstMatch.tap()
+        let discard = app.buttons["Discard Changes"]
+        capture("13c-habit-edit-discard", after: discard)
+        discard.tap()
+        XCTAssertTrue(app.staticTexts["Edit Habit"].waitForNonExistence(timeout: 5), "the form closes")
         back()
 
         line("Take vitamins").tap()
@@ -121,11 +150,7 @@ final class ScreensWalk: XCTestCase {
         capture("14b-details-values", after: app.buttons["Great"])
         back()
 
-        tap(app.buttons["Add Habit"])
-        XCTAssertTrue(app.staticTexts["Add Habit"].waitForExistence(timeout: 5), "Add Habit")
-        // The keyboard explains swipe typing the first time it shows.
-        let keyboardTip = app.buttons["Continue"]
-        if keyboardTip.waitForExistence(timeout: 2) { keyboardTip.tap() }
+        openAddHabit()
         capture("15-habit-add")
         cancel()
         tap(app.buttons["Reorder Habits"])
@@ -249,6 +274,15 @@ final class ScreensWalk: XCTestCase {
     private var yesterday: String {
         let date = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now
         return date.formatted(.dateTime.weekday(.wide).month(.wide).day())
+    }
+
+    /// Opens Add Habit, with the keyboard up for its name.
+    private func openAddHabit() {
+        tap(app.buttons["Add Habit"].firstMatch)
+        XCTAssertTrue(app.staticTexts["Add Habit"].waitForExistence(timeout: 5), "Add Habit")
+        // The keyboard explains swipe typing the first time it shows.
+        let keyboardTip = app.buttons["Continue"]
+        if keyboardTip.waitForExistence(timeout: 2) { keyboardTip.tap() }
     }
 
     /// Closes a menu by tapping outside it, and waits until `item` is gone, so the next tap can't land on the menu.

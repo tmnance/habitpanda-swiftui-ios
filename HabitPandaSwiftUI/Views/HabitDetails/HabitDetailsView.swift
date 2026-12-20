@@ -117,7 +117,7 @@ struct HabitDetailsView: View {
         }
         .modifier(DetailsDayCloser(grid: grid))
         // An edit can change the habit's type and its days.
-        .fullScreenCover(isPresented: $isEditHabitViewPresented, onDismiss: load) {
+        .sheet(isPresented: $isEditHabitViewPresented, onDismiss: load) {
             HabitAddEditView(habitToEdit: habit)
         }
         .alert("Delete “\(habit.name)”?", isPresented: $isDeleteAlertPresented) {

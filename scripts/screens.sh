@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Captures every screen of HabitPanda in the simulator, in light, dark, and the largest text size, into
 # Design/Screens/<date>-<label>/, with an index.html that shows the three side by side: the before and after of the
-# look and feel work. The app is installed afresh, so the first launch is a real one (an empty store and the
-# notification prompt), and each pass then seeds the same synthetic data (BenchmarkData). This replaces the
-# simulator app's data; the phone is never touched.
+# look and feel work. The app is installed afresh, so the first launch is a real one (an empty store, and the
+# notification prompt after the first reminder), and each pass then seeds the same synthetic data (BenchmarkData).
+# This replaces the simulator app's data; the phone is never touched.
 # Usage: screens.sh <simulator name> <label>
 set -euo pipefail
 sim_name=$1

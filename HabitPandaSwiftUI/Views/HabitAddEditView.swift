@@ -8,331 +8,199 @@
 import SwiftData
 import SwiftUI
 
+/// Adds or edits a habit, in a sheet: one row for each field, which says what's chosen now, so the whole habit is on
+/// one screen. Tracking and Cooldown open a menu, and Days and Time of Day open in place. `HabitForm` holds what's
+/// typed and the rules.
 struct HabitAddEditView: View {
-    private enum Field: Hashable {
-        case name, frequencyOverflow
+    fileprivate enum Field: Hashable {
+        case name, target
     }
-    @Environment(\.dismiss) private var dismiss
+
     @Environment(\.modelContext) private var modelContext
 
-    @State private var name: String = ""
-    @State private var frequencyPerWeek = Constants.Habit.defaultFrequencyPerWeek
-    @State private var isSliderOverflowActive = false
-    @State private var frequencySliderValue = Float(Constants.Habit.defaultFrequencyPerWeek)
-    @State private var frequencyOverflow = ""
-    @State private var selectedCheckInType: CheckInType = .defaultValue
-    @State private var selectedApplicableDaysOfWeek: Set<DayOfWeek.Day> = DayOfWeek.WeekSubset.all.days
-    @State private var selectedTimeWindows: Set<TimeWindow> = []
-    @State private var isCheckInCooldownActive = false
-    @State private var checkInCooldownDays: Int = 1
-    @FocusState private var focusedField: Field?
-    @State private var interactionMode: Constants.ViewInteractionMode = .add
-    @State private var toast: FancyToast? = nil
+    @State private var form: HabitForm
+    @State private var timeWindows: [TimeWindow] = []
+    @State private var isDaysOpen = false
+    @State private var isTimeOfDayOpen = false
+    @State private var toast: FancyToast?
+    @FocusState private var focus: Field?
 
-    let frequencySliderOverflowThreshold = 8
-    var habitToEdit: Habit? = nil
+    init(habitToEdit: Habit? = nil) {
+        _form = State(initialValue: HabitForm(habit: habitToEdit))
+    }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Habit Activity / Behavior").font(.title2)
-                        Text("(e.g. \"Go to the gym\", \"Make the bed\")").font(.footnote)
-                        TextField("", text: $name)
-                            .focused($focusedField, equals: .name)
-                            .onTapGesture {}  // override parent view onTapGesture's keyboard dismissal
-                            .submitLabel(.done)
-                    }
-                    .onTapGesture {
-                        hideKeyboard()
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Habit Target Frequency 🎯").font(.title2)
-                        Text("(how often do you aim to perform this activity / behavior)").font(.footnote)
-                        Text(getFrequencyPerWeekDisplayText())
-                            .frame(maxWidth: .infinity, alignment: .center)
-                        // TODO: refactor slider to shared component?
-                        HStack(spacing: 0) {
-                            Slider(
-                                value: $frequencySliderValue,
-                                in: 1...Float(frequencySliderMaximum),
-                                step: 1
-                            ) { isEditing in
-                                hideKeyboard()
-                                if !isEditing {  // done editing
-                                    isSliderOverflowActive =
-                                        Int(frequencySliderValue) == frequencySliderOverflowThreshold
-                                    if isSliderOverflowActive {
-                                        focusedField = .frequencyOverflow
-                                    }
-                                }
-                            }
-                            .padding(.horizontal)
-                            .onChange(of: frequencySliderValue) {
-                                frequencyOverflow = ""
-                                frequencyPerWeek = Int(frequencySliderValue)
-                            }
-                            if isSliderOverflowActive {
-                                TextField("", text: $frequencyOverflow)
-                                    .focused($focusedField, equals: .frequencyOverflow)
-                                    .frame(width: 45)
-                                    .keyboardType(.numberPad)
-                                    .onChange(of: frequencyOverflow) { oldValue, newValue in
-                                        var cleanNewValue = newValue.filter { Set("0123456789").contains($0) }
-                                        if cleanNewValue.count > 2 {  // trim/ignore excess characters
-                                            cleanNewValue =
-                                                oldValue.count == 2 ? oldValue : String(cleanNewValue.prefix(2))
-                                        }
-                                        // Remove a leading zero.
-                                        if cleanNewValue.count == 2 && cleanNewValue.prefix(1) == "0" {
-                                            cleanNewValue = String(cleanNewValue.suffix(1))
-                                        }
-                                        if cleanNewValue != newValue {  // replace with the clean value
-                                            self.frequencyOverflow = cleanNewValue
-                                        }
-                                        // change frequencyPerWeek state if the overflow field is relevant
-                                        // (it becomes irrelevant if the slider is being changed)
-                                        if Int(frequencySliderValue) == frequencySliderOverflowThreshold {
-                                            let cleanNewValueInt = Int(cleanNewValue) ?? 0
-                                            frequencyPerWeek =
-                                                (cleanNewValueInt > 0
-                                                    ? cleanNewValueInt : frequencySliderOverflowThreshold)
-                                        }
-                                    }
-                                    .onTapGesture {}  // override parent view onTapGesture's keyboard dismissal
-                            }
-                        }
-                        .frame(height: Constants.comfortableTappableDimension, alignment: .center)
-                    }
-                    .onTapGesture {
-                        hideKeyboard()
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Group {
-                            Text("Tracking Type").font(.title2)
-                            Text("(how do you want to track this habit?)").font(.footnote)
-                            Picker("Tracking Type", selection: $selectedCheckInType) {
-                                ForEach(
-                                    [
-                                        CheckInType.success,
-                                        CheckInType.successOrFailure,
-                                        CheckInType.letterGrade,
-                                        CheckInType.sentimentEmoji,
-                                    ], id: \.self
-                                ) { type in
-                                    Text(type.label).tag(type)
-                                }
-                            }
-                            .onChange(of: selectedCheckInType) {
-                                limitTargetToType()
-                            }
-                        }
-                        .onTapGesture {
-                            hideKeyboard()
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Group {
-                            Text("Days Active").font(.title2)
-                            Text("(days this habit is relevant)").font(.footnote)
-                        }
-                        .onTapGesture {
-                            hideKeyboard()
-                        }
-                        DaysOfWeekPicker(selectedDays: $selectedApplicableDaysOfWeek)
-                            .onChange(of: selectedApplicableDaysOfWeek) {
-                                hideKeyboard()
-                            }
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Group {
-                            Text("Applicable Time Windows").font(.title2)
-                            Text("(limit this habit to certain times of day)").font(.footnote)
-                        }
-                        .onTapGesture {
-                            hideKeyboard()
-                        }
-                        TimeWindowPicker(showAllButton: true, selectedTimeWindows: $selectedTimeWindows)
-                            .onChange(of: selectedTimeWindows) {
-                                hideKeyboard()
-                            }
-                    }
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Group {
-                            HStack {
-                                Text("Check In Cooldown").font(.title2)
-                                Toggle("Check In Cooldown Active", isOn: $isCheckInCooldownActive)
-                                    .labelsHidden()
-                            }
-                            Text("(how many days off after a successful check in)").font(.footnote)
-                        }
-                        .onTapGesture {
-                            hideKeyboard()
-                        }
-                        if isCheckInCooldownActive {
-                            VStack(spacing: 8) {
-                                Text(getCheckInCooldownDaysDisplayText())
-                                Stepper("Cooldown day(s)", value: $checkInCooldownDays, in: 1...6, step: 1)
-                                    .labelsHidden()
-                                    .onChange(of: checkInCooldownDays) {
-                                        hideKeyboard()
-                                    }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .center)
-                        }
-                    }
-
-                    Spacer()
-                        .onTapGesture {
-                            hideKeyboard()
-                        }
-                }
-                .padding(.horizontal, 20)
-                .textFieldStyle(.roundedBorder)
+        FormSheet(
+            title: form.title, missing: form.missing, isChanged: form.isChanged, toast: $toast, save: save
+        ) {
+            FormHeading("Name")
+            nameCard
+            if form.needsName, !form.isNew {
+                FormNote("A habit needs a name.")
             }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark", role: .cancel) {
-                        dismiss()
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", systemImage: "checkmark", role: .confirm) {
-                        do {
-                            try save()
-                            dismiss()
-                        } catch {
-                            toast = .couldNotSave(error)
-                        }
-                    }
-                    .disabled(!isValidInput())
-                }
+            FormHeading("Target")
+                .padding(.top, 22)
+            FormCard { TargetRow(form: $form, focus: $focus) }
+            ForEach(form.targetNotes, id: \.self) { FormNote($0) }
+            FormCard {
+                FormMenuRow(title: "Tracking", choices: HabitForm.types, selection: $form.type, name: \.trackingName)
             }
-            .navigationTitle("\(interactionMode == .add ? "Add" : "Edit") Habit")
-            .navigationBarTitleDisplayMode(.inline)
-            .toastView(toast: $toast)
+            .padding(.top, 22)
+            FormCard {
+                FormDisclosureRow(title: "Days", value: form.daysWords, isOpen: $isDaysOpen) {
+                    DaysOfWeekPicker(days: $form.values.days)
+                }
+                RowDivider()
+                FormDisclosureRow(title: "Time of Day", value: form.timeOfDayWords, isOpen: $isTimeOfDayOpen) {
+                    TimeWindowPicker(timeWindows: timeWindows, selection: $form.values.timeWindows)
+                }
+                RowDivider()
+                FormMenuRow(
+                    title: "Cooldown", choices: Array(HabitForm.cooldownChoices),
+                    selection: $form.values.cooldownDays, name: HabitForm.cooldownWords)
+            }
+            .padding(.top, 22)
+            if form.needsDay {
+                FormNote("Choose at least one day.")
+            }
         }
-        .onAppear {
-            interactionMode = habitToEdit == nil ? .add : .edit
-            switch interactionMode {
-            case .add:
-                break
-            case .edit:
-                guard let habitToEdit else { return }
-                name = habitToEdit.name
-                frequencyPerWeek = Int(habitToEdit.frequencyPerWeek)
-                selectedCheckInType = habitToEdit.checkInType
-                if frequencyPerWeek >= frequencySliderOverflowThreshold {
-                    frequencySliderValue = Float(frequencySliderOverflowThreshold)
-                    isSliderOverflowActive = true
-                    frequencyOverflow = String(frequencyPerWeek)
-                } else {
-                    frequencySliderValue = Float(frequencyPerWeek)
-                }
-            }
-
-            selectedApplicableDaysOfWeek = {
-                if let applicableDayIndexes = habitToEdit?.applicableDayIndexes {
-                    return Set(applicableDayIndexes.compactMap { DayOfWeek.Day(rawValue: $0) })
-                } else {
-                    return DayOfWeek.WeekSubset.all.days
-                }
-            }()
-
-            selectedTimeWindows = {
-                guard let habitToEdit else { return [] }
-                return Set(habitToEdit.timeWindows ?? [])
-            }()
-
-            isCheckInCooldownActive = (habitToEdit?.checkInCooldownDays ?? 0) > 0
-            checkInCooldownDays = max(Int(habitToEdit?.checkInCooldownDays ?? 0), 1)
-            // A target set above 7 before that was the limit for the type.
-            limitTargetToType()
-        }
+        .onAppear(perform: loadTimeWindows)
         .task {
-            // auto focus on name field when adding new; the field may not take focus on the first try
-            guard habitToEdit == nil else { return }
-            while focusedField != .name {
-                focusedField = .name
+            // Adding starts with the name; its field may not take the keyboard on the first try.
+            guard form.isNew else { return }
+            while focus != .name {
+                focus = .name
                 try? await Task.sleep(for: .milliseconds(50))
                 if Task.isCancelled { return }
             }
         }
     }
 
-    func hideKeyboard() {
-        focusedField = nil
-    }
-
-    /// The slider's last step is "8+", which opens a field for more, unless the type holds one answer a day: then
-    /// its last step is 7.
-    var frequencySliderMaximum: Int {
-        selectedCheckInType.holdsOneAnswerADay
-            ? CheckInType.oneAnswerADayTargetLimit : frequencySliderOverflowThreshold
-    }
-
-    /// Brings the target down to what the type allows, closing the field for more.
-    func limitTargetToType() {
-        let allowed = selectedCheckInType.allowedTarget(frequencyPerWeek)
-        guard allowed != frequencyPerWeek || Int(frequencySliderValue) > frequencySliderMaximum else { return }
-        isSliderOverflowActive = false
-        frequencyOverflow = ""
-        frequencyPerWeek = allowed
-        frequencySliderValue = Float(allowed)
-    }
-
-    func isValidInput() -> Bool {
-        return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && (!isSliderOverflowActive || Int(frequencyOverflow) ?? 0 > 0) && selectedApplicableDaysOfWeek.count > 0
-    }
-
-    func getFrequencyPerWeekDisplayText() -> String {
-        let frequencyOverflowInt = Int(frequencyOverflow) ?? 0
-        let displayValue = frequencyOverflowInt > 0 ? frequencyOverflowInt : frequencyPerWeek
-        let isPlural = displayValue != 1
-        let isShowingOverflowPlaceholder =
-            (frequencyOverflowInt == 0 && frequencyPerWeek == frequencySliderOverflowThreshold)
-        return "\(displayValue)\(isShowingOverflowPlaceholder ? "+" : "") time\(isPlural ? "s" : "") / week"
-    }
-
-    func getCheckInCooldownDaysDisplayText() -> String {
-        let isPlural = checkInCooldownDays != 1
-        return "\(checkInCooldownDays) day\(isPlural ? "s" : "")"
-    }
-
-    func save() throws {
-        let isNew = interactionMode == .add
-        guard let habitToSave = isNew ? Habit(name: name) : habitToEdit else { return }
-
-        if isNew {
-            // Last in the order: counted before it's inserted.
-            habitToSave.order = Int32(try Habit.getCount(context: modelContext))
-            modelContext.insert(habitToSave)
+    /// A long name wraps, and its row grows.
+    private var nameCard: some View {
+        FormCard {
+            ZStack(alignment: .topLeading) {
+                let example = "Such as Make the bed"
+                // Not the field's own prompt, which stays on one line and is cut at the largest text sizes.
+                if form.values.name.isEmpty {
+                    Text(example)
+                        .foregroundStyle(.smallText)
+                        .accessibilityHidden(true)
+                }
+                TextField("Name", text: $form.values.name, prompt: Text(verbatim: ""), axis: .vertical)
+                    .foregroundStyle(.text)
+                    .focused($focus, equals: .name)
+                    .submitLabel(.done)
+                    .accessibilityHint(example)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .frame(minHeight: Constants.minTappableDimension + 8)
+            .contentShape(.rect)
+            .onTapGesture { focus = .name }
+            .onChange(of: form.values.name) { before, typed in
+                let (name, isDone) = HabitForm.name(typing: typed, over: before)
+                if name != typed { form.values.name = name }
+                if isDone { focus = nil }
+            }
         }
+    }
 
-        habitToSave.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        habitToSave.frequencyPerWeek = Int32(selectedCheckInType.allowedTarget(frequencyPerWeek))
-        habitToSave.checkInTypeRaw = selectedCheckInType.rawValue
-        habitToSave.applicableDayIndexes =
-            selectedApplicableDaysOfWeek
-            .map { $0.rawValue }
-            .sorted()
-        habitToSave.checkInCooldownDays = Int32(isCheckInCooldownActive ? checkInCooldownDays : 0)
+    private func loadTimeWindows() {
+        do {
+            timeWindows = try TimeWindow.getAll(context: modelContext)
+        } catch {
+            // The habit's own are still there to see, and to save.
+            timeWindows = form.habit?.orderedTimeWindows ?? []
+            toast = .couldNotLoad(error)
+        }
+    }
 
-        habitToSave.timeWindows = Array(selectedTimeWindows)
-
-        try modelContext.saveAction()
+    private func save() throws {
+        try form.save(context: modelContext)
         ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 }
 
-#Preview {
-    HabitAddEditView()
+/// The target, with its stepper beside it, or under it at the accessibility text sizes. A tap on its number, or on the
+/// words after it, opens the number pad, for a target far from the one shown.
+private struct TargetRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Binding var form: HabitForm
+    @FocusState.Binding var focus: HabitAddEditView.Field?
+    @State private var text = ""
+
+    var body: some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                // Empty, it shows the target it still has.
+                TextField("Target", text: $text, prompt: Text("\(form.target)").foregroundStyle(.smallText))
+                    .font(.body.bold())
+                    .monospacedDigit()
+                    .keyboardType(.numberPad)
+                    .focused($focus, equals: .target)
+                    .fixedSize()
+                    .accessibilityLabel("Target, \(form.targetUnit)")
+                // A space that grows with the text.
+                Text(" \(form.targetUnit)")
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.text)
+            .frame(maxWidth: .infinity, minHeight: Constants.minTappableDimension, alignment: .leading)
+            .contentShape(.rect)
+            .onTapGesture { focus = .target }
+            FormStepper(
+                title: "Target", words: "\(form.target) \(form.targetUnit)", value: $form.target,
+                range: 1...form.type.targetLimit)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .onAppear { text = String(form.target) }
+        .onChange(of: text) {
+            let cleaned = form.typeTarget(text)
+            if cleaned != text { text = cleaned }
+        }
+        // From the stepper, or from a type that allows less.
+        .onChange(of: form.target) {
+            if Int(text) != form.target { text = String(form.target) }
+        }
+        .onChange(of: focus) {
+            // Typing replaces the number.
+            text = focus == .target ? "" : String(form.target)
+        }
+        .toolbar {
+            // The number pad has no Return key.
+            if focus == .target {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { focus = nil }
+                }
+            }
+        }
+    }
+}
+
+#Preview("Add") {
+    Color.page
+        .sheet(isPresented: .constant(true)) { HabitAddEditView() }
         .modelContainer(.preview)
+        .fontDesign(.rounded)
+}
+
+#Preview("Edit") {
+    Color.page
+        .sheet(isPresented: .constant(true)) { HabitAddEditView(habitToEdit: PreviewData.habit) }
+        .modelContainer(.preview)
+        .fontDesign(.rounded)
+}
+
+#Preview("Largest text") {
+    Color.page
+        .sheet(isPresented: .constant(true)) { HabitAddEditView(habitToEdit: PreviewData.habit) }
+        .modelContainer(.preview)
+        .fontDesign(.rounded)
+        .dynamicTypeSize(.accessibility5)
 }

@@ -9,12 +9,6 @@ import SwiftUI
 
 struct Constants {
     static let minTappableDimension: CGFloat = 44
-    static let comfortableTappableDimension: CGFloat = 46
-
-    struct Habit {
-        // mirrors the default Habit.frequencyPerWeek attribute in DataModel.xcdatamodel
-        static let defaultFrequencyPerWeek = 1
-    }
 
     struct Reminder {
         /// The system keeps the soonest 64 an app has pending.
@@ -29,9 +23,5 @@ struct Constants {
 
     enum SortDir: String {
         case asc, desc
-    }
-
-    enum ViewInteractionMode {
-        case add, edit
     }
 }

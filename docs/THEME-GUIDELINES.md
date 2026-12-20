@@ -1,6 +1,6 @@
 # HabitPanda Theme Guidelines
 
-**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, the toasts, Current Focus, with the grid's ring on each row and Finish Up floating above the tab bar, habit details, with its cards, today's values as tiles, and the chart, All Check-Ins, with a card a month and the grid's mark on each check-in, and the app icon. The other screens are not.
+**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, the toasts, Current Focus, with the grid's ring on each row and Finish Up floating above the tab bar, habit details, with its cards, today's values as tiles, and the chart, All Check-Ins, with a card a month and the grid's mark on each check-in, the habit form and the reminder form, with their chips and stepper, and the app icon. The other screens are not.
 
 **What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, type, shapes, and marks. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
 
@@ -56,7 +56,7 @@ Nothing else. A theme never changes what a screen holds, its order, its words, h
 
 ### Shape, Size, and Depth
 
-1. **The system's components keep their own shape:** the grouped list's cards, sheets, the top bar's buttons, the tab bar, alerts, the stepper, and menus. A theme styles what the app draws itself: the grid, the marks, the tiles, the buttons, the chips, the toast, and the chart.
+1. **The system's components keep their own shape:** the grouped list's cards, sheets, the top bar's buttons, the tab bar, alerts, and menus. A theme styles what the app draws itself: the grid, the marks, the tiles, the buttons, the chips, the stepper, the toast, and the chart.
 2. **Sizes that sit beside text grow with it:** a mark, the ring, the dot, a cell, a button's height, a tile. The sizes drawn are under "Sizes at the Three Text Sizes".
 3. **Only what floats has a shadow:** the toast, Finish Up, and the system's bars. A card has none.
 4. **A theme adds no motion of its own.** With Reduce Motion, things fade instead of moving (`docs/UX.md`).
@@ -179,14 +179,15 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | The second button: Day Options, Change, and Remove in the day's options | A capsule in the tinted button's fill, with its words in the tint |
 | Finish Up while habits are left | A capsule in the card's color with a control border, floating above the tab bar with a shadow |
 | A text button: Undo Last Finish, Add Reminder | The tint, in semibold, with a 44 high target |
-| Save, in a form's top bar | The system's round button, filled with the main button's color, with a check |
+| Save, in a form's top bar | The system's round button, filled with the main button's color, with a check in the color of text on it |
 | The other top bar buttons, and the tab bar | The system's, with the tint on the selected tab |
-| A day's chip, on the forms | A capsule 44 high: a control border when unchosen, filled with the main button's color when chosen |
+| A day's chip, and a time of day's, on the forms | A capsule 44 high: a control border when unchosen, filled with the main button's color when chosen. Seven days fit a line at the default text size, as circles, and take two at the largest standard size |
+| The stepper, on the habit form | A capsule in a control's fill, its halves 50 × 44 with a line between them, and larger with the text. The system's is smaller, and stays small |
 | A value button, on details | A rounded rectangle with a control border; today's is filled with done, filled |
 | A tile, in the day's options | A rounded rectangle in the card's color with a hairline border, 86 high |
-| Delete Habit | A row of its own, with its words in the delete color, in semibold |
+| Delete Habit, and Remove Reminder | A row of its own, with its words in the delete color, in semibold |
 | Delete Check-Ins' button, and a swipe's Remove | Filled with the delete color |
-| The stepper, a segmented control, the time wheel, the calendar, and an alert | The system's, with the tint. An alert's Delete is in the delete color |
+| A segmented control, the time wheel, the calendar, and an alert | The system's, with the tint. An alert's Delete is in the delete color |
 
 Save, a chosen day, and the day's answer are all filled green. They're told apart by where they are and by their shape.
 
@@ -265,7 +266,7 @@ The icon is `HabitPandaSwiftUI/SupportFiles/AppIcon.icon`, an Icon Composer file
 1. **The top bar's title and the tab bar's labels in SF Rounded.** Confirmed: the title is set per screen, and the tab bar stays in SF Pro (see Type).
 2. **A pressed cell and a pressed row.** `docs/UX.md` asks that every control show when it's pressed. It wasn't drawn: a control's fill, the text at 9 percent, is the starting point. Built on the grid: a pressed cell and a pressed habit's line take a control's fill, and a day whose options are open keeps it, with a border in the tint.
 3. **The launch screen.** Built: the icon's panda, with its check box, in the middle of the grid's color, so the first screen comes up on the same background. No name is under it.
-4. **The largest accessibility size on the screens not drawn at it:** the forms, All Check-Ins, Settings, Backup, and Reorder.
+4. **The largest accessibility size on the screens not drawn at it:** Settings, Backup, and Reorder. Built and checked: All Check-Ins, the habit form, and the reminder form.
 5. **The colors on the iPhone itself,** in bright light and in a dark room. They've only been judged on a Mac's screen.
 6. **The icon's dark, tinted, and clear looks,** on the iPhone's Home Screen and in Settings' list, where it's 29 points and the face is small. A drawing with the eye patches, eyes, nose, and mouth a seventh larger was made for that size and not chosen. Built: all six looks were judged in Icon Composer's own renderer, and the default look on the simulator's Home Screen. They're still to be seen on the iPhone.
 

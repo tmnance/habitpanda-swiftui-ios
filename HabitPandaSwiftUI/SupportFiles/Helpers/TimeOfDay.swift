@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct TimeOfDay {
+struct TimeOfDay: Equatable {
     var hour: Int
     var minute: Int
 

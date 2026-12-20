@@ -230,13 +230,17 @@ private struct TileButton: View {
 /// A day's chip, and a time of day's, on the forms: a capsule at least 44 high, with a control border when it isn't
 /// chosen and filled with the main button's color when it is. VoiceOver reads a chosen one as selected.
 struct ChipToggleStyle: ToggleStyle {
+    var horizontalPadding: CGFloat = 14
+
     func makeBody(configuration: Configuration) -> some View {
-        Chip(configuration: configuration)
+        Chip(configuration: configuration, horizontalPadding: horizontalPadding)
     }
 }
 
 extension ToggleStyle where Self == ChipToggleStyle {
     static var chip: ChipToggleStyle { ChipToggleStyle() }
+    /// A day's, where seven fit on a line: a circle 44 across, until its text needs more.
+    static var dayChip: ChipToggleStyle { ChipToggleStyle(horizontalPadding: 5) }
 }
 
 private struct Chip: View {
@@ -244,6 +248,7 @@ private struct Chip: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let configuration: ToggleStyleConfiguration
+    let horizontalPadding: CGFloat
 
     var body: some View {
         let isOn = configuration.isOn
@@ -254,7 +259,7 @@ private struct Chip: View {
             configuration.label
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isOn ? Color.onMainButton : Color.text)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, 4)
                 .frame(minWidth: Constants.minTappableDimension, minHeight: Constants.minTappableDimension)
                 .background(isOn ? Color.mainButton : Color.clear, in: shape)
@@ -281,6 +286,8 @@ private struct Pressable: ButtonStyle {
 // MARK: - Previews
 
 private struct StylesPreview: View {
+    @State private var days: Set<DayOfWeek.Day> = [.mon, .wed]
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
@@ -296,7 +303,7 @@ private struct StylesPreview: View {
                 Button("Delete 284 Check-Ins", role: .destructive) {}.buttonStyle(.main)
                 Button("Delete Habit", role: .destructive) {}.buttonStyle(.text)
                 Button("Save") {}.buttonStyle(.main).disabled(true)
-                DayChipsPreview()
+                DaysOfWeekPicker(days: $days)
             }
             .padding()
         }
@@ -308,29 +315,6 @@ private struct StylesPreview: View {
     @ViewBuilder private var secondButtons: some View {
         Button("Day Options") {}.buttonStyle(.second)
         Button("Change") {}.buttonStyle(.second)
-    }
-}
-
-/// The seven days, as the forms draw them: a letter each, Monday and Wednesday chosen.
-private struct DayChipsPreview: View {
-    private static let letters = ["S", "M", "T", "W", "T", "F", "S"]
-    @State private var chosen: Set<Int> = [1, 3]
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(0..<7, id: \.self) { day in
-                Toggle(Self.letters[day], isOn: isChosen(day))
-            }
-        }
-        .toggleStyle(.chip)
-    }
-
-    private func isChosen(_ day: Int) -> Binding<Bool> {
-        Binding {
-            chosen.contains(day)
-        } set: { isOn in
-            if isOn { chosen.insert(day) } else { chosen.remove(day) }
-        }
     }
 }
 

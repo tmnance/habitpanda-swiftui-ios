@@ -24,7 +24,6 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 extension AppDelegate: UNUserNotificationCenterDelegate {
     func setupNotificationCenter() {
         UNUserNotificationCenter.current().delegate = self
-        NotificationHelper.requestAuthorization()
         NotificationHelper.setCategories()
         NotificationHelper.cleanRepeatingNotifications()
     }

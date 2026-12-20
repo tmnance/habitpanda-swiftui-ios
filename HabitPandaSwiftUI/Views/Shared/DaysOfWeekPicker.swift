@@ -1,130 +1,140 @@
-//
-//  DaysOfWeekPicker.swift
-//  HabitPandaSwiftUI
-//
-//  Created by Tim Nance on 1/23/23.
-//
-
 import SwiftUI
 
+/// Chooses days, in a form's card: Every Day, Weekdays, and Weekends, then the seven days. At the accessibility text
+/// sizes each day is a row with its whole name and a check, since its short name no longer fits a chip.
 struct DaysOfWeekPicker: View {
-    struct WeekSubsetOption {
-        var tag: DayOfWeek.WeekSubset
-        var label: String
-
-        init(_ tag: DayOfWeek.WeekSubset, label: String? = nil) {
-            self.tag = tag
-            self.label = label ?? tag.description
-        }
-    }
-
-    private struct DayToggleState: Equatable {
-        let day: DayOfWeek.Day
-        var isActive: Bool
-    }
-
-    @State private var selectedWeekSubset: DayOfWeek.WeekSubset = .custom
-    @State private var dayOptionToggleStates = {
-        return DayOfWeek.Day.allCases.map {
-            DayToggleState(day: $0, isActive: false)
-        }
-    }()
-    @Binding var selectedDays: Set<DayOfWeek.Day>
-    var weekSubsetOptions: [WeekSubsetOption] = [
-        WeekSubsetOption(.all),
-        WeekSubsetOption(.weekdays),
-        WeekSubsetOption(.weekends),
-        WeekSubsetOption(.custom),
-    ]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Binding var days: Set<DayOfWeek.Day>
 
     var body: some View {
-        VStack {
-            Picker("", selection: $selectedWeekSubset) {
-                ForEach(weekSubsetOptions, id: \.tag) { weekSubsetOption in
-                    Text(weekSubsetOption.label).tag(weekSubsetOption.tag)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(spacing: 0) {
+                presets
+                    .padding(12)
+                ForEach(DayOfWeek.Day.allCases, id: \.self) { day in
+                    RowDivider()
+                    Toggle(day.name, isOn: $days[contains: day])
+                        .toggleStyle(CheckRowToggleStyle())
                 }
             }
-            .pickerStyle(.segmented)
-            .onChange(of: selectedWeekSubset) {
-                // only change the day toggle values if they don't currently match the new picker option
-                if selectedWeekSubset != getCurrentWeekSubsetFromActiveDays() {
-                    updateSelectedDays(forWeekSubset: selectedWeekSubset)
-                }
-            }
-
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 80))], spacing: 5) {
-                ForEach($dayOptionToggleStates, id: \.day.rawValue) { $dayOption in
-                    Toggle(isOn: $dayOption.isActive) {
-                        Text(dayOption.day.description)
-                            .padding(6)
-                            .frame(maxWidth: .infinity)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                presets
+                    .padding(.horizontal, 12)
+                // Seven on a line when they fit, 8 apart, or four and three. They come closer only where that's all it
+                // takes, on a narrow phone at about the default text size.
+                let closest = dynamicTypeSize > .xLarge ? ChipFlow.spacing : 4
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        ForEach(DayOfWeek.Day.allCases, id: \.self) { day in
+                            if day != .sun {
+                                Spacer(minLength: closest)
+                                    .frame(maxWidth: ChipFlow.spacing)
+                            }
+                            chip(day).fixedSize()
+                        }
                     }
+                    .padding(.horizontal, 3)
+                    Grid(horizontalSpacing: ChipFlow.spacing, verticalSpacing: ChipFlow.spacing) {
+                        GridRow { ForEach(DayOfWeek.Day.allCases.prefix(4), id: \.self, content: chip) }
+                        GridRow { ForEach(DayOfWeek.Day.allCases.dropFirst(4), id: \.self, content: chip) }
+                    }
+                    .padding(.horizontal, 12)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.vertical, 12)
+        }
+    }
+
+    private var presets: some View {
+        ChipFlow {
+            ForEach(DayOfWeek.WeekSubset.allCases, id: \.self) { subset in
+                Toggle(subset.name, isOn: $days[isExactly: subset.days])
                     .toggleStyle(.chip)
-                }
-                .onChange(of: dayOptionToggleStates) {
-                    selectedWeekSubset = getCurrentWeekSubsetFromActiveDays()
-                    selectedDays = Set(dayOptionToggleStates.filter { $0.isActive }.map { $0.day })
-                }
-            }
-        }
-        .onAppear {
-            for (index, toggleState) in dayOptionToggleStates.enumerated() {
-                dayOptionToggleStates[index].isActive = selectedDays.contains(toggleState.day)
             }
         }
     }
 
-    private func updateSelectedDays(forWeekSubset weekSubset: DayOfWeek.WeekSubset) {
-        for (index, toggleState) in dayOptionToggleStates.enumerated() {
-            self.dayOptionToggleStates[index].isActive = weekSubset.days.contains(toggleState.day)
+    private func chip(_ day: DayOfWeek.Day) -> some View {
+        Toggle(isOn: $days[contains: day]) {
+            Text(day.description)
+                .frame(maxWidth: .infinity)
         }
-    }
-
-    private func getCurrentWeekSubsetFromActiveDays() -> DayOfWeek.WeekSubset {
-        let currentActiveDaySet = Set(dayOptionToggleStates.filter { $0.isActive }.map { $0.day })
-        // verify this option is available
-        if !Set(weekSubsetOptions.map { $0.tag.days }).contains(currentActiveDaySet) {
-            return .custom
-        }
-        switch currentActiveDaySet {
-        case DayOfWeek.WeekSubset.all.days:
-            return .all
-        case DayOfWeek.WeekSubset.weekdays.days:
-            return .weekdays
-        case DayOfWeek.WeekSubset.weekends.days:
-            return .weekends
-        default:
-            return .custom
-        }
+        .toggleStyle(.dayChip)
+        .accessibilityLabel(day.name)
     }
 }
 
-private struct DaysOfWeekPickerPreviewContainer: View {
-    @State var selectedDays: Set<DayOfWeek.Day> = []
-    var weekSubsetOptions: [DaysOfWeekPicker.WeekSubsetOption]? = nil
-
-    var body: some View {
-        if let weekSubsetOptions {
-            DaysOfWeekPicker(
-                selectedDays: $selectedDays,
-                weekSubsetOptions: weekSubsetOptions
-            )
-        } else {
-            DaysOfWeekPicker(selectedDays: $selectedDays)
+/// A row with a check at its end when it's chosen. VoiceOver reads a chosen one as selected.
+private struct CheckRowToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            HStack(spacing: 8) {
+                configuration.label
+                    .foregroundStyle(.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if configuration.isOn {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.tint)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
         }
+        .buttonStyle(.row)
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+    }
+}
+
+/// Chips at their own widths, 8 apart, on as many lines as they need.
+struct ChipFlow: Layout {
+    static let spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let frames = frames(in: width, subviews)
+        return CGSize(
+            width: width.isFinite ? width : frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames(in: bounds.width, subviews)) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: .init(frame.size))
+        }
+    }
+
+    private func frames(in width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        var frames: [CGRect] = []
+        var origin = CGPoint.zero
+        var lineHeight: CGFloat = 0
+        for subview in subviews {
+            // One wider than the line takes the line, and wraps its text.
+            let size = subview.sizeThatFits(
+                .init(width: min(subview.sizeThatFits(.unspecified).width, width), height: nil))
+            if origin.x > 0, origin.x + size.width > width {
+                origin = CGPoint(x: 0, y: origin.y + lineHeight + Self.spacing)
+                lineHeight = 0
+            }
+            frames.append(CGRect(origin: origin, size: size))
+            origin.x += size.width + Self.spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+        return frames
     }
 }
 
 #Preview {
-    VStack(spacing: 20) {
-        DaysOfWeekPickerPreviewContainer(selectedDays: [.sat, .sun])
-        DaysOfWeekPickerPreviewContainer().padding(.horizontal)
-        DaysOfWeekPickerPreviewContainer(
-            weekSubsetOptions: [
-                DaysOfWeekPicker.WeekSubsetOption(.weekdays),
-                DaysOfWeekPicker.WeekSubsetOption(.weekends),
-                DaysOfWeekPicker.WeekSubsetOption(.custom),
-            ]
-        )
+    @Previewable @State var days: Set<DayOfWeek.Day> = [.sat, .sun]
+    ScrollView {
+        DaysOfWeekPicker(days: $days)
+            .background(.card, in: .rect(cornerRadius: 26))
+            .padding()
     }
+    .background(.page)
+    .fontDesign(.rounded)
 }

@@ -1,0 +1,111 @@
+import SwiftUI
+
+/// A form's sheet: its title with what's missing under it, Cancel, and Save in the top bar, where they stay in view at
+/// any scroll. Closing it with something changed, by a swipe or Cancel, asks first. A save that fails says so and
+/// leaves the form as it was.
+struct FormSheet<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.colorScheme) private var colorScheme
+
+    let title: String
+    /// What keeps the form from being saved ("Needs a name"), or nil.
+    let missing: String?
+    let isChanged: Bool
+    /// Only as tall as what it holds, with the screen it came from behind it, except at the accessibility text sizes.
+    var isShort = false
+    @Binding var toast: FancyToast?
+    /// Saves, and closes the sheet unless it throws.
+    let save: () throws -> Void
+    @ViewBuilder let content: Content
+
+    @State private var isSaved = false
+    @State private var isAsking = false
+    @State private var height: CGFloat = 0
+
+    private var canSave: Bool { missing == nil && !isSaved }
+
+    /// Save's check. The system draws one white whatever style it's given, and in dark the button's light green is too
+    /// light for that, so the picture carries its own color.
+    private var check: Image {
+        let traits = UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
+        guard canSave,
+            let image = UIImage(systemName: "checkmark")?
+                .withTintColor(UIColor.onMainButton.resolvedColor(with: traits), renderingMode: .alwaysOriginal)
+        else { return Image(systemName: "checkmark") }
+        return Image(uiImage: image)
+    }
+
+    var body: some View {
+        let isShort = isShort && !dynamicTypeSize.isAccessibilitySize
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) { content }
+                    // A short sheet has a margin of its own around it.
+                    .padding(.horizontal, isShort ? 12 : 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 20)
+            }
+            .scrollBounceBehavior(isShort ? .basedOnSize : .automatic)
+            .scrollDismissesKeyboard(.interactively)
+            .onScrollGeometryChange(for: CGFloat.self) {
+                // With the top bar, which the content starts under.
+                $0.contentSize.height + $0.contentInsets.top
+            } action: { _, needed in
+                height = needed
+            }
+            .background(.page)
+            .toastView(toast: $toast)
+            // The navigation title names the sheet for VoiceOver; the title item draws it, in the app's rounded type.
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .title) {
+                    Text(title)
+                        .font(.headline)
+                }
+                if let missing {
+                    ToolbarItem(placement: .subtitle) {
+                        Text(missing)
+                            .font(.caption)
+                            .foregroundStyle(.smallText)
+                    }
+                }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", systemImage: "xmark", role: .cancel) {
+                        if isChanged { isAsking = true } else { dismiss() }
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(role: .confirm) {
+                        do {
+                            try save()
+                            isSaved = true
+                            dismiss()
+                        } catch {
+                            toast = .couldNotSave(error)
+                        }
+                    } label: {
+                        Label {
+                            Text("Save")
+                        } icon: {
+                            check
+                        }
+                    }
+                    .tint(.mainButton)
+                    .disabled(!canSave)
+                }
+            }
+        }
+        .interactiveDismissDisabled(isChanged)
+        .onRefusedSwipe { isAsking = !isSaved }
+        .alert("Discard changes?", isPresented: $isAsking) {
+            Button("Keep Editing", role: .cancel) {}
+            Button("Discard Changes", role: .destructive) { dismiss() }
+        } message: {
+            Text("What you changed won't be saved.")
+        }
+        .presentationDetents(isShort ? [.height(height)] : [.large])
+        .presentationBackground(.page)
+    }
+}

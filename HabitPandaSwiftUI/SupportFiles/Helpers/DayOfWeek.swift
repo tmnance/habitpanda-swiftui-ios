@@ -30,6 +30,18 @@ nonisolated struct DayOfWeek {
             case .sat: return "Sat"
             }
         }
+        /// The whole word, for VoiceOver and the largest text sizes.
+        var name: String {
+            switch self {
+            case .sun: "Sunday"
+            case .mon: "Monday"
+            case .tue: "Tuesday"
+            case .wed: "Wednesday"
+            case .thu: "Thursday"
+            case .fri: "Friday"
+            case .sat: "Saturday"
+            }
+        }
         var bitmaskValue: Int {
             // Left shift 1 by rawValue positions to create a bitmask
             // For example: Day.mon (rawValue=1) becomes 1 << 1 = 2 (binary: 10)
@@ -58,18 +70,15 @@ nonisolated struct DayOfWeek {
         }
     }
 
-    // Enum for subsets of days, like weekdays, weekends, etc.
-    enum WeekSubset: Int {
-        case all = 0
-        case weekdays = 1
-        case weekends = 2
-        case custom = 3
-        var description: String {
+    // The sets of days the forms offer in one tap, over the seven days.
+    enum WeekSubset: CaseIterable {
+        case all, weekdays, weekends
+        /// What its chip says.
+        var name: String {
             switch self {
-            case .all: return "All"
-            case .weekdays: return "Weekdays"
-            case .weekends: return "Weekends"
-            case .custom: return "Custom"
+            case .all: "Every Day"
+            case .weekdays: "Weekdays"
+            case .weekends: "Weekends"
             }
         }
         var days: Set<Day> {
@@ -77,7 +86,6 @@ nonisolated struct DayOfWeek {
             case .all: return Set(Day.allCases)
             case .weekdays: return [.mon, .tue, .wed, .thu, .fri]
             case .weekends: return [.sat, .sun]
-            case .custom: return []
             }
         }
     }
