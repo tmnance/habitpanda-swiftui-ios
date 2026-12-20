@@ -9,15 +9,18 @@ struct TodayStatus: Equatable {
         case change
         /// A grade or mood habit's five values in a row, today's marked, with Day Options under them.
         case values
+        /// A number habit's quick amounts in a row, today's marked, then Other Amount, or Enter Amount without any,
+        /// and Day Options.
+        case amounts
     }
 
-    /// "Nothing yet today", "Done today", "Done 2 times today", "Missed today", "B today", "Good today", or "Day off
-    /// today".
+    /// "Nothing yet today", "Done today", "Done 2 times today", "Missed today", "B today", "Good today", "7.5 hours
+    /// today", or "Day off today".
     let words: String
     /// Under the words: why today is a day off (taken, not one of the habit's days, or cooling down), or that today's
-    /// grade or mood is saved but too low to count, and what counts.
+    /// grade, mood, or amount is saved but doesn't count, and what counts.
     let why: String?
-    /// Today's grade or mood, marked among the values.
+    /// Today's grade or mood, marked among the values, or its amount, as stored, marked among the quick amounts.
     let answer: String?
     let buttons: Buttons
 }
@@ -28,6 +31,8 @@ extension TodayStatus {
         switch cell {
         case .grade(let value), .mood(let value):
             answer = value.isEmpty ? nil : value
+        case .number(let amount, _):
+            answer = Amount.stored(amount)
         default:
             answer = nil
         }
@@ -40,6 +45,8 @@ extension TodayStatus {
             words = letter.isEmpty ? "Done today" : "\(letter) today"
         case .mood(let emoji):
             words = "\(CheckInType.moodWords[emoji] ?? "Done") today"
+        case .number(let amount, let unit):
+            words = "\(Amount.text(amount, unit: unit)) today"
         case .dayOff:
             words = "Day off today"
         case .empty, .beforeStart:
@@ -48,13 +55,15 @@ extension TodayStatus {
         if cell == .dayOff {
             why = row.noDayOff(today.offset)?.sentence(
                 offset: today.offset, date: today.date, isToday: true, calendar: calendar)
-        } else if let answer, row.whatCounts.tooLow.contains(answer) {
+        } else if let answer, !row.whatCounts.counts(type, value: answer) {
             why = row.whatCounts.savedOnly
         } else {
             why = nil
         }
         if type.asksForValue {
             buttons = .values
+        } else if type == .number {
+            buttons = .amounts
         } else if type == .successOrFailure, row.hasCheckIn(today.offset) {
             buttons = .change
         } else {

@@ -16,7 +16,8 @@ nonisolated enum CheckInType: String, Hashable {
         //   e.g. something maintaining a streak on or something you're trying not to do
         letterGrade,  // something you want to score A-F
         sentimentEmoji,  // something you want to score with a sentiment emoji
-        dayOff  // treat as a day off, e.g. on vacation or sick
+        dayOff,  // treat as a day off, e.g. on vacation or sick
+        number  // an amount, such as hours slept or pages read, stored as `Amount.stored` writes it
     static let defaultValue: CheckInType = .success
     /// What the habit form calls the way a habit is tracked. A day off isn't one: it's a check-in any habit can have.
     var trackingName: String {
@@ -26,6 +27,7 @@ nonisolated enum CheckInType: String, Hashable {
         case .letterGrade: "Grade"
         case .sentimentEmoji: "Mood"
         case .dayOff: "Day Off"
+        case .number: "Number"
         }
     }
     var options: [String] {
@@ -35,20 +37,26 @@ nonisolated enum CheckInType: String, Hashable {
         case .dayOff: return []
         case .letterGrade: return ["A", "B", "C", "D", "F"]
         case .sentimentEmoji: return ["😄", "🙂", "😐", "😟", "😢"]
+        case .number: return []
         }
     }
     /// Whether checking in means choosing a grade or a sentiment first, so one tap isn't enough.
     var asksForValue: Bool {
         self == .letterGrade || self == .sentimentEmoji
     }
+    /// Whether one tap checks in: not for a grade or mood, which is chosen first, nor for a number, which is picked or
+    /// typed.
+    var checksInWithOneTap: Bool {
+        !asksForValue && self != .number
+    }
     /// What a check-in stores when no value has to be chosen: a pass or fail habit's is a pass.
     var doneValue: String? {
         self == .successOrFailure ? "✅" : nil
     }
-    /// Whether a day holds one answer: a grade, a sentiment, or a pass or a miss, which a new one replaces. A plain
-    /// habit can be done more than once a day, so its check-ins add up.
+    /// Whether a day holds one answer: a grade, a sentiment, a pass or a miss, or a number, which a new one replaces.
+    /// A plain habit can be done more than once a day, so its check-ins add up.
     var holdsOneAnswerADay: Bool {
-        self == .successOrFailure || asksForValue
+        self == .successOrFailure || asksForValue || self == .number
     }
     /// The most a target can be, a week: 7 for a type that holds one answer a day, which can't reach more.
     var targetLimit: Int { holdsOneAnswerADay ? 7 : 99 }
@@ -62,7 +70,8 @@ nonisolated enum CheckInType: String, Hashable {
     /// Each mood's word, which shows under its face in the day's options and is what VoiceOver reads for it.
     static let moodWords = ["😄": "Great", "🙂": "Good", "😐": "Okay", "😟": "Bad", "😢": "Awful"]
     /// What a check-in of this type holding `value` is called in the day's options and on All Check-Ins: Done, Missed,
-    /// Day Off, a grade's letter, or a mood's word. A grade or mood stored without a value, from before one was asked for, is Done.
+    /// Day Off, a grade's letter, a mood's word, or an amount. A grade or mood stored without a value, from before one
+    /// was asked for, is Done. `Habit.name(of:)` adds a number's unit.
     func name(of value: String?) -> String {
         switch self {
         case .success: "Done"
@@ -70,6 +79,7 @@ nonisolated enum CheckInType: String, Hashable {
         case .dayOff: "Day Off"
         case .letterGrade: value ?? "Done"
         case .sentimentEmoji: value.map { Self.moodWords[$0] ?? $0 } ?? "Done"
+        case .number: Amount.read(value).map { Amount.text($0) } ?? "Done"
         }
     }
     static func getFromRawValue(_ rawValue: String? = nil) -> CheckInType {

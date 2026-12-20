@@ -159,9 +159,19 @@ import Testing
         #expect(names.prefix(4) == ["Nov 29 to Dec 5", "Dec 6 to 12", "Dec 13 to 19", "This week"])
 
         let any = WhatCounts(type: .success)
-        #expect(HabitMonth.footer(target: 5, whatCounts: any) == "The target is 5 a week.")
+        #expect(HabitMonth.footer(target: HabitTarget(whatCounts: any, timesAWeek: 5)) == "The target is 5 a week.")
         let grades = WhatCounts(type: .letterGrade, lowest: "B")
-        #expect(HabitMonth.footer(target: 5, whatCounts: grades) == "The target is 5 a week, B or better.")
+        #expect(
+            HabitMonth.footer(target: HabitTarget(whatCounts: grades, timesAWeek: 5))
+                == "The target is 5 a week, B or better.")
+        let sleep = WhatCounts(number: .init(amount: 7.5, rule: .orMore, unit: "hours"))
+        #expect(
+            HabitMonth.footer(target: HabitTarget(whatCounts: sleep, timesAWeek: 5))
+                == "The target is 5 a week, 7.5 hours or more.")
+        let reading = WhatCounts(number: .init(amount: 100, rule: .weeklyTotal, unit: "pages"))
+        #expect(
+            HabitMonth.footer(target: HabitTarget(whatCounts: reading, timesAWeek: 5))
+                == "The target is 100 pages a week.")
     }
 
     // MARK: - The days it draws from

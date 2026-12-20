@@ -17,6 +17,8 @@ struct GridReport {
         case grade(String)
         /// A mood, drawn as its emoji.
         case mood(String)
+        /// A number habit's amount, drawn as its number, with the habit's unit, which VoiceOver says.
+        case number(Double, unit: String?)
         case dayOff
         case empty
         /// A day before the habit's first check-in: nothing on a past day, and a ring today, as on any empty today.
@@ -28,6 +30,7 @@ struct GridReport {
             case .done(let count): count > 1 ? "checked in \(count) times" : "checked in"
             case .missed(let count): count > 1 ? "missed \(count) times" : "missed"
             case .grade(let value), .mood(let value): value.isEmpty ? "checked in" : "rated \(value)"
+            case .number(let amount, let unit): Amount.text(amount, unit: unit)
             case .dayOff: "day off"
             case .empty, .beforeStart: "not checked in"
             }
@@ -41,6 +44,7 @@ struct GridReport {
             case .letterGrade: self = .grade(value ?? "")
             case .sentimentEmoji: self = .mood(value ?? "")
             case .dayOff: self = .dayOff
+            case .number: self = .number(Amount.read(value) ?? 0, unit: nil)
             }
         }
     }
@@ -105,26 +109,27 @@ struct GridReport {
         var priorities: Set<Int> = []
 
         /// The check-ins that count toward the target in the last 7 days shown, today's included: every one but a day
-        /// off, a miss, and a grade or mood too low to count, as the details chart counts them.
-        var progress: Int {
+        /// off, a miss, a grade or mood too low to count, and an amount short of the habit's, as the details chart counts
+        /// them. For a weekly total, the amounts added up.
+        var progress: Double {
             counted(days.suffix(7))
         }
 
-        /// The same count for the 7 days before those, which habit details holds the last 7 days against.
-        var weekBefore: Int {
+        /// The same for the 7 days before those, which habit details holds the last 7 days against.
+        var weekBefore: Double {
             counted(days.dropLast(7).suffix(7))
         }
 
-        /// The same count for a span of the days shown, as a week of a month on habit details.
-        func progress(in offsets: ClosedRange<Int>) -> Int {
+        /// The same for a span of the days shown, as a week of a month on habit details.
+        func progress(in offsets: ClosedRange<Int>) -> Double {
             counted(days[offsets.clamped(to: 0...max(days.count - 1, 0))])
         }
 
-        private func counted(_ days: ArraySlice<Day>) -> Int {
+        private func counted(_ days: ArraySlice<Day>) -> Double {
             days.reduce(0) { total, day in
                 total
-                    + day.reduce(0) { count, entry in
-                        count + entry.value.count { whatCounts.counts(entry.key, value: $0) }
+                    + day.reduce(0) { sum, entry in
+                        sum + entry.value.reduce(0) { $0 + whatCounts.contribution(entry.key, value: $1) }
                     }
             }
         }
@@ -190,6 +195,9 @@ struct GridReport {
             }
             if let value = day[.letterGrade]?.last {
                 return .grade(value ?? "")
+            }
+            if let value = day[.number]?.last {
+                return .number(Amount.read(value) ?? 0, unit: whatCounts.number?.unit)
             }
             if day[.dayOff] != nil {
                 return .dayOff

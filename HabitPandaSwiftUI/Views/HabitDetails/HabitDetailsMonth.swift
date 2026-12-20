@@ -44,7 +44,7 @@ struct HabitDetailsMonth: View {
                     }
                     .padding(.horizontal, 4)
                 }
-                Text(HabitMonth.footer(target: Int(habit.frequencyPerWeek), whatCounts: habit.whatCounts))
+                Text(HabitMonth.footer(target: habit.target))
                     .font(.footnote)
                     .foregroundStyle(.smallText)
                     .padding(.horizontal, 16)
@@ -130,14 +130,14 @@ struct HabitDetailsMonth: View {
 
     @ViewBuilder private func weekCount(_ week: HabitMonth.Week, today: Date) -> some View {
         if let count = week.count {
-            Text("\(count)")
+            Text(Amount.short(count))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .foregroundStyle(.text)
                 .frame(width: weekWidth)
                 .accessibilityLabel(
                     "\(HabitMonth.name(of: week, today: today, calendar: calendar, locale: locale)), "
-                        + ChartWords.headline(progress: count, target: Int(habit.frequencyPerWeek)))
+                        + habit.target.progress(count))
         } else {
             Color.clear
                 .frame(width: weekWidth, height: 1)
@@ -160,7 +160,7 @@ struct HabitDetailsMonth: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(HabitMonth.name(of: week, today: today, calendar: calendar, locale: locale))
                             .foregroundStyle(.text)
-                        Text(ChartWords.headline(progress: week.count ?? 0, target: Int(habit.frequencyPerWeek)))
+                        Text(habit.target.progress(week.count ?? 0))
                             .font(.subheadline)
                             .monospacedDigit()
                             .foregroundStyle(.smallText)

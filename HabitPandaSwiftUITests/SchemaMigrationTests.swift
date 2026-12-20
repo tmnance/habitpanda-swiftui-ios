@@ -5,7 +5,8 @@ import Testing
 @testable import HabitPandaSwiftUI
 
 /// A store at version 2, as builds wrote it from the SwiftData port until a habit could say which values count, or at
-/// version 3, from then until a habit could be a day's priority, opens at the current version with everything it held.
+/// version 3, from then until a habit could be a day's priority, or at version 4, from then until a habit could be
+/// tracked with a number, opens at the current version with everything it held.
 /// `StoreFixtureTests` does the same from version 1.
 @Suite struct SchemaMigrationTests {
     let url = FileManager.default.temporaryDirectory.appending(
@@ -132,5 +133,53 @@ import Testing
         let container = try ModelContainer.habitPanda(url: url)
         let habit = try #require(try Habit.getAll(context: container.mainContext).first)
         #expect(habit.priorityDays == [day, tomorrow])
+    }
+
+    /// The same for a store at version 4, whose habits can then be tracked with a number.
+    @Test func aVersion4StoreKeepsEverythingAndItsHabitsCanCountANumber() throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        do {
+            let schema = Schema(versionedSchema: SchemaV4.self)
+            let container = try ModelContainer(
+                for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+            let context = container.mainContext
+            let habit = SchemaV4.Habit(name: "Read", createdAt: day)
+            habit.checkInTypeRaw = "success"
+            habit.firstCheckInDate = day
+            habit.priorityDays = [day]
+            context.insert(habit)
+            context.insert(SchemaV4.CheckIn(checkInDate: day, habit: habit, typeRaw: "success", valueRaw: nil))
+            context.insert(SchemaV4.Reminder(habit: habit))
+            context.insert(SchemaV4.TimeWindow(name: "Morning", emoji: "🌅"))
+            try context.save()
+        }
+
+        do {
+            let container = try ModelContainer.habitPanda(url: url)
+            let context = container.mainContext
+            let habit = try #require(try Habit.getAll(context: context).first)
+            #expect(habit.name == "Read")
+            #expect(habit.priorityDays == [day])
+            #expect(habit.firstCheckInDate == day)
+            #expect(try context.fetch(FetchDescriptor<CheckIn>()).map(\.type) == [.success])
+            #expect(try Reminder.getAll(context: context).count == 1)
+            #expect(try TimeWindow.getAll(context: context).map(\.displayName) == ["Morning"])
+            #expect(habit.amount == nil)
+            #expect(habit.amountRule == nil)
+            #expect(habit.quickAmounts == nil)
+            #expect(habit.unit == nil)
+            habit.checkInTypeRaw = CheckInType.number.rawValue
+            habit.amount = 100
+            habit.amountRule = AmountRule.weeklyTotal.rawValue
+            habit.quickAmounts = [10, 20]
+            habit.unit = "pages"
+            try context.save()
+        }
+
+        let container = try ModelContainer.habitPanda(url: url)
+        let habit = try #require(try Habit.getAll(context: container.mainContext).first)
+        #expect(habit.checkInType == .number)
+        #expect(habit.target.perWeek == "100 pages a week")
+        #expect(habit.quickAmounts == [10, 20])
     }
 }

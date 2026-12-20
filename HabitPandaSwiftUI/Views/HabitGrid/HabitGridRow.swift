@@ -65,7 +65,7 @@ private struct HabitGridLine: View {
 
     var body: some View {
         let progress = row.progress
-        let target = Int(habit.frequencyPerWeek)
+        let target = habit.target
         let timeWindows = habit.orderedTimeWindows
         let layout =
             dynamicTypeSize.isAccessibilitySize
@@ -82,7 +82,9 @@ private struct HabitGridLine: View {
                     if !timeWindows.isEmpty {
                         Text(timeWindows.map(\.displayEmoji).joined())
                     }
-                    Text("\(Text("\(progress)").fontWeight(.semibold).foregroundStyle(.text)) of \(target)")
+                    Text(
+                        "\(Text(Amount.text(progress)).fontWeight(.semibold).foregroundStyle(.text)) of \(target.goalWords)"
+                    )
                 }
                 .font(.caption)
                 .monospacedDigit()
@@ -136,7 +138,7 @@ private struct HabitGridLine: View {
         }
     }
 
-    private func spoken(progress: Int, target: Int, timeWindows: [TimeWindow]) -> String {
+    private func spoken(progress: Double, target: HabitTarget, timeWindows: [TimeWindow]) -> String {
         var parts: [String] = []
         if let today {
             parts.append("today \(row.cell(today.offset).spoken)")
@@ -144,7 +146,7 @@ private struct HabitGridLine: View {
                 parts.append("priority")
             }
         }
-        parts.append("\(progress) of \(target) in the last 7 days")
+        parts.append("\(target.progress(progress)) in the last 7 days")
         if !timeWindows.isEmpty {
             parts.append(timeWindows.map(\.displayName).formatted(.list(type: .and)))
         }
@@ -265,6 +267,8 @@ struct HabitGridMark: View {
         case .grade, .mood:
             // A value recorded without one, from before values were required.
             check
+        case .number(let amount, _):
+            number(Amount.short(amount))
         case .dayOff:
             symbol("zzz", in: metrics.mark, color: .dayOff)
         case .empty, .beforeStart:
@@ -277,6 +281,33 @@ struct HabitGridMark: View {
                     .fill(.dot)
                     .frame(width: metrics.dot, height: metrics.dot)
             }
+        }
+    }
+
+    /// An amount: today's on a filled pill, as wide as it needs and as tall as today's disc, and a past day's as its
+    /// number. One short of the habit's amount looks the same, as a low grade does.
+    @ViewBuilder private func number(_ text: String) -> some View {
+        if asToday {
+            Text(text)
+                .font(.system(size: metrics.disc * 0.48, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(.onDoneFilled)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, metrics.disc * 0.22)
+                .frame(minWidth: metrics.disc)
+                .frame(height: metrics.disc)
+                .background(.doneFilled, in: .capsule)
+                // The pill hugs the number, which gets smaller before the pill outgrows the cell.
+                .frame(maxWidth: metrics.cellWidth - 4)
+        } else {
+            Text(text)
+                .font(.subheadline.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: metrics.cellWidth - 4)
         }
     }
 

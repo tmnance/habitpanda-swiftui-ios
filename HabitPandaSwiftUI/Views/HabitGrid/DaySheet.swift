@@ -2,8 +2,9 @@ import SwiftData
 import SwiftUI
 
 /// One day's options for a habit, from the grid or Current Focus, as tiles that show the mark each leaves: Check In, or
-/// a grade or mood habit's five values, in rows when the owner wrote what they mean; Missed, for a pass or fail habit;
-/// and Day Off, which says why when it can't be tapped. Today also has Make Priority, or Remove Priority, across the
+/// a grade or mood habit's five values, in rows when the owner wrote what they mean, or a number habit's quick amounts
+/// and Other Amount, which opens a field for any amount; Missed, for a pass or fail habit; and Day Off, which says why
+/// when it can't be tapped. Today also has Make Priority, or Remove Priority, across the
 /// sheet. Then the day's check-ins, each with Remove. The day's answer is
 /// a filled tile with a ring. Every action closes the sheet, and its toast shows on the screen it came from. The sheet
 /// is as tall as what it holds, and scrolls when that's more than the screen.
@@ -17,12 +18,15 @@ struct DaySheet: View {
     /// The day's check-ins, a day off taken by hand among them.
     @Query private var checkIns: [CheckIn]
     @State private var height: CGFloat = 0
+    /// Whether a number habit's field shows, in place of its quick amounts: from the start without any.
+    @State private var entersAmount: Bool
 
     init(openDay: HabitGridModel.OpenDay, grid: HabitGridModel) {
         habit = openDay.habit
         day = openDay.day
         self.grid = grid
         _checkIns = Query(CheckIn.onDay(openDay.day.date, of: openDay.habit, calendar: .current))
+        _entersAmount = State(initialValue: openDay.entersAmount || openDay.habit.quickAmountList.isEmpty)
     }
 
     var body: some View {
@@ -36,7 +40,12 @@ struct DaySheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 header(isStacked: isStacked)
                 VStack(spacing: 8) {
-                    if type.asksForValue {
+                    if type == .number {
+                        AmountOptions(
+                            habit: habit, day: day, answer: answers.first.flatMap(Amount.read), metrics: metrics,
+                            entersAmount: $entersAmount, grid: grid)
+                        dayOffTile(isEnabled: noDayOff == nil, isWide: !isStacked, metrics, isStacked)
+                    } else if type.asksForValue {
                         if habit.hasMeanings {
                             ValueRows(habit: habit, answers: answers, metrics: metrics) { value in
                                 grid.checkIn(habit, on: day, value: value, context: modelContext)
@@ -237,6 +246,132 @@ struct PriorityWords {
     var symbol: String { isPriority ? "star.slash" : "star" }
 }
 
+/// A number habit's quick amounts as tiles, today's marked, with Other Amount across the sheet; or its field, which
+/// takes the keyboard, with Save. An amount replaces what the day has, and the sheet says so.
+private struct AmountOptions: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @FocusState private var isTyping: Bool
+    @State private var typed = ""
+
+    let habit: Habit
+    let day: GridDay
+    /// The day's amount, if it has one.
+    let answer: Double?
+    let metrics: GridMetrics
+    @Binding var entersAmount: Bool
+    let grid: HabitGridModel
+
+    var body: some View {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        VStack(spacing: 8) {
+            if entersAmount {
+                field
+                replaces
+                Button(action: save) {
+                    Text("Save").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.main)
+                .disabled(Amount.typed(typed) == nil)
+                .padding(.top, 4)
+            } else {
+                let layout = isStacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                layout {
+                    ForEach(habit.quickAmountList, id: \.self) { amount in
+                        tile(amount, isStacked: isStacked)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                replaces
+                Button {
+                    entersAmount = true
+                } label: {
+                    Text("Other Amount")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: metrics.row)
+                }
+                .buttonStyle(.tile(isAnswer: false))
+            }
+        }
+    }
+
+    /// The amount, typed with the number pad, and the habit's unit after it.
+    private var field: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            TextField("Amount", text: $typed, prompt: Text(verbatim: "0").foregroundStyle(.smallText))
+                .font(.largeTitle.bold())
+                .monospacedDigit()
+                .keyboardType(.decimalPad)
+                .focused($isTyping)
+                .fixedSize()
+                .accessibilityLabel("Amount" + (habit.unit.map { " in \($0)" } ?? ""))
+            if let unit = habit.unit, !unit.isEmpty {
+                Text(unit)
+                    .font(.title3)
+                    .foregroundStyle(.smallText)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: metrics.tile)
+        .background(.card, in: .rect(cornerRadius: 26))
+        .contentShape(.rect)
+        .onTapGesture { isTyping = true }
+        .onChange(of: typed) {
+            let cleaned = Amount.cleaned(typed)
+            if cleaned != typed { typed = cleaned }
+        }
+        .task {
+            // The sheet may still be rising: the field takes the keyboard once it can.
+            while !isTyping {
+                isTyping = true
+                try? await Task.sleep(for: .milliseconds(50))
+                if Task.isCancelled { return }
+            }
+        }
+    }
+
+    /// Under the amounts, when the day has one already: "Replaces today's 7.5 hours."
+    @ViewBuilder private var replaces: some View {
+        if let answer {
+            Text("Replaces \(day.isToday ? "today's" : "this day's") \(Amount.text(answer, unit: habit.unit)).")
+                .font(.footnote)
+                .foregroundStyle(.smallText)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 2)
+        }
+    }
+
+    /// A quick amount, with the habit's unit under it.
+    private func tile(_ amount: Double, isStacked: Bool) -> some View {
+        Button {
+            grid.checkIn(habit, on: day, value: Amount.stored(amount), context: modelContext)
+        } label: {
+            TileLabel(isStacked: isStacked, minHeight: metrics.tile) {
+                Text(Amount.text(amount))
+                    .font(.title2.bold())
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                if let unit = habit.unit, !unit.isEmpty {
+                    Text(unit)
+                        .font(.caption.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+        }
+        .buttonStyle(.tile(isAnswer: amount == answer))
+        .accessibilityLabel(Amount.text(amount, unit: habit.unit))
+        .accessibilityAddTraits(amount == answer ? .isSelected : [])
+    }
+
+    private func save() {
+        guard let amount = Amount.typed(typed) else { return }
+        grid.checkIn(habit, on: day, value: Amount.stored(amount), context: modelContext)
+    }
+}
+
 /// What a tile holds: a column centered in the tile, or at the accessibility sizes a row from the leading edge.
 private struct TileLabel<Content: View>: View {
     let isStacked: Bool
@@ -290,7 +425,7 @@ private struct DayCheckIns: View {
 
     /// What was recorded, and Remove beside it, or under it once they don't fit side by side.
     private func row(_ checkIn: CheckIn) -> some View {
-        let name = Text(checkIn.type.name(of: checkIn.value))
+        let name = Text(habit.name(of: checkIn.type, value: checkIn.value))
             .foregroundStyle(.text)
         let remove = Button("Remove") {
             grid.remove(checkIn, from: habit, context: modelContext)
@@ -320,12 +455,15 @@ private struct DayCheckIns: View {
 
 /// The sheet for a new habit of `type` in the preview store, today or yesterday, with `values` checked in that day.
 private func previewSheet(
-    _ name: String, _ type: CheckInType, values: [String?], isToday: Bool = true, meanings: [String: String]? = nil
+    _ name: String, _ type: CheckInType, values: [String?], isToday: Bool = true, meanings: [String: String]? = nil,
+    unit: String? = nil, quickAmounts: [Double]? = nil
 ) -> some View {
     let context = ModelContainer.preview.mainContext
     let habit = Habit(name: name)
     habit.checkInTypeRaw = type.rawValue
     habit.valueMeanings = meanings
+    habit.unit = unit
+    habit.quickAmounts = quickAmounts
     context.insert(habit)
     let days = GridDay.days(from: .yesterday, through: .today, calendar: .current)
     let day = days[isToday ? 1 : 0]
@@ -356,6 +494,14 @@ private func previewSheet(
     previewSheet(
         "Deep work block", .letterGrade, values: ["B"],
         meanings: ["A": "Two hours, phone in the other room", "B": "Two hours, with a break", "C": "About an hour"])
+}
+
+#Preview("Number, with quick amounts") {
+    previewSheet("Read", .number, values: ["20"], unit: "pages", quickAmounts: [10, 20, 30, 50])
+}
+
+#Preview("Number, typed") {
+    previewSheet("Sleep", .number, values: [], unit: "hours")
 }
 
 #Preview("Grade, largest text") {

@@ -21,23 +21,36 @@ final class HabitDetailsChartViewModel {
     struct RollingSumPoint: Identifiable, Equatable, Sendable {
         var id: Date { date }
         let date: Date
-        let rollingSum: Int
+        /// What counted in the window that ends on the day: how many check-ins, or for a weekly total, how much.
+        let rollingSum: Double
     }
     struct ChartData: Equatable, Sendable {
         let rollingSumPoints: [RollingSumPoint]
-        let yMin: Int
-        let yMax: Int
+        let yMin: Double
+        let yMax: Double
 
         /// Nothing counted in these days, or in the window before each of them.
         var isEmpty: Bool { rollingSumPoints.allSatisfy { $0.rollingSum == 0 } }
+
+        /// The axis's top for a highest value: one more for a count, and a tenth more, rounded up, for a larger total.
+        nonisolated static func top(over highest: Double) -> Double {
+            highest + max(1, (highest / 10).rounded(.up))
+        }
     }
 
-    func reset(range: ChartRange, target: Int) {
+    /// One check-in, by its day and what it adds toward the target: 1 for one that counts, or for a weekly total its
+    /// amount (`WhatCounts.contribution`).
+    struct CountedCheckIn: Equatable, Sendable {
+        let day: Date
+        let amount: Double
+    }
+
+    func reset(range: ChartRange, target: Double) {
         loadTask?.cancel()
         self.chartData = ChartData(
             rollingSumPoints: [],
             yMin: 0,
-            yMax: max(3, target + 1)
+            yMax: max(3, ChartData.top(over: target))
         )
         self.range = range
     }
@@ -46,8 +59,8 @@ final class HabitDetailsChartViewModel {
     func loadRange(
         _ range: ChartRange,
         startDate: Date,
-        checkInDates: [Date],
-        target: Int,
+        checkIns: [CountedCheckIn],
+        target: Double,
         rollingWindowDayCount: Int,
         calendar: Calendar
     ) {
@@ -56,7 +69,7 @@ final class HabitDetailsChartViewModel {
             let chartData = await Self.computeChartData(
                 startDate: startDate,
                 endDate: range.end,
-                checkInDates: checkInDates,
+                checkIns: checkIns,
                 target: target,
                 rollingWindowDayCount: rollingWindowDayCount,
                 calendar: calendar
@@ -73,8 +86,8 @@ final class HabitDetailsChartViewModel {
     nonisolated static func computeChartData(
         startDate: Date,
         endDate: Date,
-        checkInDates: [Date],
-        target: Int,
+        checkIns: [CountedCheckIn],
+        target: Double,
         rollingWindowDayCount: Int,
         calendar: Calendar
     ) async -> ChartData {
@@ -82,14 +95,14 @@ final class HabitDetailsChartViewModel {
             startDate: startDate,
             endDate: endDate,
             rollingWindowDayCount: rollingWindowDayCount,
-            checkInDates: checkInDates,
+            checkIns: checkIns,
             calendar: calendar
         )
         let rollingSumValues = rollingSumPoints.map { $0.rollingSum }
         return ChartData(
             rollingSumPoints: rollingSumPoints,
             yMin: max(0, min(target, rollingSumValues.min() ?? 0) - 1),
-            yMax: max(target, rollingSumValues.max() ?? 0) + 1
+            yMax: ChartData.top(over: max(target, rollingSumValues.max() ?? 0))
         )
     }
 
@@ -97,7 +110,7 @@ final class HabitDetailsChartViewModel {
         startDate: Date,
         endDate: Date,
         rollingWindowDayCount: Int,
-        checkInDates: [Date],
+        checkIns: [CountedCheckIn],
         calendar: Calendar
     ) -> [RollingSumPoint] {
         let intervalDayCount =
@@ -108,12 +121,12 @@ final class HabitDetailsChartViewModel {
             ).day ?? 0) + 1
         let startDateOffsetCheckInCountMap = getStartDateOffsetCheckInCountMap(
             startDate: startDate,
-            checkInDates: checkInDates,
+            checkIns: checkIns,
             calendar: calendar
         )
 
         var rollingSumPoints: [RollingSumPoint] = []
-        var rollingSum = 0
+        var rollingSum = 0.0
 
         for startDateOffset in (1 - rollingWindowDayCount)..<intervalDayCount {
             if startDateOffset >= 1 {
@@ -126,7 +139,8 @@ final class HabitDetailsChartViewModel {
                     rollingSumPoints.append(
                         RollingSumPoint(
                             date: pointDate,
-                            rollingSum: rollingSum
+                            // A tenth added and taken away again can leave a trace: 0.30000000000000004.
+                            rollingSum: Amount.rounded(rollingSum)
                         )
                     )
                 }
@@ -138,19 +152,19 @@ final class HabitDetailsChartViewModel {
 
     nonisolated private static func getStartDateOffsetCheckInCountMap(
         startDate: Date,
-        checkInDates: [Date],
+        checkIns: [CountedCheckIn],
         calendar: Calendar
-    ) -> [Int: Int] {
-        var startDateOffsetCheckInCountMap: [Int: Int] = [:]
+    ) -> [Int: Double] {
+        var startDateOffsetCheckInCountMap: [Int: Double] = [:]
 
-        for checkInDate in checkInDates {
+        for checkIn in checkIns {
             let startDateOffset =
                 calendar.dateComponents(
                     [.day],
                     from: startDate,
-                    to: checkInDate
+                    to: checkIn.day
                 ).day ?? 0
-            startDateOffsetCheckInCountMap[startDateOffset, default: 0] += 1
+            startDateOffsetCheckInCountMap[startDateOffset, default: 0] += checkIn.amount
         }
 
         return startDateOffsetCheckInCountMap
@@ -210,28 +224,29 @@ nonisolated enum ChartWords {
     /// The days each point counts, today's or that day's included.
     static let windowDayCount = 7
 
-    /// The large count: "4 of 5".
-    static func headline(progress: Int, target: Int) -> String {
-        "\(progress) of \(target)"
+    /// The large count: "4 of 5", or for a weekly total "95 of 100 pages".
+    static func headline(progress: Double, target: HabitTarget) -> String {
+        target.progress(progress)
     }
 
-    /// Beside the count: "4 the week before".
-    static func weekBefore(_ count: Int) -> String {
-        "\(count) the week before"
+    /// Beside the count: "4 the week before", or "80 pages the week before".
+    static func weekBefore(_ count: Double, target: HabitTarget) -> String {
+        "\(target.amount(count)) the week before"
     }
 
     /// The headline, and the chart's summary, as one sentence: "4 in the last 7 days, target 5, up from 3 the week
-    /// before". After the target comes what counts, when not every grade or mood does: "target 5, B or better". Without
-    /// a week before, for a habit never checked in, it stops there.
-    static func summary(progress: Int, target: Int, whatCounts: WhatCounts, weekBefore: Int?) -> String {
-        let counting = whatCounts.words.map { ", \($0)" } ?? ""
-        let now = "\(progress) in the last \(windowDayCount) days, target \(target)\(counting)"
+    /// before". After the target comes what counts, when not everything does: "target 5, B or better". Without a week
+    /// before, for a habit never checked in, it stops there.
+    static func summary(progress: Double, target: HabitTarget, weekBefore: Double?) -> String {
+        let counting = target.whatCounts.words.map { ", \($0)" } ?? ""
+        let now =
+            "\(target.amount(progress)) in the last \(windowDayCount) days, target \(target.goalWords)\(counting)"
         guard let weekBefore else { return now }
         let change =
             if progress > weekBefore {
-                "up from \(weekBefore) the week before"
+                "up from \(target.amount(weekBefore)) the week before"
             } else if progress < weekBefore {
-                "down from \(weekBefore) the week before"
+                "down from \(target.amount(weekBefore)) the week before"
             } else {
                 "the same as the week before"
             }
@@ -240,12 +255,12 @@ nonisolated enum ChartWords {
 
     /// On the chart when the days it shows have no check-ins that count. Ones too low to count may be there.
     static func empty(whatCounts: WhatCounts) -> String {
-        whatCounts.lowest == nil ? "None in these days." : "None that count in these days."
+        whatCounts.canBeTooLow ? "None that count in these days." : "None in these days."
     }
 
-    /// Under the chart, beside its dashed line: "Target, 5 a week".
-    static func key(target: Int) -> String {
-        "Target, \(target) a week"
+    /// Under the chart, beside its dashed line: "Target, 5 a week", or "Target, 100 pages a week".
+    static func key(target: HabitTarget) -> String {
+        "Target, \(target.perWeek)"
     }
 
     /// The range in words: "Dec 2 to 15", or "Nov 28 to Dec 11" across months. A day outside today's year has its
@@ -283,8 +298,8 @@ nonisolated enum ChartWords {
         return day.formatted(style.weekday(.wide).month(.wide).day())
     }
 
-    /// A point's value, to VoiceOver: "4 in the 7 days to then".
-    static func dayValue(_ count: Int) -> String {
-        "\(count) in the \(windowDayCount) days to then"
+    /// A point's value, to VoiceOver: "4 in the 7 days to then", or "95 pages in the 7 days to then".
+    static func dayValue(_ count: Double, target: HabitTarget) -> String {
+        "\(target.amount(count)) in the \(windowDayCount) days to then"
     }
 }

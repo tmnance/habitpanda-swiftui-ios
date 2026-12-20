@@ -56,6 +56,8 @@ struct ReminderNotificationID: Equatable {
 enum ReminderAnswer: String, CaseIterable {
     case checkIn = "reminder.checkIn"
     case missed = "reminder.missed"
+    /// A number habit's amount, typed in the notification's field.
+    case amount = "reminder.amount"
 
     /// What a habit tracked this way can answer from its reminder. A grade or mood is chosen in the app, where its
     /// values are on the first screen a tapped reminder opens.
@@ -63,9 +65,13 @@ enum ReminderAnswer: String, CaseIterable {
         switch type {
         case .success: [.checkIn]
         case .successOrFailure: [.checkIn, .missed]
+        case .number: [.amount]
         case .letterGrade, .sentimentEmoji, .dayOff: []
         }
     }
+
+    /// What was typed for `.amount` isn't an amount, so nothing was recorded.
+    struct NotAnAmount: Error {}
 
     /// The notification category that has the type's buttons, or nil for a type without any.
     static func category(for type: CheckInType) -> String? {
@@ -76,6 +82,7 @@ enum ReminderAnswer: String, CaseIterable {
         switch self {
         case .checkIn: "Check In"
         case .missed: "Missed"
+        case .amount: "Enter Amount"
         }
     }
 
@@ -83,34 +90,44 @@ enum ReminderAnswer: String, CaseIterable {
         switch self {
         case .checkIn: "checkmark"
         case .missed: "xmark"
+        case .amount: "keyboard"
         }
     }
 
     /// Records the answer on the day the reminder was for, which is yesterday for one answered after midnight. Does
     /// nothing when the reminder is gone, and nothing once the day is settled, so two reminders answered for one day
-    /// don't count twice. Returns whether it recorded anything.
+    /// don't count twice. Returns whether it recorded anything. `typed` is what was typed for `.amount`.
     @discardableResult
-    func record(for id: ReminderNotificationID, calendar: Calendar, context: ModelContext) throws -> Bool {
+    func record(
+        for id: ReminderNotificationID, typed: String? = nil, calendar: Calendar, context: ModelContext
+    ) throws -> Bool {
         guard let habit = try Reminder.get(withUUID: id.reminderUUID, context: context)?.habit,
             Self.offered(for: habit.checkInType).contains(self),
             try !ReminderSchedule.isSettled(habit, on: id.day, calendar: calendar, context: context)
         else { return false }
-        try record(of: habit, on: id.day, calendar: calendar, context: context)
+        try record(of: habit, on: id.day, typed: typed, calendar: calendar, context: context)
         return true
     }
 
-    func record(of habit: Habit, on day: Date, calendar: Calendar, context: ModelContext) throws {
-        try habit.addCheckIn(
-            forDate: day, value: self == .missed ? "❌" : habit.checkInType.doneValue, calendar: calendar,
-            context: context)
+    /// Throws `NotAnAmount` for an amount that was typed as something else, such as a word.
+    func record(of habit: Habit, on day: Date, typed: String?, calendar: Calendar, context: ModelContext) throws {
+        let value: String?
+        switch self {
+        case .checkIn: value = habit.checkInType.doneValue
+        case .missed: value = "❌"
+        case .amount:
+            guard let amount = typed.flatMap({ Amount.typed($0) }) else { throw NotAnAmount() }
+            value = Amount.stored(amount)
+        }
+        try habit.addCheckIn(forDate: day, value: value, calendar: calendar, context: context)
     }
 }
 
 /// What a reminder's notification says under the habit's name.
 enum ReminderWords {
     static func body(for habit: Habit) -> String {
-        let target = Int(habit.frequencyPerWeek)
-        let counting = habit.whatCounts.words.map { ", \($0)" } ?? ""
-        return "Time to check in. Your target is \(target) time\(target == 1 ? "" : "s") a week\(counting)."
+        let target = habit.target
+        let counting = target.whatCounts.words.map { ", \($0)" } ?? ""
+        return "Time to check in. Your target is \(target.timesAWeek)\(counting)."
     }
 }

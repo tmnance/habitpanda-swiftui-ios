@@ -10,7 +10,7 @@
 
 ## Decisions
 
-The owner took every recommendation on 2026-12-15, and the rest of this file follows them. Q1 to Q11 came before this file and are built into it. Q17 to Q20 came from judging the grid's wireframes, the same day, Q21 from the owner's use of the app, Q22 to Q24 from judging habit details' wireframes, Q25 and Q26 from the forms', and Q27 to Q29 from Current Focus's and the day options', all on 2026-12-15. Q30 to Q32 came from judging the smaller screens' wireframes, on 2026-12-17. Q33 to Q38 are about the look, so they're in `docs/THEME-GUIDELINES.md`. Q39, Q41, Q45, Q46, Q48, and Q49 to Q52 are from 2026-12-20: Q45, Q46, and Q48 from judging a longer view of a habit's history, and Q41 and the last four from judging a priority's marks.
+The owner took every recommendation on 2026-12-15, and the rest of this file follows them. Q1 to Q11 came before this file and are built into it. Q17 to Q20 came from judging the grid's wireframes, the same day, Q21 from the owner's use of the app, Q22 to Q24 from judging habit details' wireframes, Q25 and Q26 from the forms', and Q27 to Q29 from Current Focus's and the day options', all on 2026-12-15. Q30 to Q32 came from judging the smaller screens' wireframes, on 2026-12-17. Q33 to Q38 are about the look, so they're in `docs/THEME-GUIDELINES.md`. Q39, Q41, Q45, Q46, Q48, and Q49 to Q52 are from 2026-12-20: Q45, Q46, and Q48 from judging a longer view of a habit's history, Q41 and Q49 to Q52 from judging a priority's marks, and Q53 to Q58 from judging a habit tracked with a number.
 
 | # | Question | Decided | Not chosen |
 | :---- | :---- | :---- | :---- |
@@ -44,6 +44,12 @@ The owner took every recommendation on 2026-12-15, and the rest of this file fol
 | **Q50** | Does a past day show that it was a priority? | Yes, faintly | Only today does |
 | **Q51** | Does Current Focus show it? | Yes, on the habit's ring, as the grid does | Only the grid |
 | **Q52** | Which past days show it? | Every day it was a priority, done or not | Only the days it was done |
+| **Q53** | What is a number habit's unit? | Whatever is typed, such as pages. It follows the number on the grid's count, the day's options, and details | Picked from a list; no unit |
+| **Q54** | Are decimals allowed? | Yes, to one place, for every number habit. A whole number shows without one: "20", "7.5" | Whole numbers only; a setting for each habit |
+| **Q55** | What does a second number on the same day do? | It replaces the day's number, with Undo, as a grade does (Q21) | It adds to the day's total; each habit chooses |
+| **Q56** | Can an amount count by staying under it? | Yes: "or fewer" beside "or more", for an amount a day. A weekly total counts up only | Not in the first build |
+| **Q57** | What does a reminder offer? | A field to type the amount in the notification | A button that adds the usual amount; both; neither |
+| **Q58** | What does the Last 7 Days chart show? | Progress toward the target, as for every habit: the amounts added up for a weekly total, and the days that reach the amount for an amount a day | Each day's amount as a bar |
 
 ---
 
@@ -64,7 +70,7 @@ Settled earlier and not reopened here: what a tap and a hold on a grid cell do, 
 Two tabs. Forms are sheets that swipe down.
 
 ```
-All Habits ─┬─ Day options (sheet)                tap a past day, or a graded habit's today; hold any day
+All Habits ─┬─ Day options (sheet)                tap a past day, or a graded or number habit's today; hold any day
             ├─ Habit actions (menu)               hold a habit's name
             ├─ Habit details ─┬─ Day options (sheet)
             │                 ├─ All check-ins ── Delete check-ins (sheet)
@@ -117,6 +123,7 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | Missed | Pass or fail habits only |
 | A grade, A to F | One a day (Q21). One too low to count looks the same (Q23) |
 | A mood, one of five | The same |
+| A number | One a day (Q55). Today's is a filled capsule with the amount in it, and a past day's is the amount alone. Thousands are shortened, "8.4k", so it fits the cell. One that doesn't reach the amount looks the same |
 | Day off | Taken by hand, a weekday the habit isn't active on, or a cooldown day after a check-in. All three look the same. Today is one on such a weekday even for a habit never checked in, so the rings agree with "left today" |
 | Empty, today | The one to act on: a ring, for every type of habit, including one never checked in, on a day it's active. Now it looks like an empty past day |
 | Empty, a past day | A dot. Not done, and not marked as missed |
@@ -148,6 +155,7 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | Pass or fail | Check In, Missed, Day Off |
 | Grade | A, B, C, D, F, each with its line if the habit has any (Q39), and Day Off |
 | Mood | Five moods, the same, and Day Off |
+| Number | Its quick amounts, Other Amount, and Day Off. With no quick amounts, the field to type one in |
 
 Today's also has Make Priority, or Remove Priority for one that is, for every type. Built.
 
@@ -156,12 +164,13 @@ Today's also has Make Priority, or Remove Priority for one that is, for every ty
 * Each action is a tile, side by side, with the mark it leaves on the grid above its name. The tiles are 86 high at the default text size.
 * A grade or mood habit has its five values in a row, with a word under each mood, and Day Off across the sheet under them.
 * One with a line on what any of them means (Q39) has a row for each value instead, all five, with the line beside its letter or under its mood's word. Built.
+* A number habit has its quick amounts as tiles, up to four, with the unit under each, and Other Amount across the sheet under them. Other Amount, or a habit with none, shows one large field with the number pad already up, the unit beside it, and Save, which can't be tapped until there's a number. When the day has an amount, the sheet says the new one replaces it: "Replaces today's 30 pages." Built.
 * The day's answer is a filled tile with a ring around it.
 * The day's check-ins are last, under This Day, or Today.
 * Make Priority is a tile across the sheet, under Day Off. It isn't an answer, so it's never the filled one.
 * Every action closes the sheet, Remove included (Q29), and its toast shows on the screen behind. Make Priority and Remove Priority have no toast: the stars show what was done, and the same button takes it back.
 
-**Also holds:** that day's check-ins, each with Remove. For a grade, mood, or pass or fail habit, the day's answer is marked among the actions, and another one replaces it (Q21, as now). Day Off can't be tapped when the day has a check-in or is a day off already, and the sheet says which. For a day off it says why: taken by hand, not one of the habit's days, or cooling down until a date. One taken by hand is listed with the day's check-ins, so it can be removed too.
+**Also holds:** that day's check-ins, each with Remove. For a grade, mood, number, or pass or fail habit, the day's answer is marked among the actions, and another one replaces it (Q21, as now). Day Off can't be tapped when the day has a check-in or is a day off already, and the sheet says which. For a day off it says why: taken by hand, not one of the habit's days, or cooling down until a date. One taken by hand is listed with the day's check-ins, so it can be removed too.
 
 **States:** nothing that day; one check-in; several, for a plain habit or an older day; a day off taken by hand; a scheduled or cooldown day off.
 
@@ -177,7 +186,7 @@ One page, without tabs (Q13).
 
 **Always shows on the first screen, without scrolling, at the default text size**
 * The habit's name, as the title.
-* Today's state, and Check In, or the values of a grade or mood habit.
+* Today's state, and Check In, the values of a grade or mood habit, or a number habit's quick amounts.
 * Progress against the target over the last 7 days.
 * Edit.
 
@@ -194,6 +203,7 @@ One page, without tabs (Q13).
    * Plain: Check In and Day Options, always.
    * Pass or fail: Check In and Day Options, then only Change once today has its answer (Q24).
    * Grade or mood: the five values in a row, with today's marked, and Day Options under them (Q22). With a line on what any of them means, a row for each, as in the day's options (Q39).
+   * Number: what today holds ("7.5 hours today"), the quick amounts, each a button that records it, then Other Amount and Day Options. With no quick amounts, Enter Amount is the filled button. Both open the day's options on the field. Built.
 2. **Progress:** the last 7 days against the target, over time. The chart keeps its 14 days and its way back and forward. Its name says what it counts ("Last 7 days"), not "7-Day Rolling Sum".
 3. **Recent days:** the habit's own days, with the grid's cells and the grid's taps, so a past day is filled in here as it is there.
 4. **By Month:** one calendar month of the habit's days, with the grid's marks and the grid's taps, so a day from long ago is fixed here too (Q45). It's there from the first check-in (Q48).
@@ -208,6 +218,7 @@ One page, without tabs (Q13).
 * **Never checked in:** progress says there's nothing to show yet, without a chart; Check In, or the values, are still first.
 * **Each type:** tapping a grade or mood records it at once, with Undo, and tapping another replaces it. A grade or mood counts as one toward the target, unless it's below the habit's lowest that counts (Q20). Progress then names it: "4 of 5, B or better". One below it says that it's saved, and what counts: "Saved. B or better counts toward the target." Built.
 * **Only grades or moods too low to count:** the chart shows, at 0, with "None that count in these days." It isn't a habit never checked in.
+* **A number habit:** an amount a day counts a day that reaches it, "7 hours or more" or "2 coffees or fewer" (Q56), and one that doesn't says it's saved and what counts, as a grade does. A weekly total adds up its amounts: progress is "60 of 100 pages", the chart's line is the last 7 days' amounts added up (Q58), and By Month's weeks end with their totals. Built.
 * **Done today:** says so. A plain habit keeps Check In, since it can be done more than once a day. The other types can change the day's answer (Q21).
 * **Day off today:** says so and why (taken, not a day for this habit, or cooling down until a date).
 * **No reminders:** Add Reminder and one line on what a reminder does.
@@ -251,8 +262,10 @@ One page, without tabs (Q13).
 | Field | Now | Rule |
 | :---- | :---- | :---- |
 | **Name** | Habit Activity / Behavior | Required. Has the keyboard when adding. A long one wraps, and its row grows |
-| **Target** | Habit Target Frequency | 1 to 99 times a week for a plain habit, and 1 to 7 for the other types, which hold one answer a day (Q21). Starts at 1 |
-| **Tracking** | Tracking Type | Plain, pass or fail, grade, or mood |
+| **Target** | Habit Target Frequency | 1 to 99 times a week for a plain habit, and 1 to 7 for the other types, which hold one answer a day (Q21). Starts at 1. A number habit's is A Weekly Total or An Amount a Day, chosen with two chips, then the amount: "100 pages a week", or "7 hours" with "or more" or "or fewer" (Q56) beside it and the times a week under it. A weekly total needs more than 0 |
+| **Tracking** | Tracking Type | Plain, pass or fail, grade, mood, or number |
+| **Unit** | None | Number habits only (Q53). Optional, up to 20 characters, such as pages |
+| **Quick Amounts** | None | Number habits only. Up to four amounts, each a tile in the day's options, so one tap records it. Opens in place. Its row lists them, or says "None" |
 | **What Counts** | None | Grade and mood habits only (Q20, Q25). Any grade, D or better, C or better, B or better, or only A, and the same for moods. Starts at any |
 | **What Grades Mean** | None | Grade and mood habits only (Q39), as What Moods Mean for a mood. A line for each value, all optional. A long one wraps. Its row says how many there are. Return goes to the next line |
 | **Days** | Days Active | At least one. Starts with every day |
@@ -326,7 +339,7 @@ Built.
 | No habits at all | The same as the empty grid: "No Habits Yet", with Add Habit, and nothing explaining what will show here |
 | Can't read the data | Keeps what it showed and says so |
 
-**Each type:** plain and pass or fail habits check in with one tap, and a pass or fail habit's tap is a pass. Grade and mood habits open their values. Missed and Day Off are in the day's options, reached by holding the row or from details.
+**Each type:** plain and pass or fail habits check in with one tap, and a pass or fail habit's tap is a pass. Grade and mood habits open their values, and a number habit its quick amounts or its field. Missed and Day Off are in the day's options, reached by holding the row or from details.
 
 **Large text:** the ring stays beside the name, which wraps. At the accessibility sizes the time of day and the count are also on the page, above the habits, since text in the bar stops growing, and the button says only "Finish Up".
 
@@ -365,6 +378,9 @@ Taps are counted from the tab's first screen. Typing, scrolling, and setting a t
 | 2 | Check in today, grade or mood | Grid | 2 | **2** |
 | | | Current Focus | 3 | **2** |
 | | | Grid, through details | 4 | **2** |
+| 2 | Check in today, a number's quick amount | Grid, or Current Focus | None | **2** |
+| | | Grid, through details | None | **2** |
+| 2 | Check in today, another number | Grid, or Current Focus | None | **3**, with Other Amount and Save, or **2** for a habit with no quick amounts |
 | 3 | Fill in yesterday | Grid | 2 | **2** |
 | | | Grid, through details | 3 | **3** |
 | 4 | Take today off | Grid, with a hold | 2 | **2** |
@@ -399,6 +415,8 @@ Tapping a plain habit again adds another check-in, since it can be done more tha
 2. Tap a value. The sheet closes, and the toast says what was recorded.
 
 On details the values are on the page, so it's one tap there (Q22).
+
+A number habit works the same way: the tap opens its quick amounts, and one tap on one records it. Other Amount opens the field, with the number pad up, and Save records what was typed. A second number on the same day replaces the first (Q55), and the toast names it: "Read, today: 30 pages". On details the quick amounts are on the page.
 
 ### 3. Fill In a Past Day
 
@@ -442,7 +460,7 @@ Restoring a backup that has reminders onto a phone that was never asked also ask
 **When a reminder arrives:** it names the habit, with "Time to check in. Your target is 5 times a week, B or better." under it. Built.
 
 * **A tap** opens the habit's details, with Check In or the values on the first screen, so a check-in is two taps from the lock screen, for every type.
-* **A hold** shows its buttons, which answer without opening the app: Check In for a plain habit, and Check In and Missed for a pass or fail one. A grade or mood has none, since its values are on the screen a tap opens. Day Off is in the app only.
+* **A hold** shows its buttons, which answer without opening the app: Check In for a plain habit, and Check In and Missed for a pass or fail one. A grade or mood has none, since its values are on the screen a tap opens. A number habit has Enter Amount, a field to type the amount in, with Save (Q57). "7.5 hours" is read as 7.5, and something that isn't a number comes back as a notification saying so. Day Off is in the app only.
 * **An answer goes to the reminder's own day,** so last night's, answered this morning, is yesterday's. It does nothing once that day is done.
 * **There's no Undo,** since no screen of the app is there to show it. The day's options remove it, as any check-in.
 * **One that can't be saved** comes back as a notification that says so.
@@ -532,7 +550,10 @@ Title case for titles, buttons, and menu items. Sentences for everything else, w
 | **Missed** | A fail, on a pass or fail habit | Failure |
 | **Day Off** | A day that doesn't count (Q16) | Snooze, override |
 | **Priority** | A habit set apart for today. Make Priority and Remove Priority are the buttons | Focus, flag, importance |
-| **Target** | How many times a week | Target Frequency, aim |
+| **Target** | How many times a week, or for a weekly total, how much | Target Frequency, aim |
+| **Amount** | What a number habit records, and what its target asks for. Other Amount and Enter Amount are the buttons | Value, quantity |
+| **Unit** | What a number habit counts in, such as pages | Measure, label |
+| **Quick Amounts** | A number habit's amounts that one tap records | Presets, shortcuts |
 | **What Counts** | The lowest grade or mood that counts | Minimum, threshold |
 | **What Grades Mean**, **What Moods Mean** | The habit's own line on what earns each one | Description, rubric, criteria |
 | **Last 7 days** | The count held against the target | 7-Day Rolling Sum |
@@ -567,6 +588,7 @@ In the order they'd be noticed. Anything not listed stays.
 19. Current Focus leaves yesterday once today has a check-in or a day off. Built.
 20. A habit can be one of today's priorities, with stars on its cell (Q41, Q49 to Q52), and one notification at 8 PM for any still open. Built.
 21. Details shows a month at a time, with each week's count (Q45, Q46, Q48). Built.
+22. A habit can be tracked with a number, such as pages or hours, toward a weekly total or an amount a day, with "or more" or "or fewer" (Q53 to Q58). Its quick amounts record with one tap, and a reminder takes one typed in. Built.
 
 ## What the Grid's Wireframes Were Scored On
 

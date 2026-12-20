@@ -55,7 +55,7 @@ import Testing
     @Test func aRestoreSaysWhatTheCopyHoldsWhatIsLostAndWhatIsKept() {
         #expect(
             BackupWords.restoreQuestion(BackupTests.sample, calendar: calendar, locale: locale)
-                == "It holds 2 habits and 3 check-ins, the last on Mar 8, 2026. Everything in the app now is replaced. "
+                == "It holds 2 habits and 4 check-ins, the last on Mar 9, 2026. Everything in the app now is replaced. "
                 + "What's here now is kept first, as Before restore.json.")
     }
 

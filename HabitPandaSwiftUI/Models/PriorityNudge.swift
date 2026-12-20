@@ -102,14 +102,17 @@ struct PriorityNudge: Equatable {
 
 extension ReminderAnswer {
     /// Records the answer given on a nudge, on the nudge's own day. Does nothing when it named several habits, when its
-    /// habit is gone, or once the day has anything recorded. Returns whether it recorded anything.
+    /// habit is gone, or once the day has anything recorded. Returns whether it recorded anything. `typed` is what was
+    /// typed for `.amount`.
     @discardableResult
-    func record(for nudge: PriorityNudge.Sent, calendar: Calendar, context: ModelContext) throws -> Bool {
+    func record(
+        for nudge: PriorityNudge.Sent, typed: String? = nil, calendar: Calendar, context: ModelContext
+    ) throws -> Bool {
         guard nudge.habitUUIDs.count == 1, let habit = try nudge.habits(context: context).first,
             Self.offered(for: habit.checkInType).contains(self),
             try PriorityNudge.Sent.isUnanswered(habit, on: nudge.day, calendar: calendar, context: context)
         else { return false }
-        try record(of: habit, on: nudge.day, calendar: calendar, context: context)
+        try record(of: habit, on: nudge.day, typed: typed, calendar: calendar, context: context)
         return true
     }
 }

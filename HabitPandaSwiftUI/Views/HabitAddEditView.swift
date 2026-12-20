@@ -9,13 +9,24 @@ import SwiftData
 import SwiftUI
 
 /// Adds or edits a habit, in a sheet: one row for each field, which says what's chosen now, so the whole habit is on
-/// one screen. Tracking, What Counts, and Cooldown open a menu, and the rest open in place. `HabitForm` holds what's
+/// one screen. Tracking, What Counts, and Cooldown open a menu, and the rest open in place. A number habit's target is
+/// a weekly total or an amount a day, chosen by a chip, and it has a unit and quick amounts. `HabitForm` holds what's
 /// typed and the rules.
 struct HabitAddEditView: View {
     fileprivate enum Field: Hashable {
-        case name, target
+        case name, target, amount, unit
         /// The line on what a value means.
         case meaning(String)
+        /// One of a number habit's quick amounts, by its place.
+        case quickAmount(Int)
+
+        /// Whether it types with the number pad, which has no Return key.
+        var hasNumberPad: Bool {
+            switch self {
+            case .target, .amount, .quickAmount: true
+            case .name, .unit, .meaning: false
+            }
+        }
     }
 
     @Environment(\.modelContext) private var modelContext
@@ -23,6 +34,7 @@ struct HabitAddEditView: View {
     @State private var form: HabitForm
     @State private var timeWindows: [TimeWindow] = []
     @State private var isMeaningsOpen = false
+    @State private var isQuickAmountsOpen = false
     @State private var isDaysOpen = false
     @State private var isTimeOfDayOpen = false
     @State private var toast: FancyToast?
@@ -44,10 +56,26 @@ struct HabitAddEditView: View {
             }
             FormHeading("Target")
                 .padding(.top, 22)
-            FormCard { TargetRow(form: $form, focus: $focus) }
+            FormCard {
+                if form.type == .number {
+                    NumberTargetRows(form: $form, focus: $focus)
+                } else {
+                    TargetRow(form: $form, focus: $focus)
+                }
+            }
             ForEach(form.targetNotes, id: \.self) { FormNote($0) }
             FormCard {
                 FormMenuRow(title: "Tracking", choices: HabitForm.types, selection: $form.type, name: \.trackingName)
+                if form.type == .number {
+                    RowDivider()
+                    UnitRow(form: $form, focus: $focus)
+                    RowDivider()
+                    FormDisclosureRow(
+                        title: "Quick Amounts", value: form.quickAmountsWords, isOpen: $isQuickAmountsOpen
+                    ) {
+                        QuickAmountFields(form: $form, focus: $focus)
+                    }
+                }
                 if form.type.asksForValue {
                     RowDivider()
                     FormMenuRow(
@@ -79,6 +107,15 @@ struct HabitAddEditView: View {
             }
         }
         .onAppear(perform: loadTimeWindows)
+        .toolbar {
+            // The number pad has no Return key. The target's own row has its Done.
+            if let focus, focus.hasNumberPad, focus != .target {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { self.focus = nil }
+                }
+            }
+        }
         .task {
             // Adding starts with the name; its field may not take the keyboard on the first try.
             guard form.isNew else { return }
@@ -198,6 +235,183 @@ private struct TargetRow: View {
     }
 }
 
+/// A number habit's target: chips for a weekly total or an amount a day, then the amount, with its unit after it and,
+/// for an amount a day, whether it counts at that or more or at that or fewer, then how many times a week.
+private struct NumberTargetRows: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Binding var form: HabitForm
+    @FocusState.Binding var focus: HabitAddEditView.Field?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ChipFlow {
+                Toggle("A Weekly Total", isOn: chip(isWeeklyTotal: true))
+                    .toggleStyle(.chip)
+                Toggle("An Amount a Day", isOn: chip(isWeeklyTotal: false))
+                    .toggleStyle(.chip)
+            }
+            .padding(12)
+            RowDivider()
+            amountRow
+            if !form.isWeeklyTotal {
+                RowDivider()
+                TargetRow(form: $form, focus: $focus)
+            }
+        }
+    }
+
+    /// One of the two chips: tapping the chosen one keeps it.
+    private func chip(isWeeklyTotal: Bool) -> Binding<Bool> {
+        Binding {
+            form.isWeeklyTotal == isWeeklyTotal
+        } set: { isOn in
+            if isOn { form.isWeeklyTotal = isWeeklyTotal }
+        }
+    }
+
+    private var amountRow: some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        let words = form.amountWords
+        return layout {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                TextField(
+                    "Amount", text: $form.values.amount, prompt: Text(verbatim: "0").foregroundStyle(.smallText)
+                )
+                .font(.body.bold())
+                .monospacedDigit()
+                .keyboardType(.decimalPad)
+                .focused($focus, equals: .amount)
+                .fixedSize()
+                .accessibilityLabel(words.isEmpty ? "Amount" : "Amount, \(words)")
+                if !words.isEmpty {
+                    // A space that grows with the text.
+                    Text(" \(words)")
+                        .accessibilityHidden(true)
+                }
+            }
+            .foregroundStyle(.text)
+            .frame(maxWidth: .infinity, minHeight: Constants.minTappableDimension, alignment: .leading)
+            .contentShape(.rect)
+            .onTapGesture { focus = .amount }
+            .id(HabitAddEditView.Field.amount)
+            if !form.isWeeklyTotal {
+                Menu {
+                    Picker("Counts", selection: $form.values.amountRule) {
+                        ForEach(HabitForm.dayRules, id: \.self) { rule in
+                            Text(HabitForm.name(of: rule)).tag(rule)
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(HabitForm.name(of: form.values.amountRule))
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.smallText)
+                    }
+                    .foregroundStyle(.text)
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: Constants.minTappableDimension)
+                    .background(.controlFill, in: .capsule)
+                }
+                .buttonStyle(.row)
+                .accessibilityLabel("Counts at")
+                .accessibilityValue(HabitForm.name(of: form.values.amountRule))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .onChange(of: form.values.amount) {
+            let cleaned = Amount.cleaned(form.values.amount)
+            if cleaned != form.values.amount { form.values.amount = cleaned }
+        }
+    }
+}
+
+/// What a number habit counts in, typed, such as pages. It follows every amount the habit shows.
+private struct UnitRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Binding var form: HabitForm
+    @FocusState.Binding var focus: HabitAddEditView.Field?
+
+    var body: some View {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let layout =
+            isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            Text("Unit")
+                .foregroundStyle(.text)
+                .accessibilityHidden(true)
+            TextField("Unit", text: $form.values.unit, prompt: Text("Such as pages").foregroundStyle(.smallText))
+                .foregroundStyle(.text)
+                .multilineTextAlignment(isStacked ? .leading : .trailing)
+                .textInputAutocapitalization(.never)
+                .submitLabel(.done)
+                .focused($focus, equals: .unit)
+                .accessibilityLabel("Unit")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: Constants.minTappableDimension + 8, alignment: .leading)
+        .contentShape(.rect)
+        .onTapGesture { focus = .unit }
+        .id(HabitAddEditView.Field.unit)
+        .onChange(of: form.values.unit) {
+            // One line, and short enough to follow a number in a cell's words.
+            let unit = String(form.values.unit.filter { !$0.isNewline }.prefix(HabitForm.unitLength))
+            if unit != form.values.unit { form.values.unit = unit }
+        }
+    }
+}
+
+/// A field for each quick amount, all optional: four in a row, or two at the accessibility sizes.
+private struct QuickAmountFields: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Binding var form: HabitForm
+    @FocusState.Binding var focus: HabitAddEditView.Field?
+
+    var body: some View {
+        let perRow = dynamicTypeSize.isAccessibilitySize ? 2 : HabitForm.quickAmountCount
+        VStack(alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: perRow), spacing: 8) {
+                ForEach(0..<HabitForm.quickAmountCount, id: \.self) { place in
+                    field(place)
+                }
+            }
+            Text("Each one is a tile in the day's options, so one tap records it.")
+                .font(.footnote)
+                .foregroundStyle(.smallText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+    }
+
+    private func field(_ place: Int) -> some View {
+        TextField(
+            "Quick amount \(place + 1)", text: $form.values.quickAmounts[place], prompt: Text(verbatim: "")
+        )
+        .font(.body.bold())
+        .monospacedDigit()
+        .multilineTextAlignment(.center)
+        .keyboardType(.decimalPad)
+        .focused($focus, equals: .quickAmount(place))
+        .foregroundStyle(.text)
+        .frame(minHeight: Constants.minTappableDimension)
+        .background(.controlFill, in: .rect(cornerRadius: 12))
+        .contentShape(.rect)
+        .onTapGesture { focus = .quickAmount(place) }
+        .id(HabitAddEditView.Field.quickAmount(place))
+        .onChange(of: form.values.quickAmounts[place]) {
+            let cleaned = Amount.cleaned(form.values.quickAmounts[place])
+            if cleaned != form.values.quickAmounts[place] { form.values.quickAmounts[place] = cleaned }
+        }
+    }
+}
+
 /// A line for each grade or mood on what earns it, all optional. Return goes to the next one.
 private struct MeaningFields: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -268,6 +482,20 @@ private struct MeaningFields: View {
 #Preview("Edit") {
     Color.page
         .sheet(isPresented: .constant(true)) { HabitAddEditView(habitToEdit: PreviewData.habit) }
+        .modelContainer(.preview)
+        .fontDesign(.rounded)
+}
+
+#Preview("Number") {
+    let habit = Habit(name: "Read")
+    habit.applicableDayIndexes = Array(0...6)
+    habit.checkInTypeRaw = CheckInType.number.rawValue
+    habit.amount = 100
+    habit.amountRule = AmountRule.weeklyTotal.rawValue
+    habit.unit = "pages"
+    habit.quickAmounts = [10, 20, 30, 50]
+    return Color.page
+        .sheet(isPresented: .constant(true)) { HabitAddEditView(habitToEdit: habit) }
         .modelContainer(.preview)
         .fontDesign(.rounded)
 }

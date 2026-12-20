@@ -17,9 +17,9 @@ struct HabitMonth: Equatable {
 
     struct Week: Equatable, Identifiable {
         let days: [Day]
-        /// How many check-ins count toward the target, or nil for a week with none of the habit's days: one after
-        /// today, or before its first check-in.
-        let count: Int?
+        /// How many check-ins count toward the target, or for a weekly total the week's amounts added up, or nil for a
+        /// week with none of the habit's days: one after today, or before its first check-in.
+        let count: Double?
 
         var id: Date { days[0].date }
         var start: Date { days[0].date }
@@ -108,8 +108,8 @@ struct HabitMonth: Equatable {
             ChartRange(start: week.start, end: week.end), today: today, calendar: calendar, locale: locale)
     }
 
-    /// Under the weeks: "The target is 5 a week, B or better."
-    static func footer(target: Int, whatCounts: WhatCounts) -> String {
-        "The target is \(target) a week\(whatCounts.words.map { ", \($0)" } ?? "")."
+    /// Under the weeks: "The target is 5 a week, B or better.", or "The target is 100 pages a week."
+    static func footer(target: HabitTarget) -> String {
+        "The target is \(target.perWeekWithWhatCounts)."
     }
 }

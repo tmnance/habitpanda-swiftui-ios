@@ -25,21 +25,27 @@ enum NotificationHelper {
         ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 
-    /// The buttons on a reminder, by how its habit is tracked.
+    /// The buttons on a reminder, by how its habit is tracked. A number habit's opens a field to type the amount in.
     static func setCategories() {
-        let categories = [CheckInType.success, .successOrFailure].compactMap { type in
+        let categories = [CheckInType.success, .successOrFailure, .number].compactMap { type in
             ReminderAnswer.category(for: type).map { category in
                 UNNotificationCategory(
                     identifier: category,
-                    actions: ReminderAnswer.offered(for: type).map { answer in
-                        UNNotificationAction(
-                            identifier: answer.rawValue, title: answer.title, options: [],
-                            icon: UNNotificationActionIcon(systemImageName: answer.symbol))
-                    },
+                    actions: ReminderAnswer.offered(for: type).map(action),
                     intentIdentifiers: [])
             }
         }
         UNUserNotificationCenter.current().setNotificationCategories(Set(categories))
+    }
+
+    private static func action(_ answer: ReminderAnswer) -> UNNotificationAction {
+        let icon = UNNotificationActionIcon(systemImageName: answer.symbol)
+        guard answer == .amount else {
+            return UNNotificationAction(identifier: answer.rawValue, title: answer.title, options: [], icon: icon)
+        }
+        return UNTextInputNotificationAction(
+            identifier: answer.rawValue, title: answer.title, options: [], icon: icon, textInputButtonTitle: "Save",
+            textInputPlaceholder: "Amount")
     }
 
     static func removeAllPendingNotifications() {

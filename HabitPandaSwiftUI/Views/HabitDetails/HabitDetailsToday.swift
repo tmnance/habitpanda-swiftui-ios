@@ -4,7 +4,8 @@ import SwiftUI
 /// Today, at the top of a habit's details: today's mark and what today holds, in words, then the buttons its type
 /// needs. A plain habit has Check In and Day Options; a pass or fail habit has them until today has its answer, then
 /// Change; a grade or mood habit has its five values, today's marked, so one tap records one, and Day Options under them.
-/// The values are in rows when the owner wrote what they mean.
+/// The values are in rows when the owner wrote what they mean. A number habit has its quick amounts, today's marked, then
+/// Other Amount, which opens the day's options on their field, and Day Options.
 struct HabitDetailsToday: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -77,7 +78,77 @@ struct HabitDetailsToday: View {
                 }
                 dayOptions("Day Options")
             }
+        case .amounts:
+            VStack(spacing: 12) {
+                let quick = habit.quickAmountList
+                if !quick.isEmpty {
+                    amounts(quick, answer: Amount.read(status.answer), metrics)
+                }
+                let layout =
+                    dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+                layout {
+                    let enter = Button {
+                        grid.open(habit, on: today, entersAmount: true)
+                    } label: {
+                        Text(quick.isEmpty ? "Enter Amount" : "Other Amount").frame(maxWidth: .infinity)
+                    }
+                    if quick.isEmpty {
+                        enter.buttonStyle(.main)
+                    } else {
+                        enter.buttonStyle(.second)
+                    }
+                    dayOptions("Day Options")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
+    }
+
+    /// A number habit's quick amounts in a row, or at the accessibility sizes two to a row, each with its unit under it.
+    private func amounts(_ amounts: [Double], answer: Double?, _ metrics: GridMetrics) -> some View {
+        let perRow = dynamicTypeSize.isAccessibilitySize ? 2 : amounts.count
+        let rows = stride(from: 0, to: amounts.count, by: perRow).map {
+            Array(amounts[$0..<min($0 + perRow, amounts.count)])
+        }
+        return VStack(spacing: 10) {
+            ForEach(rows, id: \.self) { row in
+                HStack(spacing: 8) {
+                    ForEach(row, id: \.self) { amount in
+                        amountButton(amount, isAnswer: amount == answer, metrics)
+                    }
+                    ForEach(row.count..<perRow, id: \.self) { _ in
+                        Color.clear.frame(maxWidth: .infinity)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func amountButton(_ amount: Double, isAnswer: Bool, _ metrics: GridMetrics) -> some View {
+        Button {
+            grid.checkIn(habit, on: today, value: Amount.stored(amount), context: modelContext)
+        } label: {
+            VStack(spacing: 2) {
+                Text(Amount.text(amount))
+                    .font(.title3.bold())
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let unit = habit.unit, !unit.isEmpty {
+                    Text(unit)
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, minHeight: metrics.row, maxHeight: .infinity)
+        }
+        .buttonStyle(.tile(isAnswer: isAnswer))
+        .accessibilityLabel(Amount.text(amount, unit: habit.unit))
+        .accessibilityAddTraits(isAnswer ? .isSelected : [])
     }
 
     private func dayOptions(_ name: String) -> some View {

@@ -17,7 +17,7 @@ struct CurrentFocusRow: View {
     let priority: GridReport.Priority?
     /// What the habit's stars just did, to play on its mark.
     let effect: PriorityEffect?
-    let progress: Int
+    let progress: Double
     let isLeaving: Bool
     let metrics: GridMetrics
     let focus: CurrentFocusModel
@@ -25,13 +25,12 @@ struct CurrentFocusRow: View {
     var body: some View {
         // At the accessibility sizes the name wraps, and the ring stays beside its first line.
         let isStacked = dynamicTypeSize.isAccessibilitySize
-        let target = Int(habit.frequencyPerWeek)
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(habit.name)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.text)
-                Text("\(progress) of \(target)")
+                Text(habit.target.progress(progress))
                     .font(.subheadline)
                     .monospacedDigit()
                     .foregroundStyle(.smallText)
@@ -78,7 +77,7 @@ struct CurrentFocusRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(habit.name)
         .accessibilityValue(
-            "\(progress) of \(target) in the last 7 days, \(cell.spoken)\(priority == nil ? "" : ", priority")"
+            "\(habit.target.progress(progress)) in the last 7 days, \(cell.spoken)\(priority == nil ? "" : ", priority")"
         )
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("focusRow")

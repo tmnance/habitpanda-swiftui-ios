@@ -99,12 +99,14 @@ import UserNotifications
     /// A notification has buttons only when its category is one the app told the system about, which it does at launch.
     @Test func everyCategoryIsRegisteredWithItsButtons() async throws {
         let registered = await UNUserNotificationCenter.current().notificationCategories()
-        for type in [CheckInType.success, .successOrFailure] {
+        for type in [CheckInType.success, .successOrFailure, .number] {
             let content = try request(try remind(type), on: today).content
             let category = try #require(registered.first { $0.identifier == content.categoryIdentifier })
             #expect(category.actions.map(\.identifier) == ReminderAnswer.offered(for: type).map(\.rawValue))
             // Without options, a button answers without opening the app or asking for the passcode.
             #expect(category.actions.allSatisfy { $0.options.isEmpty })
+            // A number is typed in the notification.
+            #expect(category.actions.allSatisfy { ($0 is UNTextInputNotificationAction) == (type == .number) })
         }
         #expect(try request(try remind(.letterGrade), on: today).content.categoryIdentifier.isEmpty)
     }

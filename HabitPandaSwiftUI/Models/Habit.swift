@@ -31,10 +31,6 @@ extension Habit {
         return CheckInType.getFromRawValue(checkInTypeRaw)
     }
 
-    var whatCounts: WhatCounts {
-        WhatCounts(type: checkInType, lowest: lowestCounting)
-    }
-
     /// What earns a grade or mood, in the owner's words, or nil when they left it out.
     func meaning(of value: String) -> String? {
         valueMeanings?[value]

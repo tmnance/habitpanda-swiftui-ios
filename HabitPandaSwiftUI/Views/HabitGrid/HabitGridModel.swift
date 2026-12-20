@@ -12,6 +12,8 @@ final class HabitGridModel {
         let id = UUID()
         let habit: Habit
         var day: GridDay
+        /// Whether a number habit's options open on its field, for an amount that isn't one of its quick amounts.
+        var entersAmount = false
     }
 
     private(set) var report = GridReport.empty
@@ -87,8 +89,9 @@ final class HabitGridModel {
     // MARK: - Taps
 
     /// Today checks in at once. A past day opens its options, so filling one in is deliberate, and so does a graded
-    /// habit's today, to choose the value. So does a pass or fail habit's today once it has an answer, since another
-    /// pass would change nothing, and changing it to a miss is a choice.
+    /// habit's today, to choose the value, and a number habit's, to pick or type its amount. So does a pass or fail
+    /// habit's today once it has an answer, since another pass would change nothing, and changing it to a miss is a
+    /// choice.
     func tap(_ habit: Habit, on day: GridDay, context: ModelContext) {
         tap(habit, on: day, checksInAtOnce: day.isToday, context: context)
     }
@@ -97,15 +100,16 @@ final class HabitGridModel {
     func tap(_ habit: Habit, on day: GridDay, checksInAtOnce: Bool, context: ModelContext) {
         let type = habit.checkInType
         let isAnswered = type.holdsOneAnswerADay && report.row(for: habit).hasCheckIn(day.offset)
-        if checksInAtOnce, !type.asksForValue, !isAnswered {
+        if checksInAtOnce, type.checksInWithOneTap, !isAnswered {
             checkIn(habit, on: day, value: type.doneValue, context: context)
         } else {
             open(habit, on: day)
         }
     }
 
-    func open(_ habit: Habit, on day: GridDay) {
-        openDay = OpenDay(habit: habit, day: day)
+    /// `entersAmount` opens a number habit's options on its field.
+    func open(_ habit: Habit, on day: GridDay, entersAmount: Bool = false) {
+        openDay = OpenDay(habit: habit, day: day, entersAmount: entersAmount)
     }
 
     /// The effect to play on the habit's mark for today, if it's this one's.
@@ -192,8 +196,10 @@ final class HabitGridModel {
         }
         openDay = nil
         finish(context: context, afterAdding: true)
-        toast = .recorded(type, value: value, habit: habit.name, on: day.date, today: today, calendar: calendar) {
-            [weak self] in
+        toast = .recorded(
+            type, value: value, amount: type == .number ? habit.name(of: type, value: value) : nil, habit: habit.name,
+            on: day.date, today: today, calendar: calendar
+        ) { [weak self] in
             self?.undo(added, of: habit, context: context)
         }
     }

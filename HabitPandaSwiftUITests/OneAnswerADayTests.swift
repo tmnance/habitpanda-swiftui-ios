@@ -4,7 +4,7 @@ import Testing
 
 @testable import HabitPandaSwiftUI
 
-/// A grade, a sentiment, or a pass or a miss is its day's one answer: a new one replaces what the day has, in one
+/// A grade, a sentiment, a pass or a miss, or an amount is its day's one answer: a new one replaces what the day has, in one
 /// save, and Undo brings that back. A plain habit's check-ins add up.
 @Suite struct OneAnswerADayTests {
     let store = TestStore()
@@ -34,7 +34,7 @@ import Testing
 
     nonisolated static let answers: [(CheckInType, String, String)] = [
         (.letterGrade, "C", "B"), (.sentimentEmoji, "😐", "🙂"), (.successOrFailure, "✅", "❌"),
-        (.successOrFailure, "❌", "✅"),
+        (.successOrFailure, "❌", "✅"), (.number, "7", "7.5"),
     ]
 
     @Test(arguments: answers)

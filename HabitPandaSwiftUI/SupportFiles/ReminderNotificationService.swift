@@ -134,22 +134,23 @@ extension Notification.Name {
 
 extension ReminderNotificationService {
     /// Records an answer given on a notification, a reminder's or the priorities', most often with the app in the
-    /// background. There's no screen then to say it wasn't saved, so the notification comes back and says so.
-    static func record(_ answer: ReminderAnswer, from request: UNNotificationRequest) async {
+    /// background. There's no screen then to say it wasn't saved, so the notification comes back and says so. `typed`
+    /// is what was typed in its field, for an amount.
+    static func record(_ answer: ReminderAnswer, typed: String? = nil, from request: UNNotificationRequest) async {
         let center = UNUserNotificationCenter.current()
         do {
             guard let context = ModelContainer.app?.mainContext else { throw StoreNotOpenError() }
             if let id = ReminderNotificationID(request.identifier, calendar: .current) {
-                try answer.record(for: id, calendar: .current, context: context)
+                try answer.record(for: id, typed: typed, calendar: .current, context: context)
             } else if let nudge = PriorityNudge.Sent(request, calendar: .current) {
-                try answer.record(for: nudge, calendar: .current, context: context)
+                try answer.record(for: nudge, typed: typed, calendar: .current, context: context)
             } else {
                 return
             }
         } catch {
             Logger.reminders.failure("Couldn't record a reminder's answer", error)
             do {
-                try await center.add(unsaved(request))
+                try await center.add(unsaved(request, isNotAnAmount: error is ReminderAnswer.NotAnAmount))
             } catch {
                 Logger.reminders.failure("Couldn't say that an answer wasn't recorded", error)
             }
@@ -162,11 +163,15 @@ extension ReminderNotificationService {
         _ = await center.pendingNotificationRequests()
     }
 
-    /// The same notification again, at once, saying that its answer wasn't saved.
-    static func unsaved(_ request: UNNotificationRequest) -> UNNotificationRequest {
+    /// The same notification again, at once, saying that its answer wasn't saved, and why when it was typed as
+    /// something other than a number.
+    static func unsaved(_ request: UNNotificationRequest, isNotAnAmount: Bool = false) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = request.content.title
-        content.body = "That wasn't saved. Open the habit to check in."
+        content.body =
+            isNotAnAmount
+            ? "That isn't a number, so it wasn't saved. Enter one, such as 7.5."
+            : "That wasn't saved. Open the habit to check in."
         content.categoryIdentifier = request.content.categoryIdentifier
         content.userInfo = request.content.userInfo
         return UNNotificationRequest(identifier: request.identifier, content: content, trigger: nil)

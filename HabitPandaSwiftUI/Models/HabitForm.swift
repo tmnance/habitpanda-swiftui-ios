@@ -3,7 +3,8 @@ import SwiftData
 
 /// What the habit form holds while it's filled in, and the rules it follows: what's missing, the target each type
 /// allows, the notes under it, whether leaving would lose anything, and the save. The habit itself changes only in
-/// `save(context:)`, so closing the form leaves it as it was.
+/// `save(context:)`, so closing the form leaves it as it was. A number habit's amounts are held as typed, in the
+/// iPhone's language, and read when it's saved.
 struct HabitForm {
     struct Values: Equatable {
         var name = ""
@@ -17,6 +18,14 @@ struct HabitForm {
         var timeWindows: Set<TimeWindow> = []
         /// Days off after a check-in, or 0 for none.
         var cooldownDays = 0
+        /// A number habit's: how its amount counts.
+        var amountRule = AmountRule.orMore
+        /// A number habit's amount, as typed: "7.5".
+        var amount = ""
+        /// What a number habit counts in, as typed.
+        var unit = ""
+        /// A number habit's quick amounts, as typed: a field each, empty or an amount.
+        var quickAmounts = Array(repeating: "", count: HabitForm.quickAmountCount)
 
         /// A value's line, empty without one, to set from its field: `$values[meaningOf: "A"]`.
         subscript(meaningOf value: String) -> String {
@@ -33,10 +42,18 @@ struct HabitForm {
     var values: Values
     /// The target asked for, when it's more than the type allows.
     private(set) var targetBeforeLimit: Int?
+    /// How a day's amount counts, kept while a weekly total is chosen, to go back to.
+    private var dayRule = AmountRule.orMore
 
     /// The types a habit can have, in the menu's order.
-    static let types: [CheckInType] = [.success, .successOrFailure, .letterGrade, .sentimentEmoji]
+    static let types: [CheckInType] = [.success, .successOrFailure, .letterGrade, .sentimentEmoji, .number]
     static let cooldownChoices = 0...6
+    /// How many quick amounts a number habit can have: a row of tiles.
+    static let quickAmountCount = 4
+    /// The longest a unit can be, in characters.
+    static let unitLength = 20
+    /// How a day's amount can count, in the menu's order.
+    static let dayRules: [AmountRule] = [.orMore, .orFewer]
 
     init(habit: Habit? = nil) {
         self.habit = habit
@@ -50,6 +67,14 @@ struct HabitForm {
             opened.days = Set(habit.applicableDayIndexes.compactMap(DayOfWeek.Day.from(offset:)))
             opened.timeWindows = Set(habit.timeWindows ?? [])
             opened.cooldownDays = Int(habit.checkInCooldownDays ?? 0)
+            opened.amountRule = AmountRule.stored(habit.amountRule)
+            opened.amount = habit.amount.map { Amount.field($0) } ?? ""
+            opened.unit = habit.unit ?? ""
+            let quick = habit.quickAmountList.prefix(Self.quickAmountCount).map { Amount.field($0) }
+            opened.quickAmounts = quick + Array(repeating: "", count: Self.quickAmountCount - quick.count)
+        }
+        if opened.amountRule != .weeklyTotal {
+            dayRule = opened.amountRule
         }
         // A target set above 7 before that was the limit for the type: the form opens with 7, and says why.
         let stored = opened.target
@@ -86,6 +111,16 @@ struct HabitForm {
         set { values.lowestCounting = newValue.lowest }
     }
 
+    /// Whether a number habit's target is a week's total, not an amount on some days. Going back to an amount a day
+    /// brings back how it counted.
+    var isWeeklyTotal: Bool {
+        get { values.amountRule == .weeklyTotal }
+        set {
+            if values.amountRule != .weeklyTotal { dayRule = values.amountRule }
+            values.amountRule = newValue ? .weeklyTotal : dayRule
+        }
+    }
+
     /// Takes what's typed as the target, and returns what its field should say: digits only, and no more than the type
     /// allows. An empty field leaves the target as it is. The field says that back, which isn't a new target, so the note
     /// on why it stopped at the limit stays.
@@ -114,9 +149,20 @@ struct HabitForm {
     var needsName: Bool { savedName.isEmpty }
     var needsDay: Bool { values.days.isEmpty }
 
+    /// A number habit's amount, read from its field.
+    private var savedAmount: Double? { Amount.typed(values.amount) }
+
+    /// Whether a number habit needs its amount: one is typed, and a weekly total's is more than 0. A day's can be 0, for
+    /// "0 or fewer", or for "0 or more", which only tracks.
+    var needsAmount: Bool {
+        guard type == .number else { return false }
+        guard let amount = savedAmount else { return true }
+        return isWeeklyTotal && amount == 0
+    }
+
     /// What keeps it from being saved, or nil: "Needs a name".
     var missing: String? {
-        FormWords.missing([needsName ? "a name" : nil, needsDay ? "a day" : nil])
+        FormWords.missing([needsName ? "a name" : nil, needsAmount ? "an amount" : nil, needsDay ? "a day" : nil])
     }
 
     /// Whether closing the form would lose something.
@@ -125,9 +171,10 @@ struct HabitForm {
     /// What follows the target's number.
     var targetUnit: String { target == 1 ? "time a week" : "times a week" }
 
-    /// Under the target: why it isn't what was asked for, and that its days can't reach it. Neither stops a save.
+    /// Under the target: why it isn't what was asked for, and that its days can't reach it. Neither stops a save. A
+    /// weekly total has no times a week to say them of.
     var targetNotes: [String] {
-        guard type.holdsOneAnswerADay else { return [] }
+        guard type.holdsOneAnswerADay, !(type == .number && isWeeklyTotal) else { return [] }
         var notes: [String] = []
         if let targetBeforeLimit {
             notes.append(
@@ -153,6 +200,35 @@ struct HabitForm {
     /// A line as it's saved: without the spaces around it.
     private static func line(_ typed: String) -> String {
         typed.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// What follows a number habit's amount: "pages", "pages a week", or "a week" without a unit.
+    var amountWords: String {
+        let unit = savedUnit ?? ""
+        guard isWeeklyTotal else { return unit }
+        return unit.isEmpty ? "a week" : "\(unit) a week"
+    }
+
+    /// "or more" or "or fewer", for a day's amount.
+    static func name(of rule: AmountRule) -> String {
+        rule == .orFewer ? "or fewer" : "or more"
+    }
+
+    private var savedUnit: String? {
+        let unit = values.unit.trimmingCharacters(in: .whitespacesAndNewlines)
+        return unit.isEmpty ? nil : unit
+    }
+
+    /// The quick amounts typed, read, in their order, each once.
+    private var savedQuickAmounts: [Double] {
+        var seen: Set<Double> = []
+        return values.quickAmounts.compactMap { Amount.typed($0) }.filter { seen.insert($0).inserted }
+    }
+
+    /// "10, 20, 30, 50", or "None".
+    var quickAmountsWords: String {
+        let amounts = savedQuickAmounts
+        return amounts.isEmpty ? "None" : amounts.map { Amount.text($0) }.joined(separator: ", ")
     }
 
     var daysWords: String { FormWords.days(values.days) }
@@ -195,6 +271,12 @@ struct HabitForm {
         saved.applicableDayIndexes = values.days.map(\.rawValue).sorted()
         saved.checkInCooldownDays = Int32(values.cooldownDays)
         saved.timeWindows = Array(values.timeWindows)
+        // Kept for another type too, as the meanings are, in case it changes back.
+        saved.amount = savedAmount
+        saved.amountRule = values.amountRule == .orMore ? nil : values.amountRule.rawValue
+        saved.unit = savedUnit
+        let quickAmounts = savedQuickAmounts
+        saved.quickAmounts = quickAmounts.isEmpty ? nil : quickAmounts
         try context.saveAction()
         return saved
     }

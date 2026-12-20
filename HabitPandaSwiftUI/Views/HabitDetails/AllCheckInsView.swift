@@ -226,7 +226,8 @@ private struct CheckInRow: View {
         let calendar = Calendar.current
         let day = HistoryWords.day(checkIn.checkInDate, today: today, calendar: calendar, locale: .current)
         let detail = HistoryWords.detail(
-            name: checkIn.type.name(of: checkIn.value), day: checkIn.checkInDate, addedAt: checkIn.createdAt,
+            name: checkIn.habit.name(of: checkIn.type, value: checkIn.value), day: checkIn.checkInDate,
+            addedAt: checkIn.createdAt,
             calendar: calendar, locale: .current)
         let isStacked = dynamicTypeSize.isAccessibilitySize
         let layout =

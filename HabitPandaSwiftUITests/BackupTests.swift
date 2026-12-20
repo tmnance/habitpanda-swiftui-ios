@@ -28,9 +28,12 @@ import Testing
                     createdAt: added - 86_400, frequencyPerWeek: 14, name: "Stretch", order: nil, uuid: ids[5],
                     timeWindows: [], reminders: [], checkIns: []),
                 .init(
+                    // A number habit's columns are kept when its type changes, so a grade habit can hold them.
+                    amount: 7.5, amountRule: "orFewer",
                     applicableDaysOfWeekBitmask: 65, checkInCooldownDays: 2, checkInTypeRaw: "letterGrade",
                     createdAt: added, frequencyPerWeek: 3, lowestCounting: "B", name: "Read \"slowly\", daily",
-                    order: 0, priorityDays: [calendar.adding(days: -1, to: day), day], uuid: ids[1],
+                    order: 0, priorityDays: [calendar.adding(days: -1, to: day), day], quickAmounts: [10, 2.5],
+                    unit: "pages, \"short\"", uuid: ids[1],
                     valueMeanings: ["A": "A chapter, \"slowly\"", "😄": "Any, with tea"],
                     timeWindows: [0, 1],
                     reminders: [
@@ -47,6 +50,9 @@ import Testing
                             typeRaw: "dayOff", uuid: nil, valueRaw: nil),
                         .init(checkInDate: day, createdAt: added, typeRaw: "letterGrade", uuid: ids[3], valueRaw: "B"),
                         .init(checkInDate: day, createdAt: added + 1, typeRaw: nil, uuid: ids[4], valueRaw: ""),
+                        .init(
+                            checkInDate: calendar.adding(days: 1, to: day), createdAt: added + 2, typeRaw: "number",
+                            uuid: nil, valueRaw: "1234.5"),
                     ]),
             ])
     }()
@@ -99,7 +105,7 @@ import Testing
         #expect(try Backup.make(context: again, now: read.writtenAt) == read)
         // Nothing of the old store is left behind.
         #expect(try again.fetchCount(FetchDescriptor<Habit>()) == 2)
-        #expect(try again.fetchCount(FetchDescriptor<CheckIn>()) == 3)
+        #expect(try again.fetchCount(FetchDescriptor<CheckIn>()) == 4)
         #expect(try again.fetchCount(FetchDescriptor<Reminder>()) == 2)
         #expect(try again.fetchCount(FetchDescriptor<TimeWindow>()) == 2)
         // Each habit's days on the grid start at its earliest check-in again.
@@ -112,7 +118,8 @@ import Testing
         let file = try JSONEncoder().encode(Self.sample)
         var json = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
         var habits = try #require(json["habits"] as? [[String: Any]])
-        for name in ["lowestCounting", "priorityDays", "valueMeanings"] {
+        for name in ["amount", "amountRule", "lowestCounting", "priorityDays", "quickAmounts", "unit", "valueMeanings"]
+        {
             #expect(habits[1].removeValue(forKey: name) != nil, "\(name) is in the file")
         }
         json["habits"] = habits
@@ -120,10 +127,14 @@ import Testing
         let read = try Backup.decode(JSONSerialization.data(withJSONObject: json))
 
         var expected = Self.sample
+        expected.habits[1].amount = nil
+        expected.habits[1].amountRule = nil
         expected.habits[1].lowestCounting = nil
         expected.habits[1].priorityDays = nil
+        expected.habits[1].quickAmounts = nil
+        expected.habits[1].unit = nil
         expected.habits[1].valueMeanings = nil
-        #expect(read.habits[1].name == expected.habits[1].name)
+        #expect(read.habits[1] == expected.habits[1])
         #expect(read.habits[1].priorityDays == nil)
         #expect(read.habits.map(\.checkIns.count) == expected.habits.map(\.checkIns.count))
     }
@@ -206,12 +217,14 @@ import Testing
     @Test func theCSVHasALineACheckInWithItsFieldsQuoted() throws {
         let lines = Self.sample.csv(calendar: Self.calendar).components(separatedBy: "\r\n")
 
-        #expect(lines.count == 5 && lines[4].isEmpty)
+        #expect(lines.count == 6 && lines[5].isEmpty)
         #expect(lines[0] == "Date,Habit,Type,Value,Added")
         #expect(lines[1].hasPrefix(#"2026-03-07,"Read ""slowly"", daily",dayOff,,"#))
         #expect(lines[2].hasPrefix(#"2026-03-08,"Read ""slowly"", daily",letterGrade,B,"#))
         // A check-in with no type has the default one.
         #expect(lines[3].hasPrefix(#"2026-03-08,"Read ""slowly"", daily",success,,"#))
+        // An amount as it's stored, with a period whatever the phone's language.
+        #expect(lines[4].hasPrefix(#"2026-03-09,"Read ""slowly"", daily",number,1234.5,"#))
     }
 
     /// The round trip on the owner's data: a duplicate of the newest copy of the phone's store is backed up, restored

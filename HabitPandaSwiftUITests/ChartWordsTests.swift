@@ -11,10 +11,10 @@ import Testing
     @Test func theSummarySaysWhatCounts() {
         let counting = WhatCounts(type: .letterGrade, lowest: "B")
         #expect(
-            ChartWords.summary(progress: 4, target: 5, whatCounts: counting, weekBefore: 3)
+            ChartWords.summary(progress: 4, target: HabitTarget(whatCounts: counting, timesAWeek: 5), weekBefore: 3)
                 == "4 in the last 7 days, target 5, B or better, up from 3 the week before")
         #expect(
-            ChartWords.summary(progress: 0, target: 5, whatCounts: counting, weekBefore: nil)
+            ChartWords.summary(progress: 0, target: HabitTarget(whatCounts: counting, timesAWeek: 5), weekBefore: nil)
                 == "0 in the last 7 days, target 5, B or better")
         #expect(ChartWords.empty(whatCounts: counting) == "None that count in these days.")
         #expect(ChartWords.empty(whatCounts: any) == "None in these days.")
@@ -34,31 +34,58 @@ import Testing
     }
 
     @Test func theHeadlineCountsAgainstTheTarget() {
-        #expect(ChartWords.headline(progress: 4, target: 5) == "4 of 5")
-        #expect(ChartWords.weekBefore(3) == "3 the week before")
+        let five = HabitTarget(whatCounts: any, timesAWeek: 5)
+        #expect(ChartWords.headline(progress: 4, target: five) == "4 of 5")
+        #expect(ChartWords.weekBefore(3, target: five) == "3 the week before")
     }
 
     @Test func theSummarySaysWhichWayTheCountWent() {
         #expect(
-            ChartWords.summary(progress: 4, target: 5, whatCounts: any, weekBefore: 3)
+            ChartWords.summary(progress: 4, target: HabitTarget(whatCounts: any, timesAWeek: 5), weekBefore: 3)
                 == "4 in the last 7 days, target 5, up from 3 the week before")
         #expect(
-            ChartWords.summary(progress: 4, target: 5, whatCounts: any, weekBefore: 6)
+            ChartWords.summary(progress: 4, target: HabitTarget(whatCounts: any, timesAWeek: 5), weekBefore: 6)
                 == "4 in the last 7 days, target 5, down from 6 the week before")
         #expect(
-            ChartWords.summary(progress: 4, target: 5, whatCounts: any, weekBefore: 4)
+            ChartWords.summary(progress: 4, target: HabitTarget(whatCounts: any, timesAWeek: 5), weekBefore: 4)
                 == "4 in the last 7 days, target 5, the same as the week before")
     }
 
     /// A habit never checked in has no week before to compare with.
     @Test func theSummaryWithoutAWeekBeforeStopsAtTheTarget() {
         #expect(
-            ChartWords.summary(progress: 0, target: 5, whatCounts: any, weekBefore: nil)
+            ChartWords.summary(progress: 0, target: HabitTarget(whatCounts: any, timesAWeek: 5), weekBefore: nil)
                 == "0 in the last 7 days, target 5")
     }
 
     @Test func theKeyNamesTheTarget() {
-        #expect(ChartWords.key(target: 5) == "Target, 5 a week")
+        #expect(ChartWords.key(target: HabitTarget(whatCounts: any, timesAWeek: 5)) == "Target, 5 a week")
+    }
+
+    /// A weekly total counts in its unit, and its key says the total.
+    @Test func aWeeklyTotalSaysItsAmountsInItsUnit() {
+        let total = HabitTarget(
+            whatCounts: WhatCounts(number: .init(amount: 100, rule: .weeklyTotal, unit: "pages")), timesAWeek: 3)
+        #expect(ChartWords.headline(progress: 95, target: total) == "95 of 100 pages")
+        #expect(ChartWords.weekBefore(80.5, target: total) == "80.5 pages the week before")
+        #expect(
+            ChartWords.summary(progress: 95, target: total, weekBefore: 80)
+                == "95 pages in the last 7 days, target 100 pages, up from 80 pages the week before")
+        #expect(ChartWords.key(target: total) == "Target, 100 pages a week")
+        #expect(ChartWords.dayValue(95, target: total) == "95 pages in the 7 days to then")
+        #expect(ChartWords.empty(whatCounts: total.whatCounts) == "None in these days.")
+    }
+
+    /// An amount on some days counts days, as a grade does, and says what a day needs.
+    @Test func anAmountADaySaysWhatADayNeeds() {
+        let sleep = HabitTarget(
+            whatCounts: WhatCounts(number: .init(amount: 7, rule: .orMore, unit: "hours")), timesAWeek: 5)
+        #expect(ChartWords.headline(progress: 4, target: sleep) == "4 of 5")
+        #expect(
+            ChartWords.summary(progress: 4, target: sleep, weekBefore: nil)
+                == "4 in the last 7 days, target 5, 7 hours or more")
+        #expect(ChartWords.key(target: sleep) == "Target, 5 a week")
+        #expect(ChartWords.empty(whatCounts: sleep.whatCounts) == "None that count in these days.")
     }
 
     @Test func aRangeInOneMonthSaysTheMonthOnce() {
@@ -91,7 +118,8 @@ import Testing
         let label = { ChartWords.dayLabel(for: $0, today: today, calendar: calendar, locale: locale) }
         #expect(label(calendar.day(2026, 12, 8)) == "Tuesday, December 8")
         #expect(label(today) == "Today")
-        #expect(ChartWords.dayValue(4) == "4 in the 7 days to then")
+        #expect(
+            ChartWords.dayValue(4, target: HabitTarget(whatCounts: any, timesAWeek: 5)) == "4 in the 7 days to then")
     }
 }
 

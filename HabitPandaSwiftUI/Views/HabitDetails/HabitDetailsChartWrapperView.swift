@@ -18,8 +18,8 @@ struct HabitDetailsChartWrapperView: View {
     @ScaledMetric(relativeTo: .footnote) private var keyLineWidth: CGFloat = 22
 
     private let habit: Habit
-    private let progress: Int
-    private let weekBefore: Int
+    private let progress: Double
+    private let weekBefore: Double
     @State private var today: Date
     @State private var range: ChartRange
 
@@ -29,8 +29,8 @@ struct HabitDetailsChartWrapperView: View {
     }
 
     /// `progress` is the habit's count in the last 7 days, today included, and `weekBefore` its count in the 7 days
-    /// before those.
-    init(habit: Habit, progress: Int, weekBefore: Int) {
+    /// before those, or for a weekly total, its amounts added up.
+    init(habit: Habit, progress: Double, weekBefore: Double) {
         let today = Date.today
         self.habit = habit
         self.progress = progress
@@ -40,13 +40,12 @@ struct HabitDetailsChartWrapperView: View {
         _earliestCheckIn = Query(CheckIn.startOfChart(of: habit))
     }
 
-    private var target: Int { Int(habit.frequencyPerWeek) }
+    private var target: HabitTarget { habit.target }
 
     var body: some View {
         let hasCheckIns = earliestCheckInDate != nil
         let summary = ChartWords.summary(
-            progress: progress, target: target, whatCounts: habit.whatCounts, weekBefore: hasCheckIns ? weekBefore : nil
-        )
+            progress: progress, target: target, weekBefore: hasCheckIns ? weekBefore : nil)
         VStack(alignment: .leading, spacing: 12) {
             headline(showsWeekBefore: hasCheckIns)
                 .accessibilityElement(children: .ignore)
@@ -78,12 +77,15 @@ struct HabitDetailsChartWrapperView: View {
     /// "4 of 5", then "B or better, 4 the week before" on its baseline, wrapping when it must, and under it at the
     /// accessibility sizes.
     @ViewBuilder private func headline(showsWeekBefore: Bool) -> some View {
+        let target = target
         let count = Text(ChartWords.headline(progress: progress, target: target))
             .font(.title.bold())
             .monospacedDigit()
             .foregroundStyle(.text)
-        let rest = [habit.whatCounts.words, showsWeekBefore ? ChartWords.weekBefore(weekBefore) : nil]
-            .compactMap(\.self)
+        let rest = [
+            target.whatCounts.words, showsWeekBefore ? ChartWords.weekBefore(weekBefore, target: target) : nil,
+        ]
+        .compactMap(\.self)
         if rest.isEmpty {
             count
         } else if dynamicTypeSize.isAccessibilitySize {
@@ -162,7 +164,7 @@ nonisolated private struct HorizontalLine: Shape {
 // MARK: - Previews
 
 /// In a card on the page, under its heading, as habit details draws it.
-private func previewCard(_ habit: Habit, progress: Int, weekBefore: Int) -> some View {
+private func previewCard(_ habit: Habit, progress: Double, weekBefore: Double) -> some View {
     ScrollView {
         VStack(alignment: .leading, spacing: 8) {
             Text("Last 7 Days")

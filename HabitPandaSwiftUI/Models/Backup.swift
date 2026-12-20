@@ -30,6 +30,8 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
     }
 
     nonisolated struct Habit: Codable, Sendable, Equatable {
+        var amount: Double?
+        var amountRule: String?
         var applicableDaysOfWeekBitmask: Int32?
         var checkInCooldownDays: Int32?
         var checkInTypeRaw: String?
@@ -39,6 +41,8 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
         var name: String
         var order: Int32?
         var priorityDays: [Date]?
+        var quickAmounts: [Double]?
+        var unit: String?
         var uuid: UUID
         var valueMeanings: [String: String]?
         /// Its time windows, as places in the backup's list, since a time window's UUID can be nil.
@@ -277,17 +281,20 @@ nonisolated extension Backup.Habit {
         _ row: HabitRow, timeWindows: [Int], reminders: [Backup.Reminder], checkIns: [Backup.CheckIn]
     ) {
         self.init(
+            amount: row.amount, amountRule: row.amountRule,
             applicableDaysOfWeekBitmask: row.applicableDaysOfWeekBitmask, checkInCooldownDays: row.checkInCooldownDays,
             checkInTypeRaw: row.checkInTypeRaw, createdAt: row.createdAt, frequencyPerWeek: row.frequencyPerWeek,
             lowestCounting: row.lowestCounting, name: row.name, order: row.order,
-            priorityDays: row.priorityDays, uuid: row.uuid, valueMeanings: row.valueMeanings, timeWindows: timeWindows,
-            reminders: reminders, checkIns: checkIns)
+            priorityDays: row.priorityDays, quickAmounts: row.quickAmounts, unit: row.unit, uuid: row.uuid,
+            valueMeanings: row.valueMeanings, timeWindows: timeWindows, reminders: reminders, checkIns: checkIns)
     }
 
     fileprivate var sortKey: (Int32, Date, String, String) { (order ?? 0, createdAt, uuid.uuidString, name) }
 
     fileprivate func insert(into context: ModelContext, timeWindows windows: [TimeWindowRow]) {
         let row = HabitRow(name: name, createdAt: createdAt, uuid: uuid)
+        row.amount = amount
+        row.amountRule = amountRule
         row.applicableDaysOfWeekBitmask = applicableDaysOfWeekBitmask
         row.checkInCooldownDays = checkInCooldownDays
         row.checkInTypeRaw = checkInTypeRaw
@@ -295,6 +302,8 @@ nonisolated extension Backup.Habit {
         row.lowestCounting = lowestCounting
         row.order = order
         row.priorityDays = priorityDays
+        row.quickAmounts = quickAmounts
+        row.unit = unit
         row.valueMeanings = valueMeanings
         context.insert(row)
         row.timeWindows = timeWindows.map { windows[$0] }

@@ -150,6 +150,9 @@ SF Rounded, for everything the app draws itself: titles, names, numbers, buttons
 | A grade's letter in a cell | Body | Regular |
 | A grade's letter on a value button or a tile | Title 2 | Bold |
 | A grade's letter in a row with its line | Title 3 | Bold, with the line in Subheadline |
+| An amount on a past day's cell | Subheadline | Medium |
+| An amount on a tile or a button, with its unit under it | Title 3, with the unit in Caption 2 | Bold, with the unit in medium |
+| The amount being typed in the day's options, with its unit beside it | Large Title, with the unit in Title 3 | Bold, with the unit regular, in the small text color |
 | A habit's name on the grid and on Current Focus; a heading above a card; a button | Body | Semibold |
 | A row, and what it holds | Body | Regular |
 | A chip, Remove, Undo Last Finish, and a tile's name | Subheadline | Semibold |
@@ -174,6 +177,7 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | Missed | A cross, in missed | A cross on a filled disc, in missed |
 | A grade | Its letter, in the text color | Its letter on a filled disc, in done, filled |
 | A mood | Its emoji | Its emoji, with no disc |
+| A number | The amount, in the text color | The amount on a filled capsule, in done, filled, as high as today's disc and at least as wide. Its digits are bold, about half the disc's height, in the color of text on it |
 | Day off | Three Z's, in day off | The same |
 | Empty | A dot, in the dot's color | A ring, in the ring's color. Its line is about a tenth of its width |
 | Before the first check-in | Nothing | A ring, as for any empty today, or a day off's Z's on a weekday the habit skips |
@@ -189,6 +193,8 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 * **As one is set,** the stars spring in one after another, and five small sparkles leave the middle one. **As it's done,** they spring in filled, the mark swells and settles, and twelve stars and sparkles fly out over the cells beside it. Each takes 0.8 seconds. Set off in the day's options, it waits 0.3 seconds for the sheet to close. With Reduce Motion, new stars fade in and nothing else moves.
 * **In a month on details** a day is its number over its mark, at 85 percent of the grid's size, stars included, with a hairline above each week. Today has today's fill, with the two lower corners rounded, and a bold number. A number is in the text color, or in the small text color for a day of the month before or after. A weekend has no fill. At the accessibility sizes the marks are the grid's size, one to a row.
 * **They grow with the cell,** and stay clear of the ring at every text size.
+
+* **An amount fits its cell.** From 1,000 it's in thousands, "8.4k", and from 10,000 with no decimal, "12k". Today's capsule hugs the number and stops 4 points short of the cell's width, and the number gets smaller before the capsule would outgrow it. The unit is never in a cell.
 
 * **A weekend's column** has the weekend's fill, top to bottom, with square corners, in Recent Days too.
 * **Today's column** has today's fill, and its date is "Today" over its number, in bold on a filled chip.
@@ -211,6 +217,9 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | A value button, on details | A rounded rectangle with a control border; today's is filled with done, filled |
 | A tile, in the day's options | A rounded rectangle in the card's color with a hairline border, 86 high |
 | Make Priority and Remove Priority, in today's options | A tile across the sheet, as Day Off is for a grade, with a star or a struck-out star in the text color |
+| A quick amount, in the day's options and on details | A tile, or on details a value button, with the amount over its unit. The day's amount is the filled one. Other Amount is a tile across the sheet, under them |
+| The amount field, in the day's options | A rounded rectangle in the card's color, as high as a tile, with the number pad already up, and Save, a main button, under it |
+| A number habit's target, on the habit form | Two chips, A Weekly Total and An Amount a Day, over the amount typed in place, with "or more" or "or fewer" beside it on a capsule in a control's fill that opens a menu |
 | A value with its line, in the day's options and on details | A tile as a row, at least as high as a grid cell, in the same border and fill: the letter or face at the leading edge, and the line beside it |
 | Delete Habit, and Remove Reminder | A row of its own, with its words in the delete color, in semibold |
 | Delete Check-Ins' button | Filled with the delete color |
@@ -242,7 +251,7 @@ A toast is a card in the color of what it shows (`docs/UX.md`).
 
 | After | Toast | Its mark |
 | :---- | :---- | :---- |
-| A check-in, a grade, or a mood | Check-in toast | The check, the letter, or the emoji |
+| A check-in, a grade, a mood, or an amount | Check-in toast | The check, the letter, or the emoji. An amount has the check |
 | A miss, or a removal | Miss toast | The cross |
 | A day off | Day off toast | The Z's |
 | Something else done: a backup, or Finish Up | Check-in toast | The check |

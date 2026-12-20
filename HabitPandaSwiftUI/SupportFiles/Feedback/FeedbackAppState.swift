@@ -58,7 +58,7 @@ enum FeedbackAppState {
                 "\(index + 1). \(habit.name): "
                     + [
                         habit.checkInTypeRaw ?? "no type",
-                        "\(habit.frequencyPerWeek) a week" + (habit.whatCounts.words.map { " (\($0))" } ?? ""),
+                        habit.target.perWeek + (habit.whatCounts.words.map { " (\($0))" } ?? ""),
                         days(habit.applicableDayIndexes),
                         windows.isEmpty ? "no window" : "windows " + windows.joined(separator: ", "),
                         "cooldown " + count(cooldown, "day"), "added \(day(habit.createdAt))",

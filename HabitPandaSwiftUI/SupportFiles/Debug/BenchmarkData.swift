@@ -179,6 +179,8 @@
             switch type {
             case .successOrFailure: return random.unit() < 0.25 ? "❌" : "✅"
             case .letterGrade, .sentimentEmoji: return random.pick(type.options)
+            // No synthetic habit is a number habit yet, so this draws nothing from the generator today.
+            case .number: return Amount.stored((random.unit() * 60).rounded())
             case .success, .dayOff: return nil
             }
         }

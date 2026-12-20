@@ -48,7 +48,8 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
             got \(response.actionIdentifier, privacy: .public)
             """)
         if let answer = ReminderAnswer(rawValue: response.actionIdentifier) {
-            await ReminderNotificationService.record(answer, from: request)
+            let typed = (response as? UNTextInputNotificationResponse)?.userText
+            await ReminderNotificationService.record(answer, typed: typed, from: request)
         } else {
             open(request)
         }

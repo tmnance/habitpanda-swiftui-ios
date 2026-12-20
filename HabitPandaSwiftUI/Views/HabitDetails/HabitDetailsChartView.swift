@@ -10,8 +10,8 @@ import Charts
 import SwiftData
 import SwiftUI
 
-/// The Last 7 Days card's chart: for each day of the range, the check-ins that count in the 7 days to then, under the
-/// target's dashed line, with the last day's value over its dot.
+/// The Last 7 Days card's chart: for each day of the range, the check-ins that count in the 7 days to then, or for a
+/// weekly total the amounts, under the target's dashed line, with the last day's value over its dot.
 struct HabitDetailsChartView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.locale) private var locale
@@ -27,8 +27,7 @@ struct HabitDetailsChartView: View {
     private struct ChartTaskKey: Equatable {
         let habitID: PersistentIdentifier
         let range: ChartRange
-        let target: Int
-        let whatCounts: WhatCounts
+        let target: HabitTarget
         let checkInCount: Int
         let lastCheckInID: PersistentIdentifier?
     }
@@ -60,9 +59,11 @@ struct HabitDetailsChartView: View {
         )
     }
 
-    private var target: Int { Int(habit.frequencyPerWeek) }
+    private var target: HabitTarget { habit.target }
 
     var body: some View {
+        let target = target
+        let goal = target.goal
         // The axis follows the days loaded, so it moves with the line.
         let shown = vm.range ?? range
         let data = vm.chartData
@@ -91,11 +92,11 @@ struct HabitDetailsChartView: View {
                     .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
                     .foregroundStyle(.doneDrawn)
                     .accessibilityLabel(dayLabel(point.date))
-                    .accessibilityValue(ChartWords.dayValue(point.rollingSum))
+                    .accessibilityValue(ChartWords.dayValue(point.rollingSum, target: target))
                 }
             }
 
-            RuleMark(y: .value("Target", target))
+            RuleMark(y: .value("Target", goal))
                 .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4]))
                 .foregroundStyle(.smallText)
                 .accessibilityHidden(true)
@@ -117,7 +118,7 @@ struct HabitDetailsChartView: View {
                     position: .top, spacing: 4,
                     overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
                 ) {
-                    Text("\(last.rollingSum)")
+                    Text(Amount.text(last.rollingSum))
                         .font(.caption.weight(.semibold))
                         .monospacedDigit()
                         .foregroundStyle(.text)
@@ -131,7 +132,7 @@ struct HabitDetailsChartView: View {
             domain: shown.start...shown.end,
             range: .plotDimension(startPadding: 4, endPadding: dotSize)
         )
-        .chartYScale(domain: 0...max(data.yMax, target + 1))
+        .chartYScale(domain: 0...max(data.yMax, HabitDetailsChartViewModel.ChartData.top(over: goal)))
         .chartXAxis {
             let days = shown.labeledDays(isCompact: dynamicTypeSize.isAccessibilitySize, calendar: calendar)
             AxisMarks(values: days) { value in
@@ -155,10 +156,10 @@ struct HabitDetailsChartView: View {
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading, values: target > 0 ? [0, target] : [0]) { value in
+            AxisMarks(position: .leading, values: goal > 0 ? [0, goal] : [0]) { value in
                 AxisValueLabel {
-                    if let count = value.as(Int.self) {
-                        Text("\(count)")
+                    if let count = value.as(Double.self) {
+                        Text(Amount.short(count))
                             .font(.caption2)
                             .monospacedDigit()
                             .foregroundStyle(.smallText)
@@ -182,14 +183,14 @@ struct HabitDetailsChartView: View {
                 summary: summary,
                 days: points.map { dayLabel($0.date) },
                 values: points.map(\.rollingSum),
-                yMax: max(data.yMax, target + 1))
+                yMax: max(data.yMax, HabitDetailsChartViewModel.ChartData.top(over: goal)),
+                target: target)
         )
         .task(
             id: ChartTaskKey(
                 habitID: habit.persistentModelID,
                 range: range,
                 target: target,
-                whatCounts: habit.whatCounts,
                 checkInCount: checkInsForRangeIncludingWindow.count,
                 lastCheckInID: checkInsForRangeIncludingWindow.last?.persistentModelID
             )
@@ -199,7 +200,12 @@ struct HabitDetailsChartView: View {
     }
 
     private func load() {
-        let checkInDates = checkInsForRangeIncludingWindow.map { $0.checkInDate.stripTime() }
+        let target = target
+        let checkIns = checkInsForRangeIncludingWindow.map {
+            HabitDetailsChartViewModel.CountedCheckIn(
+                day: $0.checkInDate.stripTime(), amount: target.whatCounts.contribution($0.type, value: $0.value))
+        }
+        let checkInDates = checkIns.map(\.day)
         let hasCheckInsBeforeRange: Bool = {
             // No check-ins yet.
             guard let earliestCheckInDate else { return false }
@@ -208,7 +214,7 @@ struct HabitDetailsChartView: View {
             return earliestCheckInDate < startOfRange
         }()
         guard let earliestCheckInDate, earliestCheckInDate <= range.end else {  // no check-ins in range
-            vm.reset(range: range, target: target)
+            vm.reset(range: range, target: target.goal)
             return
         }
         // Before the first check-in, the line doesn't start.
@@ -217,8 +223,8 @@ struct HabitDetailsChartView: View {
         vm.loadRange(
             range,
             startDate: startDate,
-            checkInDates: checkInDates,
-            target: target,
+            checkIns: checkIns,
+            target: target.goal,
             rollingWindowDayCount: ChartWords.windowDayCount,
             calendar: calendar
         )
@@ -241,19 +247,20 @@ struct HabitDetailsChartView: View {
 private struct ChartDescriptor: AXChartDescriptorRepresentable {
     let summary: String
     let days: [String]
-    let values: [Int]
-    let yMax: Int
+    let values: [Double]
+    let yMax: Double
+    let target: HabitTarget
 
     func makeChartDescriptor() -> AXChartDescriptor {
         let xAxis = AXCategoricalDataAxisDescriptor(title: "Day", categoryOrder: days)
         let yAxis = AXNumericDataAxisDescriptor(
-            title: "In the 7 days to then", range: 0...Double(yMax), gridlinePositions: []
-        ) { value in
-            ChartWords.dayValue(Int(value))
+            title: "In the 7 days to then", range: 0...yMax, gridlinePositions: []
+        ) { [target] value in
+            ChartWords.dayValue(value, target: target)
         }
         let series = AXDataSeriesDescriptor(
             name: "Last 7 days", isContinuous: true,
-            dataPoints: zip(days, values).map { AXDataPoint(x: $0, y: Double($1)) })
+            dataPoints: zip(days, values).map { AXDataPoint(x: $0, y: $1) })
         return AXChartDescriptor(
             title: "Last 7 Days", summary: summary, xAxis: xAxis, yAxis: yAxis, additionalAxes: [], series: [series])
     }
@@ -271,8 +278,7 @@ private func previewCard(_ habit: Habit, endingDaysAgo daysAgo: Int = 0) -> some
         range: .ending(end, calendar: .current),
         today: today,
         earliestCheckInDate: habit.firstCheckInDate,
-        summary: ChartWords.summary(
-            progress: 4, target: Int(habit.frequencyPerWeek), whatCounts: habit.whatCounts, weekBefore: 2)
+        summary: ChartWords.summary(progress: 4, target: habit.target, weekBefore: 2)
     )
     .padding(16)
     .background(.card, in: .rect(cornerRadius: 26))

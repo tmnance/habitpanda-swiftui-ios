@@ -45,13 +45,18 @@ struct FancyToast: Equatable {
 // MARK: - What each toast says
 
 extension FancyToast {
-    /// A check-in, a grade, a mood, a miss, or a day off, recorded for `habit` on `day`.
+    /// A check-in, a grade, a mood, a miss, a day off, or an amount, recorded for `habit` on `day`. An amount's words,
+    /// with its unit, go after the day: "Read, today: 30 pages".
     static func recorded(
-        _ type: CheckInType, value: String?, habit: String, on day: Date, today: Date = .now,
+        _ type: CheckInType, value: String?, amount: String? = nil, habit: String, on day: Date, today: Date = .now,
         calendar: Calendar = .current, undo: @escaping () -> Void
     ) -> FancyToast {
         let message = habitAndDay(habit, day, today: today, calendar: calendar)
         switch (type, value) {
+        case (.number, _):
+            return FancyToast(
+                tone: .done, mark: .check, title: "Checked In", message: message + (amount.map { ": \($0)" } ?? ""),
+                undo: undo)
         case (.dayOff, _):
             return FancyToast(tone: .dayOff, mark: .dayOff, title: "Day Off", message: message, undo: undo)
         case (.successOrFailure, "❌"):
