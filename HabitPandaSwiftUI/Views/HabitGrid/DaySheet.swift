@@ -3,7 +3,8 @@ import SwiftUI
 
 /// One day's options for a habit, from the grid or Current Focus, as tiles that show the mark each leaves: Check In, or
 /// a grade or mood habit's five values, in rows when the owner wrote what they mean; Missed, for a pass or fail habit;
-/// and Day Off, which says why when it can't be tapped. Then the day's check-ins, each with Remove. The day's answer is
+/// and Day Off, which says why when it can't be tapped. Today also has Make Priority, or Remove Priority, across the
+/// sheet. Then the day's check-ins, each with Remove. The day's answer is
 /// a filled tile with a ring. Every action closes the sheet, and its toast shows on the screen it came from. The sheet
 /// is as tall as what it holds, and scrolls when that's more than the screen.
 struct DaySheet: View {
@@ -76,6 +77,11 @@ struct DaySheet: View {
                     .foregroundStyle(.smallText)
                     .padding(.top, 9)
                     .padding(.horizontal, 32)
+                }
+                if day.isToday {
+                    priorityTile(metrics, isStacked)
+                        .padding(.top, noDayOff == nil ? 8 : 14)
+                        .padding(.horizontal, 16)
                 }
                 if !checkIns.isEmpty {
                     DayCheckIns(checkIns: checkIns, habit: habit, isToday: day.isToday, metrics: metrics, grid: grid)
@@ -177,12 +183,7 @@ struct DaySheet: View {
             grid.takeDayOff(habit, on: day, context: modelContext)
         } label: {
             if isWide {
-                HStack(spacing: 10) {
-                    MarkSymbol(name: "zzz", size: metrics.mark, color: .dayOff)
-                    Text("Day Off")
-                        .font(.subheadline.weight(.semibold))
-                }
-                .frame(maxWidth: .infinity, minHeight: metrics.row)
+                wideLabel("Day Off", symbol: "zzz", color: .dayOff, metrics)
             } else {
                 TileLabel(isStacked: isStacked, minHeight: metrics.tile) {
                     MarkSymbol(name: "zzz", size: metrics.disc, color: .dayOff)
@@ -195,6 +196,45 @@ struct DaySheet: View {
         .disabled(!isEnabled)
         .accessibilityLabel("Day Off")
     }
+
+    /// Make Priority, or Remove Priority on one that is, across the sheet. Only today has it.
+    private func priorityTile(_ metrics: GridMetrics, _ isStacked: Bool) -> some View {
+        let isPriority = grid.report.row(for: habit).priority(day.offset) != nil
+        let words = PriorityWords(isPriority: isPriority)
+        return Button {
+            grid.setPriority(!isPriority, for: habit, context: modelContext)
+        } label: {
+            if isStacked {
+                TileLabel(isStacked: true, minHeight: metrics.tile) {
+                    MarkSymbol(name: words.symbol, size: metrics.disc, color: .text)
+                    Text(words.button)
+                        .font(.subheadline.weight(.semibold))
+                }
+            } else {
+                wideLabel(words.button, symbol: words.symbol, color: .text, metrics)
+            }
+        }
+        .buttonStyle(.tile(isAnswer: false))
+        .accessibilityLabel(words.button)
+    }
+
+    /// A mark beside its name, in the middle of a tile as wide as the sheet.
+    private func wideLabel(_ name: String, symbol: String, color: Color, _ metrics: GridMetrics) -> some View {
+        HStack(spacing: 10) {
+            MarkSymbol(name: symbol, size: metrics.mark, color: color)
+            Text(name)
+                .font(.subheadline.weight(.semibold))
+        }
+        .frame(maxWidth: .infinity, minHeight: metrics.row)
+    }
+}
+
+/// What the button that sets a priority says and shows, in today's options and in the habit's menu.
+struct PriorityWords {
+    let isPriority: Bool
+
+    var button: String { isPriority ? "Remove Priority" : "Make Priority" }
+    var symbol: String { isPriority ? "star.slash" : "star" }
 }
 
 /// What a tile holds: a column centered in the tile, or at the accessibility sizes a row from the leading edge.

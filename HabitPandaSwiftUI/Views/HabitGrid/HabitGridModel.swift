@@ -18,6 +18,8 @@ final class HabitGridModel {
     var openDay: OpenDay?
     var habitToEdit: Habit?
     var toast: FancyToast?
+    /// What a priority's stars do next, after the last thing done here that plays one.
+    private(set) var effect: PriorityEffect?
     /// Called with the check-ins each time they're read, for a screen that builds more from them, as Current Focus
     /// does: `afterAdding` when a check-in or a day off was just added.
     @ObservationIgnored var didRead: ((_ checkIns: [CheckIn], _ afterAdding: Bool) -> Void)?
@@ -102,6 +104,11 @@ final class HabitGridModel {
         openDay = OpenDay(habit: habit, day: day)
     }
 
+    /// The effect to play on the habit's mark for today, if it's this one's.
+    func effect(on habit: Habit) -> PriorityEffect? {
+        effect?.habit == habit.persistentModelID ? effect : nil
+    }
+
     // MARK: - Actions
     // Each saves once, closes the day's options, and says what it did on the grid, with Undo.
 
@@ -136,6 +143,24 @@ final class HabitGridModel {
         }
     }
 
+    /// Makes the habit one of today's priorities, or takes it off them. The stars say it was done, and the same button
+    /// takes it back, so it has no toast.
+    func setPriority(_ isPriority: Bool, for habit: Habit, context: ModelContext) {
+        do {
+            try habit.setPriority(isPriority, on: today, calendar: calendar, context: context)
+        } catch {
+            fail(.couldNotSave(error))
+            return
+        }
+        if isPriority {
+            play(.made, on: habit)
+        }
+        openDay = nil
+        // The evening's notification is for the priorities still open.
+        finish(context: context)
+        AccessibilityNotification.Announcement("\(habit.name) \(isPriority ? "is" : "isn't") a priority today").post()
+    }
+
     private func restore(_ deleted: Habit.Deleted, of habit: Habit, context: ModelContext) {
         do {
             try habit.restore(deleted, context: context)
@@ -157,12 +182,22 @@ final class HabitGridModel {
             fail(.couldNotSave(error))
             return
         }
+        // A priority done today is worth a moment. A miss and a day off are its answer too, but nothing to celebrate.
+        if day.isToday, type != .dayOff, value != "❌", report.row(for: habit).priority(day.offset) != nil {
+            play(.done, on: habit)
+        }
         openDay = nil
         finish(context: context, afterAdding: true)
         toast = .recorded(type, value: value, habit: habit.name, on: day.date, today: today, calendar: calendar) {
             [weak self] in
             self?.undo(added, of: habit, context: context)
         }
+    }
+
+    /// Called while the day's options are still open, if that's where it was done.
+    private func play(_ kind: PriorityEffect.Kind, on habit: Habit) {
+        effect = PriorityEffect(
+            kind: kind, habit: habit.persistentModelID, wait: openDay == nil ? 0 : PriorityEffect.optionsClosing)
     }
 
     private func undo(_ added: Habit.Added, of habit: Habit, context: ModelContext) {

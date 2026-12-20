@@ -45,6 +45,16 @@ struct GridReport {
         }
     }
 
+    /// What a day's stars say, on a day the habit is or was one of its priorities.
+    enum Priority: Equatable {
+        /// Today's, with nothing recorded yet: three hollow stars.
+        case toDo
+        /// Today's, with its answer, whatever it is: the same three, filled.
+        case answered
+        /// A past day's, done or not: one gray star.
+        case past
+    }
+
     /// Why Day Off can't be tapped on a day, which the day's options say.
     enum NoDayOff: Equatable {
         /// The day has a check-in, which would hide a day off.
@@ -91,6 +101,8 @@ struct GridReport {
         var cooldown: ClosedRange<Int>?
         /// Which check-ins count toward the habit's target.
         var whatCounts = WhatCounts(type: .defaultValue)
+        /// The shown days the habit was one of that day's priorities.
+        var priorities: Set<Int> = []
 
         /// The check-ins that count toward the target in the last 7 days shown, today's included: every one but a day
         /// off, a miss, and a grade or mood too low to count, as the details chart counts them.
@@ -150,6 +162,14 @@ struct GridReport {
             day(offset).contains { type, values in type != .dayOff && !values.isEmpty }
         }
 
+        /// What the day's stars say, or nil on a day the habit wasn't a priority. The last day shown is today. A weekday
+        /// the habit skips, or a cooldown day, isn't an answer: made a priority on one, the habit is still to do.
+        func priority(_ offset: Int) -> Priority? {
+            guard priorities.contains(offset) else { return nil }
+            guard offset == days.count - 1 else { return .past }
+            return hasCheckIn(offset) || taken.contains(offset) ? .answered : .toDo
+        }
+
         /// A habit whose type changed can have several types on one day; the first of these wins.
         func cell(_ offset: Int) -> Cell {
             let day = day(offset)
@@ -207,7 +227,8 @@ struct GridReport {
             rows[habit.persistentModelID] = Row(
                 days: Array(repeating: [:], count: dayCount),
                 firstCheckInOffset: habit.firstCheckInDate.map(offset(of:)),
-                whatCounts: habit.whatCounts
+                whatCounts: habit.whatCounts,
+                priorities: Set((habit.priorityDays ?? []).map(offset(of:)).filter((0..<dayCount).contains))
             )
         }
 

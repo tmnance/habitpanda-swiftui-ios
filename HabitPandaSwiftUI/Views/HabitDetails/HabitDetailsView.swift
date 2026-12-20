@@ -56,7 +56,8 @@ struct HabitDetailsView: View {
                     header
                     if let today = days.last {
                         card {
-                            HabitDetailsToday(habit: habit, row: row, today: today, grid: grid)
+                            HabitDetailsToday(
+                                habit: habit, row: row, today: today, effect: grid.effect(on: habit), grid: grid)
                         }
                     }
                     heading("Last 7 Days")
@@ -66,7 +67,8 @@ struct HabitDetailsView: View {
                     heading("Recent Days")
                     card(padded: false) {
                         HabitDetailsRecentDays(
-                            habit: habit, row: row, days: days, openDayOffset: grid.openDay?.day.offset, grid: grid)
+                            habit: habit, row: row, days: days, openDayOffset: grid.openDay?.day.offset,
+                            effect: grid.effect(on: habit), grid: grid)
                     }
                     heading("Reminders")
                         .id(Self.remindersID)

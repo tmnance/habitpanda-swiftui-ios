@@ -10,7 +10,7 @@
 
 ## Decisions
 
-The owner took every recommendation on 2026-12-15, and the rest of this file follows them. Q1 to Q11 came before this file and are built into it. Q17 to Q20 came from judging the grid's wireframes, the same day, Q21 from the owner's use of the app, Q22 to Q24 from judging habit details' wireframes, Q25 and Q26 from the forms', and Q27 to Q29 from Current Focus's and the day options', all on 2026-12-15. Q30 to Q32 came from judging the smaller screens' wireframes, on 2026-12-17. Q33 to Q38 are about the look, so they're in `docs/THEME-GUIDELINES.md`. Q39 is from 2026-12-20.
+The owner took every recommendation on 2026-12-15, and the rest of this file follows them. Q1 to Q11 came before this file and are built into it. Q17 to Q20 came from judging the grid's wireframes, the same day, Q21 from the owner's use of the app, Q22 to Q24 from judging habit details' wireframes, Q25 and Q26 from the forms', and Q27 to Q29 from Current Focus's and the day options', all on 2026-12-15. Q30 to Q32 came from judging the smaller screens' wireframes, on 2026-12-17. Q33 to Q38 are about the look, so they're in `docs/THEME-GUIDELINES.md`. Q39, Q41, and Q49 to Q52 are from 2026-12-20, the last five from judging a priority's marks.
 
 | # | Question | Decided | Not chosen |
 | :---- | :---- | :---- | :---- |
@@ -36,6 +36,11 @@ The owner took every recommendation on 2026-12-15, and the rest of this file fol
 | **Q31** | Does Settings show the date of the last backup? | Yes, at the end of the Backup row, or "None yet". Copies are made only when asked, so it's easy to forget for months | No date |
 | **Q32** | How does Contact Us reach the owner? | Through the website: its home page, as now, until the site has a contact page (the owner, 2026-12-17) | A new email |
 | **Q39** | Can a habit say what each grade or mood means? | Yes: one line for each, all optional, shown beside the grade or mood wherever one is chosen | One note for the whole habit; nothing |
+| **Q41** | How many habits can be today's priorities? | As many as the owner likes. Each is set for today alone, by hand | Up to three |
+| **Q49** | How long does a priority's mark stay? | Until midnight, done or not. Once it's done it changes, so the two differ | It goes once it's done |
+| **Q50** | Does a past day show that it was a priority? | Yes, faintly | Only today does |
+| **Q51** | Does Current Focus show it? | Yes, on the habit's ring, as the grid does | Only the grid |
+| **Q52** | Which past days show it? | Every day it was a priority, done or not | Only the days it was done |
 
 ---
 
@@ -98,7 +103,7 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 * Habits are in the owner's order, with no sections.
 * How many are left today (Q17) shows under the title, in the top bar, so it takes no room from the rows and stays while they scroll: "7 left today", then "All done today" at none. With no habits it isn't there. The iPhone limits how large text in the bar gets, and that's accepted here, since the rings show the same at full size.
 
-**Also holds:** the last 30 days, scrolling sideways; progress against the target (Q14); the habit's time windows; Reorder; Settings.
+**Also holds:** the last 30 days, scrolling sideways; progress against the target (Q14); the habit's time windows; Reorder; Settings. Holding a habit's name opens its actions: Make Priority or Remove Priority, Day Off, Edit Habit, and Reminders.
 
 **What a day's cell can be.** The wireframes draw all of these, since they're what makes this the hardest screen:
 
@@ -113,6 +118,8 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | Empty, today | The one to act on: a ring, for every type of habit, including one never checked in, on a day it's active. Now it looks like an empty past day |
 | Empty, a past day | A dot. Not done, and not marked as missed |
 | Before the habit's first check-in | Nothing at all. Reads as "not started", never as missed |
+| A priority, today | Three stars over the ring's shoulder, hollow until the day has its answer and filled once it does. On any of the states above, a day off included. Built |
+| A priority, a past day | One faint star beside the mark, done or not (Q50, Q52). Built |
 | Pressed, and open | While a finger is on it, and while its options are open |
 
 **What a row can be:** a one-word name; a name that needs two lines; no time window, one, or three; a target of 1 and of 14 a week; never checked in.
@@ -124,7 +131,7 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 
 **Large text:** fewer days show, and the text stays its full size. The arrangement stays the same: about 6 days at the largest standard size, and 3 at the largest accessibility size, where progress and the time windows go on a line under the name.
 
-**VoiceOver:** each habit is one heading, so a swipe with the headings rotor goes from habit to habit. It reads the name, today's state, and progress, and it has Check In, Day Options, Edit, and Reminders as actions. The days follow as their own stops. Now every habit is about 32 stops, with today's the last.
+**VoiceOver:** each habit is one heading, so a swipe with the headings rotor goes from habit to habit. It reads the name, today's state, "priority" when it's one, and progress, and it has Check In, Make Priority, Day Options, Edit, and Reminders as actions. The days follow as their own stops. Now every habit is about 32 stops, with today's the last.
 
 ### Day Options (Sheet)
 
@@ -139,6 +146,8 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | Grade | A, B, C, D, F, each with its line if the habit has any (Q39), and Day Off |
 | Mood | Five moods, the same, and Day Off |
 
+Today's also has Make Priority, or Remove Priority for one that is, for every type. Built.
+
 **Arrangement:** chosen by the owner from three wireframes on 2026-12-15 (Tiles). Built, with a day off's reasons and Remove closing the sheet.
 * A sheet only as tall as what it holds, with the screen it came from behind it. The habit's name and the date are at the top left, and a close button at the top right.
 * Each action is a tile, side by side, with the mark it leaves on the grid above its name. The tiles are 86 high at the default text size.
@@ -146,7 +155,8 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 * One with a line on what any of them means (Q39) has a row for each value instead, all five, with the line beside its letter or under its mood's word. Built.
 * The day's answer is a filled tile with a ring around it.
 * The day's check-ins are last, under This Day, or Today.
-* Every action closes the sheet, Remove included (Q29), and its toast shows on the screen behind.
+* Make Priority is a tile across the sheet, under Day Off. It isn't an answer, so it's never the filled one.
+* Every action closes the sheet, Remove included (Q29), and its toast shows on the screen behind. Make Priority and Remove Priority have no toast: the stars show what was done, and the same button takes it back.
 
 **Also holds:** that day's check-ins, each with Remove. For a grade, mood, or pass or fail habit, the day's answer is marked among the actions, and another one replaces it (Q21, as now). Day Off can't be tapped when the day has a check-in or is a day off already, and the sheet says which. For a day off it says why: taken by hand, not one of the habit's days, or cooling down until a date. One taken by hand is listed with the day's check-ins, so it can be removed too.
 
@@ -176,7 +186,7 @@ One page, without tabs (Q13).
 * Built, as a scrolling page of cards in the grouped list's shape. Check In and a value record at once, with Undo, and Day Options and Change open the grid's day options. The recent days are the grid's cells, with its taps. Last 7 Days says "4 of 5" and "3 the week before", over the chart, or "B or better, 3 the week before" for a habit with a lowest grade. A reminder's row opens its form, which now has Remove Reminder. All Check-Ins opens the history, a screen of its own.
 
 **Holds, in this order**
-1. **Today:** what today holds, in words, then the buttons its type needs.
+1. **Today:** what today holds, in words, then the buttons its type needs. A priority has its stars on today's mark.
    * Plain: Check In and Day Options, always.
    * Pass or fail: Check In and Day Options, then only Change once today has its answer (Q24).
    * Grade or mood: the five values in a row, with today's marked, and Day Options under them (Q22). With a line on what any of them means, a row for each, as in the day's options (Q39).
@@ -290,6 +300,7 @@ Built.
 **Arrangement:** chosen by the owner from three wireframes on 2026-12-15 (Rings).
 * The time of day is the title, in the top bar, with the day and the count under it: "Today, 6 left". "Current Focus" is only on the tab.
 * The habits are in one card, as on details. Each row has the name, with progress under it, and the grid's ring at the right edge. A tap on the ring checks in, as it does on the grid.
+* A priority has its stars around its ring (Q51), in the owner's order with the rest. Wrapping up yesterday, yesterday's has the one faint star. Built.
 * Finish Up names the time of day ("Finish Up Morning") and stays above the tab bar while the habits scroll under it. It's filled once nothing is left.
 * Undo Last Finish is after the last habit.
 * Built. A habit's name opens its details on this tab, so Back comes back, and a hold on its row opens the grid's day options (the same sheet). Wrapping up yesterday, the title is "Yesterday", with "3 left" under it, and Finish Up says "Finish Up Yesterday".
@@ -311,7 +322,7 @@ Built.
 
 **Large text:** the ring stays beside the name, which wraps. At the accessibility sizes the time of day and the count are also on the page, above the habits, since text in the bar stops growing, and the button says only "Finish Up".
 
-**VoiceOver:** each row is one stop: name, progress, and "not checked in". Check In is its main action, with Day Options and Details as the others.
+**VoiceOver:** each row is one stop: name, progress, "not checked in", and "priority" when it's one. Check In is its main action, with Day Options and Details as the others.
 
 ### Settings
 
@@ -361,7 +372,9 @@ Taps are counted from the tab's first screen. Typing, scrolling, and setting a t
 | 8 | Add a reminder for the habit's own days | Grid | 5 | **3** |
 | 8 | Change a reminder's time | Grid | 4 | **3** |
 | | Edit a habit | Grid | 2 | **2** |
-| 9 | Delete a habit | Grid | 3 | **3** |
+| 9 | Make a habit today's priority | Grid, or Current Focus, with a hold | None | **2** |
+| | | Grid, without a hold | None | **3** |
+| 10 | Delete a habit | Grid | 3 | **3** |
 | | Back up | Grid | 3 | **3** |
 
 ### 1. Check In Today
@@ -427,19 +440,37 @@ Restoring a backup that has reminders onto a phone that was never asked also ask
 * **One that can't be saved** comes back as a notification that says so.
 * **A reminder leaves Notification Center** once its day is done, wherever it was done, once its habit or the reminder is deleted, and two days after it was sent. What was just done in the app takes it away as the app is left, so Undo leaves it there.
 
-### 9. Delete a Habit
+### 9. Make a Habit Today's Priority
+
+1. Hold the habit's name, or open today's options: a hold on today's cell, a hold on its row on Current Focus, or Day Options on details.
+2. Tap Make Priority. Three hollow stars spring in on today's cell. There's no limit (Q41), and Remove Priority is in the same places.
+3. Once the day has its answer, by a check-in or a day off taken by hand, the stars are filled. A check-in also throws stars out of its mark. A miss and a day off don't.
+4. At midnight the day is a past day like any other, with its one faint star, and the new day starts with no priorities.
+
+A weekday the habit skips can be a priority too. Its stars stay hollow until something is recorded, since it was asked for.
+
+**At 8 PM,** one notification goes out if a priority still has nothing recorded:
+
+* **For one,** it's the habit's name over "Today's priority is still open.", or "One of today's priorities is still open." when the others are done. It has a reminder's buttons, and a tap opens the habit.
+* **For several,** it's still one: "2 Priorities Are Still Open", over their names. It has no buttons, and a tap opens All Habits.
+* **It leaves Notification Center** as a reminder does, and at midnight.
+* **Setting a priority never asks for permission.** The iPhone asks after the first reminder is saved, as before, so without it this one doesn't arrive.
+
+Built, all of it.
+
+### 10. Delete a Habit
 
 1. On details, scroll to the end and tap Delete Habit.
 2. The alert names the habit and says what goes with it ("284 check-ins and 2 reminders"). Its buttons are Cancel and Delete Habit. Built.
 3. The grid shows, without it.
 
-### 10. Walk Through the Day
+### 11. Walk Through the Day
 
 1. Current Focus opens on the window after the last one finished, or on yesterday if habits were left open there. Yesterday is over once today has a check-in or a day off, from anywhere: someone who has started today isn't asked about yesterday. Built.
 2. Check in each habit.
 3. Finish Up moves to the next window. It never asks, even with habits left, and its toast offers Undo. Undo Last Finish goes back one at any time later that day.
 
-### 11. Change a Form and Back Out
+### 12. Change a Form and Back Out
 
 A swipe down or Cancel closes a form that wasn't changed. One that was asks "Discard Changes?", with Discard Changes and Keep Editing. Built on the habit form, the reminder form, and Reorder Habits.
 
@@ -480,6 +511,7 @@ They hold for any theme. Sizes are in points on the owner's screen, 402 × 874.
 3. **Text has a contrast of at least 4.5 to 1,** and marks and borders at least 3 to 1, in light and dark.
 4. **A check-in is announced,** and the focus stays where it was.
 5. **With Reduce Motion, things fade** instead of moving.
+6. **Only a priority's stars move for show:** once as one is set, and once as it's done, each in under a second, and never in the way of the next tap. Nothing moves while it waits.
 
 ### Words
 
@@ -491,6 +523,7 @@ Title case for titles, buttons, and menu items. Sentences for everything else, w
 | **check-in** | What it makes | Check In, check in |
 | **Missed** | A fail, on a pass or fail habit | Failure |
 | **Day Off** | A day that doesn't count (Q16) | Snooze, override |
+| **Priority** | A habit set apart for today. Make Priority and Remove Priority are the buttons | Focus, flag, importance |
 | **Target** | How many times a week | Target Frequency, aim |
 | **What Counts** | The lowest grade or mood that counts | Minimum, threshold |
 | **What Grades Mean**, **What Moods Mean** | The habit's own line on what earns each one | Description, rubric, criteria |
@@ -524,6 +557,7 @@ In the order they'd be noticed. Anything not listed stays.
 17. With no habits, the grid and Current Focus say only "No Habits Yet", over Add Habit, and Reorder is dimmed until there are two habits. Built.
 18. A reminder can be answered without opening the app, and it leaves Notification Center once its day is done. Built.
 19. Current Focus leaves yesterday once today has a check-in or a day off. Built.
+20. A habit can be one of today's priorities, with stars on its cell (Q41, Q49 to Q52), and one notification at 8 PM for any still open. Built.
 
 ## What the Grid's Wireframes Were Scored On
 

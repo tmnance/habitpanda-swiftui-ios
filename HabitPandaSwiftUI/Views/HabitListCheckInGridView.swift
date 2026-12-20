@@ -51,6 +51,7 @@ struct HabitListCheckInGridView: View {
                                             openDayOffset: openDayOffset(of: habit),
                                             metrics: metrics,
                                             visibleWidth: geometry.size.width,
+                                            effect: grid.effect(on: habit),
                                             grid: grid
                                         )
                                     }

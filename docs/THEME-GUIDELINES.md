@@ -59,13 +59,13 @@ Nothing else. A theme never changes what a screen holds, its order, its words, h
 1. **The system's components keep their own shape:** the grouped list's cards, sheets, the top bar's buttons, the tab bar, alerts, and menus. A theme styles what the app draws itself: the grid, the marks, the tiles, the buttons, the chips, the stepper, the toast, and the chart.
 2. **Sizes that sit beside text grow with it:** a mark, the ring, the dot, a cell, a button's height, a tile. The sizes drawn are under "Sizes at the Three Text Sizes".
 3. **Only what floats has a shadow:** the toast, Finish Up, and the system's bars. A card has none.
-4. **A theme adds no motion of its own.** With Reduce Motion, things fade instead of moving (`docs/UX.md`).
+4. **A theme adds no motion of its own.** What moves is in `docs/UX.md`: only a priority's stars do it for show. With Reduce Motion, things fade instead of moving.
 
 ---
 
 ## Bamboo
 
-The panda's green on a pale green-gray page, with rounded type. Green means done and the main thing to do, everywhere: today's mark, a past check, Check In, Save, a chosen day, and a check-in's toast. Everything not done is gray. One brick red is for deleting and for errors.
+The panda's green on a pale green-gray page, with rounded type. Green means done and the main thing to do, everywhere: today's mark, a past check, Check In, Save, a chosen day, and a check-in's toast. Everything not done is gray. Gold is for today's priorities, and for nothing else. One brick red is for deleting and for errors.
 
 ### Color Roles
 
@@ -95,6 +95,9 @@ The panda's green on a pale green-gray page, with rounded type. Green means done
 | Delete and error | Delete Habit, Remove Reminder, Delete Check-Ins, an error's toast, and the text on it | `#8A2F1B`, `#FFFFFF` on it | `#FFB4A1`, `#3A0D03` on it |
 | Delete, in a swipe | Behind a swipe's Remove or Delete, whose text the iPhone always draws in white | `#8A2F1B`, `#FFFFFF` on it | `#B8452D`, `#FFFFFF` on it |
 | Chart fill | Under the chart's line | `#DDEEDD` | `#1D3323` |
+| Priority | Inside the stars of a priority that's done, and what they throw out | `#FFC531` | `#FFD35C` |
+| Priority's edge | The line of today's stars, hollow or filled | `#8A5C00` | `#FFD35C` |
+| Past priority | The one star on a past day | `#748378` | `#6E7D71` |
 
 Two fills are mixed from roles, and aren't roles themselves:
 
@@ -105,7 +108,7 @@ Two fills are mixed from roles, and aren't roles themselves:
 
 ### Contrast
 
-All 43 pairs checked on the judging page pass in light and in dark, and so do the two added since, for a swipe's button. The closest are a day off on today's column, at 3.3 to 1 in light and 3.8 in dark against a floor of 3, and a tinted button's words on its fill, at 5.3 in light against a floor of 4.5. The lowest text pair in dark is 6.9.
+All 43 pairs checked on the judging page pass in light and in dark, and so do the seven added since: two for a swipe's button, and five for a priority's stars. The gold itself is too light to stand out on a light cell, so the stars' edge is what's held to the floor. The closest are a day off on today's column, at 3.3 to 1 in light and 3.8 in dark against a floor of 3, and a tinted button's words on its fill, at 5.3 in light against a floor of 4.5. The lowest text pair in dark is 6.9.
 
 The pairs the test holds, each as what's drawn on what:
 
@@ -127,6 +130,8 @@ The pairs the test holds, each as what's drawn on what:
   * A dot on the grid and a weekend.
   * A swipe's button on the page.
   * A control's border on a card and on the grid.
+  * A priority's edge on today's column and on a card.
+  * A past priority on the grid, a weekend, and a card.
 
 Two pairs weren't on the judging page and belong in the test. The cross on today's miss mark, which is the grid's color on the miss's gray, is 6.4 to 1 in light and 8.4 in dark. The text on the day's answer among the tiles, such as Check In or a mood's word, is 4.96 to 1 in light and 10.1 in dark: the judging page held its mark to 3 to 1, but its words are text.
 
@@ -170,6 +175,17 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | Empty | A dot, in the dot's color | A ring, in the ring's color. Its line is about a tenth of its width |
 | Before the first check-in | Nothing | A ring, as for any empty today, or a day off's Z's on a weekday the habit skips |
 
+**A priority's stars** are added to any of these, and change none of them. They're drawn around the mark and take no room.
+
+| Where | Drawn as |
+| :---- | :---- |
+| Today, still to do | Three five-pointed stars in an arc over the ring's upper left shoulder, the middle one larger. Hollow, in a line of the priority's edge |
+| Today, with its answer | The same three, filled with gold, with a thinner edge |
+| A past day | The middle star alone, filled with past priority |
+
+* **As one is set,** the stars spring in one after another, and five small sparkles leave the middle one. **As it's done,** they spring in filled, the mark swells and settles, and twelve stars and sparkles fly out over the cells beside it. Each takes 0.8 seconds. Set off in the day's options, it waits 0.3 seconds for the sheet to close. With Reduce Motion, new stars fade in and nothing else moves.
+* **They grow with the cell,** and stay clear of the ring at every text size.
+
 * **A weekend's column** has the weekend's fill, top to bottom, with square corners, in Recent Days too.
 * **Today's column** has today's fill, and its date is "Today" over its number, in bold on a filled chip.
 * **The same marks are used everywhere:** in Recent Days on details, on a tile in the day's options, beside a check-in on All Check-Ins, and in a toast.
@@ -189,6 +205,7 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | The stepper, on the habit form | A capsule in a control's fill, its halves 50 × 44 with a line between them, and larger with the text. The system's is smaller, and stays small |
 | A value button, on details | A rounded rectangle with a control border; today's is filled with done, filled |
 | A tile, in the day's options | A rounded rectangle in the card's color with a hairline border, 86 high |
+| Make Priority and Remove Priority, in today's options | A tile across the sheet, as Day Off is for a grade, with a star or a struck-out star in the text color |
 | A value with its line, in the day's options and on details | A tile as a row, at least as high as a grid cell, in the same border and fill: the letter or face at the leading edge, and the line beside it |
 | Delete Habit, and Remove Reminder | A row of its own, with its words in the delete color, in semibold |
 | Delete Check-Ins' button | Filled with the delete color |
@@ -241,6 +258,7 @@ As drawn, in points. The text sizes are the iPhone's own for each style; the res
 | A mark | 21 | 27 | 54 |
 | Today's ring and disc | 27 | 35 | 68 |
 | A dot | 5 | 6 | 10 |
+| A priority's middle star, across | 9 | 11 | 18 |
 | A button's height | 50 | 60 | 88 |
 | A row's least height | 52 | 64 | 88 |
 | A tile's height | 86 | 104 | 88, as a row |
@@ -284,4 +302,5 @@ The icon is `HabitPandaSwiftUI/SupportFiles/AppIcon.icon`, an Icon Composer file
 4. Today's column gets a filled mark, a ring when it's empty, and "Today" on a chip.
 5. A toast takes the color of what it shows.
 6. Buttons become capsules: one filled main button on a screen, and tinted second buttons.
-7. The icon's gray background becomes a pale green, its teal check box becomes green, and its face is redrawn.
+7. Gold comes in, for the stars on a priority's cell.
+8. The icon's gray background becomes a pale green, its teal check box becomes green, and its face is redrawn.

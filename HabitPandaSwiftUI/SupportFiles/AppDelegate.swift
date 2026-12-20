@@ -54,11 +54,21 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Shows the habit of a tapped reminder. One that can't be read just opens the app; the read logged why.
+    /// Shows the habit of a tapped reminder, or of a nudge for one priority. A nudge for several shows the grid, where
+    /// each has its stars. One that can't be read just opens the app; the read logged why.
     private func open(_ request: UNNotificationRequest) {
+        guard let context = ModelContainer.app?.mainContext else { return }
+        if let nudge = PriorityNudge.Sent(request, calendar: .current) {
+            guard let habits = try? nudge.habits(context: context) else { return }
+            if nudge.habitUUIDs.count == 1, let habit = habits.first {
+                Router.shared.navigateToHabit(habit)
+            } else {
+                Router.shared.showAllHabits()
+            }
+            return
+        }
         guard
             let reminderUUID = (request.content.userInfo["reminderUUID"] as? String).flatMap(UUID.init(uuidString:)),
-            let context = ModelContainer.app?.mainContext,
             let reminder = try? Reminder.get(withUUID: reminderUUID, context: context)
         else { return }
         Router.shared.navigateToHabit(reminder.habit)

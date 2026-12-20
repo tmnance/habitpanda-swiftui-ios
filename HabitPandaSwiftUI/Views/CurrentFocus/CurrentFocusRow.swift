@@ -14,6 +14,9 @@ struct CurrentFocusRow: View {
 
     let habit: Habit
     let cell: GridReport.Cell
+    let priority: GridReport.Priority?
+    /// What the habit's stars just did, to play on its mark.
+    let effect: PriorityEffect?
     let progress: Int
     let isLeaving: Bool
     let metrics: GridMetrics
@@ -47,7 +50,7 @@ struct CurrentFocusRow: View {
                 isNamePressed = pressing
             }
 
-            HabitGridMark(cell: cell, asToday: true, metrics: metrics)
+            HabitDayMark(cell: cell, asToday: true, priority: priority, effect: effect, metrics: metrics)
                 .background {
                     Circle()
                         .fill(isRingPressed ? Color.controlFill : .clear)
@@ -74,7 +77,9 @@ struct CurrentFocusRow: View {
         // One stop a habit: Check In is what a double tap does, and the rest are its actions.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(habit.name)
-        .accessibilityValue("\(progress) of \(target) in the last 7 days, \(cell.spoken)")
+        .accessibilityValue(
+            "\(progress) of \(target) in the last 7 days, \(cell.spoken)\(priority == nil ? "" : ", priority")"
+        )
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("focusRow")
         .accessibilityAction {

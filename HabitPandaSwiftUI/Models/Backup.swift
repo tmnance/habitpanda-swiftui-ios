@@ -38,6 +38,7 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
         var lowestCounting: String?
         var name: String
         var order: Int32?
+        var priorityDays: [Date]?
         var uuid: UUID
         var valueMeanings: [String: String]?
         /// Its time windows, as places in the backup's list, since a time window's UUID can be nil.
@@ -278,8 +279,9 @@ nonisolated extension Backup.Habit {
         self.init(
             applicableDaysOfWeekBitmask: row.applicableDaysOfWeekBitmask, checkInCooldownDays: row.checkInCooldownDays,
             checkInTypeRaw: row.checkInTypeRaw, createdAt: row.createdAt, frequencyPerWeek: row.frequencyPerWeek,
-            lowestCounting: row.lowestCounting, name: row.name, order: row.order, uuid: row.uuid,
-            valueMeanings: row.valueMeanings, timeWindows: timeWindows, reminders: reminders, checkIns: checkIns)
+            lowestCounting: row.lowestCounting, name: row.name, order: row.order,
+            priorityDays: row.priorityDays, uuid: row.uuid, valueMeanings: row.valueMeanings, timeWindows: timeWindows,
+            reminders: reminders, checkIns: checkIns)
     }
 
     fileprivate var sortKey: (Int32, Date, String, String) { (order ?? 0, createdAt, uuid.uuidString, name) }
@@ -292,6 +294,7 @@ nonisolated extension Backup.Habit {
         row.frequencyPerWeek = frequencyPerWeek
         row.lowestCounting = lowestCounting
         row.order = order
+        row.priorityDays = priorityDays
         row.valueMeanings = valueMeanings
         context.insert(row)
         row.timeWindows = timeWindows.map { windows[$0] }

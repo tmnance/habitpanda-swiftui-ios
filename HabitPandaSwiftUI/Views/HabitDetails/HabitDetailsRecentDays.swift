@@ -11,6 +11,8 @@ struct HabitDetailsRecentDays: View {
     let days: [GridDay]
     /// The day whose options are open, if it's one of these.
     let openDayOffset: Int?
+    /// What the habit's stars just did, to play on today.
+    let effect: PriorityEffect?
     let grid: HabitGridModel
 
     var body: some View {
@@ -23,7 +25,8 @@ struct HabitDetailsRecentDays: View {
                 HStack(spacing: 0) {
                     ForEach(days) { day in
                         HabitGridCell(
-                            cell: row.cell(day.offset), day: day, isOpen: day.offset == openDayOffset,
+                            cell: row.cell(day.offset), priority: row.priority(day.offset), day: day,
+                            isOpen: day.offset == openDayOffset, effect: day.isToday ? effect : nil,
                             metrics: metrics, habit: habit, habitName: name, grid: grid)
                     }
                 }

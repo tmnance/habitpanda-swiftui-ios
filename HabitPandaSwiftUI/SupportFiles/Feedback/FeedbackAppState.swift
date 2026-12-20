@@ -64,7 +64,8 @@ enum FeedbackAppState {
                         "cooldown " + count(cooldown, "day"), "added \(day(habit.createdAt))",
                         "first check-in " + (habit.firstCheckInDate.map(day) ?? "none"),
                     ].joined(separator: ", ")
-                    + ". Today: " + (checkedIn.isEmpty ? "none" : checkedIn.joined(separator: ", ")))
+                    + ". Today: " + (habit.isPriority(on: today, calendar: calendar) ? "a priority, " : "")
+                    + (checkedIn.isEmpty ? "none" : checkedIn.joined(separator: ", ")))
         }
 
         lines += ["", "## Time windows"]

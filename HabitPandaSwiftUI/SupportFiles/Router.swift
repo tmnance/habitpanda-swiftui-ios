@@ -40,8 +40,13 @@ final class Router {
 
     /// Shows the habit's details, from whichever tab is showing.
     func navigateToHabit(_ habit: Habit) {
+        showAllHabits()
+        path.append(habit)
+    }
+
+    /// Shows the grid, from whichever tab is showing and whatever is open on it.
+    func showAllHabits() {
         tab = .allHabits
         reset()
-        path.append(habit)
     }
 }

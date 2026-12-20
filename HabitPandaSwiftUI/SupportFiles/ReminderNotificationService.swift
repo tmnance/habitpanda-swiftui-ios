@@ -11,10 +11,10 @@ import OSLog
 import SwiftData
 import UserNotifications
 
-/// Keeps the reminders' notifications scheduled. Each is for one date, not repeating, so a check-in can silence that
-/// day's alone; `ReminderSchedule` decides which. They're scheduled again after anything that changes them, when the
-/// app opens, and in the background now and then. The ones already delivered go once there's nothing left to do about
-/// them, and an answer given on one is recorded, here too.
+/// Keeps the reminders' notifications scheduled, and the evening's one for today's priorities (`PriorityNudge`). Each is
+/// for one date, not repeating, so a check-in can silence that day's alone; `ReminderSchedule` decides which. They're
+/// scheduled again after anything that changes them, when the app opens, and in the background now and then. The ones
+/// already delivered go once there's nothing left to do about them, and an answer given on one is recorded, here too.
 enum ReminderNotificationService {
     /// Builds the schedule before removing anything, so when the store can't be read the notifications already
     /// pending stay as they were.
@@ -26,10 +26,15 @@ enum ReminderNotificationService {
             Logger.reminders.failure("Kept the pending notifications: the schedule couldn't be built", error)
             return
         }
-        // TODO: may eventually have other non-reminder notifications that shouldn't be cleared
+        // Every notification the app sends is in the schedule, so all of them go and come back.
         NotificationHelper.removeAllPendingNotifications()
         for entry in schedule.entries {
-            self.schedule(entry)
+            if let request = request(for: entry, calendar: .current) {
+                add(request)
+            }
+        }
+        if let nudge = schedule.nudge {
+            add(nudge.request(calendar: .current))
         }
     }
 
@@ -40,15 +45,17 @@ enum ReminderNotificationService {
 
     static func schedule(context: ModelContext, now: Date, calendar: Calendar) throws -> ReminderSchedule {
         let reminders = try Reminder.getAll(context: context)
+        let priorities = try Habit.getAll(context: context).filter { $0.isPriority(on: now, calendar: calendar) }
         return ReminderSchedule(
             reminders: reminders,
-            todaysCheckIns: reminders.isEmpty ? [] : try CheckIn.onDay(now, calendar: calendar, context: context),
+            priorities: priorities,
+            todaysCheckIns: reminders.isEmpty && priorities.isEmpty
+                ? [] : try CheckIn.onDay(now, calendar: calendar, context: context),
             now: now,
             calendar: calendar)
     }
 
-    private static func schedule(_ entry: ReminderSchedule.Entry) {
-        guard let request = request(for: entry, calendar: .current) else { return }
+    private static func add(_ request: UNNotificationRequest) {
         let identifier = request.identifier
         UNUserNotificationCenter.current().add(request) { error in
             if let error {
@@ -126,14 +133,19 @@ extension Notification.Name {
 }
 
 extension ReminderNotificationService {
-    /// Records an answer given on a reminder's notification, most often with the app in the background. There's no
-    /// screen then to say it wasn't saved, so the notification comes back and says so.
+    /// Records an answer given on a notification, a reminder's or the priorities', most often with the app in the
+    /// background. There's no screen then to say it wasn't saved, so the notification comes back and says so.
     static func record(_ answer: ReminderAnswer, from request: UNNotificationRequest) async {
-        guard let id = ReminderNotificationID(request.identifier, calendar: .current) else { return }
         let center = UNUserNotificationCenter.current()
         do {
             guard let context = ModelContainer.app?.mainContext else { throw StoreNotOpenError() }
-            try answer.record(for: id, calendar: .current, context: context)
+            if let id = ReminderNotificationID(request.identifier, calendar: .current) {
+                try answer.record(for: id, calendar: .current, context: context)
+            } else if let nudge = PriorityNudge.Sent(request, calendar: .current) {
+                try answer.record(for: nudge, calendar: .current, context: context)
+            } else {
+                return
+            }
         } catch {
             Logger.reminders.failure("Couldn't record a reminder's answer", error)
             do {
@@ -163,7 +175,7 @@ extension ReminderNotificationService {
 
 // MARK: - Cleanup Methods
 extension ReminderNotificationService {
-    /// Takes the reminders that nothing is left to do about out of Notification Center. It's called as the app comes
+    /// Takes the notifications that nothing is left to do about out of Notification Center. It's called as the app comes
     /// forward or is left, not after each change, since one taken away can't be put back when the change is undone.
     static func removeOutdatedDeliveredNotifications() async {
         let center = UNUserNotificationCenter.current()
@@ -176,14 +188,24 @@ extension ReminderNotificationService {
     }
 
     /// The identifiers of the delivered notifications nothing is left to do about: the reminder is gone, its day is
-    /// settled or is before yesterday, or its buttons are for a way the habit is no longer tracked. One that can't be
-    /// checked stays.
+    /// settled or is before yesterday, or its buttons are for a way the habit is no longer tracked. The priorities' goes
+    /// once its day is over, since it says "today", or once none it named is still open. One that can't be checked stays.
     static func outdated(
         _ delivered: [UNNotificationRequest], now: Date, calendar: Calendar, context: ModelContext
     ) -> [String] {
         let today = calendar.startOfDay(for: now)
         let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today
         return delivered.filter { request in
+            let category = request.content.categoryIdentifier
+            if let nudge = PriorityNudge.Sent(request, calendar: calendar) {
+                guard nudge.day == today else { return true }
+                do {
+                    return try !nudge.isStillOpen(category: category, calendar: calendar, context: context)
+                } catch {
+                    Logger.reminders.failure("Kept a delivered notification that couldn't be checked", error)
+                    return false
+                }
+            }
             guard let id = ReminderNotificationID(request.identifier, calendar: calendar), id.day >= yesterday else {
                 return true
             }
@@ -192,7 +214,6 @@ extension ReminderNotificationService {
                     return true
                 }
                 // One from before reminders had buttons has no category, and is as good as it was.
-                let category = request.content.categoryIdentifier
                 if !category.isEmpty, category != ReminderAnswer.category(for: habit.checkInType) { return true }
                 return try ReminderSchedule.isSettled(habit, on: id.day, calendar: calendar, context: context)
             } catch {

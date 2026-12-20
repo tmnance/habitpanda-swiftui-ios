@@ -12,17 +12,24 @@ struct HabitDetailsToday: View {
     let habit: Habit
     let row: GridReport.Row
     let today: GridDay
+    /// What the habit's stars just did, to play on today's mark.
+    let effect: PriorityEffect?
     let grid: HabitGridModel
 
     var body: some View {
         let metrics = GridMetrics(dynamicTypeSize)
+        let priority = row.priority(today.offset)
         let status = TodayStatus(type: habit.checkInType, row: row, today: today, calendar: .current)
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
                 // The words say what it shows: VoiceOver would read a letter or a count twice.
-                HabitGridMark(cell: row.cell(today.offset), asToday: true, metrics: metrics)
-                    .frame(width: metrics.disc, height: metrics.disc)
-                    .accessibilityHidden(true)
+                HabitDayMark(
+                    cell: row.cell(today.offset), asToday: true, priority: priority, effect: effect, metrics: metrics
+                )
+                .frame(width: metrics.disc, height: metrics.disc)
+                // The stars reach past the mark, and at the accessibility sizes past the card's edge too.
+                .padding(.leading, priority == nil ? 0 : max((metrics.cellWidth - metrics.disc) / 2 - 16, 0))
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status.words)
                         .font(.body.weight(.semibold))
@@ -35,6 +42,7 @@ struct HabitDetailsToday: View {
                 }
             }
             .accessibilityElement(children: .combine)
+            .accessibilityValue(priority == nil ? "" : "Priority")
             buttons(status, metrics)
         }
     }

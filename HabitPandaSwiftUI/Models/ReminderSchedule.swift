@@ -1,7 +1,8 @@
 import Foundation
 import SwiftData
 
-/// The notifications to schedule for the reminders, soonest first, built from rows already loaded. It doesn't fetch.
+/// The notifications to schedule: the reminders', soonest first, and the one for today's priorities. Built from rows
+/// already loaded; it doesn't fetch.
 struct ReminderSchedule {
     struct Entry: Equatable {
         let reminder: Reminder
@@ -9,21 +10,27 @@ struct ReminderSchedule {
     }
 
     let entries: [Entry]
+    /// The evening's notification for today's priorities still open, or nil with none to send. It isn't one of the
+    /// entries, so it doesn't count toward their limit.
+    let nudge: PriorityNudge?
 
     /// - Parameters:
     ///   - reminders: in order of time, as `Reminder.byTime` sorts them.
+    ///   - priorities: the habits that are priorities on the day of `now`, in the owner's order.
     ///   - todaysCheckIns: every habit's check-ins for the day of `now`.
     ///   - limit: how many to schedule at most, so the soonest win.
     ///   - daysAhead: how many days to fill, today included. Nothing is scheduled past them until the next refresh,
     ///     so it's how long the reminders last without one.
     init(
         reminders: [Reminder],
+        priorities: [Habit] = [],
         todaysCheckIns: [CheckIn],
         now: Date,
         calendar: Calendar,
         limit: Int = Constants.Reminder.maxReminderNotificationCount,
         daysAhead: Int = Constants.Reminder.daysAhead
     ) {
+        nudge = PriorityNudge(priorities: priorities, todaysCheckIns: todaysCheckIns, now: now, calendar: calendar)
         let today = calendar.startOfDay(for: now)
         let checkIns = Dictionary(grouping: todaysCheckIns, by: \.habit.persistentModelID)
         let reminders = reminders.filter { $0.uuid != nil }

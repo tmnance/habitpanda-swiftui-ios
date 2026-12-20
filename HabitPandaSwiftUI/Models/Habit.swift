@@ -56,6 +56,28 @@ extension Habit {
         return ((applicableDaysOfWeekBitmask ?? 0) & (1 << dayIndex)) != 0
     }
 
+    // MARK: - Priority
+
+    /// Whether the habit is, or was, one of `day`'s priorities.
+    func isPriority(on day: Date, calendar: Calendar) -> Bool {
+        priorityDays?.contains { calendar.isDate($0, inSameDayAs: day) } ?? false
+    }
+
+    /// Makes the habit one of `day`'s priorities, or takes it off them, in one save. The days before it stay as they
+    /// are. Nothing is saved when it's so already.
+    func setPriority(_ isPriority: Bool, on day: Date, calendar: Calendar, context: ModelContext) throws {
+        guard isPriority != self.isPriority(on: day, calendar: calendar) else { return }
+        var days = priorityDays ?? []
+        if isPriority {
+            days.append(calendar.startOfDay(for: day))
+            days.sort()
+        } else {
+            days.removeAll { calendar.isDate($0, inSameDayAs: day) }
+        }
+        priorityDays = days.isEmpty ? nil : days
+        try context.saveAction()
+    }
+
     // MARK: - First check-in date
     // `firstCheckInDate` is the stored day of the habit's earliest check-in, of any type, so the grid knows where the
     // habit starts without a query. Check-ins are only ever added or deleted, and only through the writes below,
@@ -287,6 +309,17 @@ extension Habit {
             return try context.fetch(FetchDescriptor(sortBy: sortBy))
         } catch {
             Logger.persistence.failure("Couldn't fetch the habits", error)
+            throw error
+        }
+    }
+
+    static func get(withUUID uuid: UUID, context: ModelContext) throws -> Habit? {
+        var descriptor = FetchDescriptor<Habit>(predicate: #Predicate { $0.uuid == uuid })
+        descriptor.fetchLimit = 1
+        do {
+            return try context.fetch(descriptor).first
+        } catch {
+            Logger.persistence.failure("Couldn't fetch the habit", error)
             throw error
         }
     }

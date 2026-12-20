@@ -4,8 +4,9 @@ import Testing
 
 @testable import HabitPandaSwiftUI
 
-/// A store at version 2, as builds wrote it from the SwiftData port until a habit could say which values count, opens at
-/// version 3 with everything it held. `StoreFixtureTests` does the same from version 1.
+/// A store at version 2, as builds wrote it from the SwiftData port until a habit could say which values count, or at
+/// version 3, from then until a habit could be a day's priority, opens at the current version with everything it held.
+/// `StoreFixtureTests` does the same from version 1.
 @Suite struct SchemaMigrationTests {
     let url = FileManager.default.temporaryDirectory.appending(
         path: "TestStores/\(UUID().uuidString)/HabitPandaSwiftUI.sqlite")
@@ -87,5 +88,49 @@ import Testing
         #expect(habit.valueMeanings == meanings)
         #expect(habit.meaning(of: "B") == "Two hours, with a \"break\"")
         #expect(habit.meaning(of: "C") == nil)
+    }
+
+    /// The same for a store at version 3, with the columns that version added.
+    @Test func aVersion3StoreKeepsEverythingAndItsHabitsCanBePriorities() throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let meanings = ["A": "Two hours, phone away"]
+        do {
+            let schema = Schema(versionedSchema: SchemaV3.self)
+            let container = try ModelContainer(
+                for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+            let context = container.mainContext
+            let habit = SchemaV3.Habit(name: "Deep work", createdAt: day)
+            habit.checkInTypeRaw = "letterGrade"
+            habit.firstCheckInDate = day
+            habit.lowestCounting = "B"
+            habit.valueMeanings = meanings
+            context.insert(habit)
+            context.insert(SchemaV3.CheckIn(checkInDate: day, habit: habit, typeRaw: "letterGrade", valueRaw: "C"))
+            context.insert(SchemaV3.Reminder(habit: habit))
+            context.insert(SchemaV3.TimeWindow(name: "Morning", emoji: "🌅"))
+            try context.save()
+        }
+
+        let tomorrow = Calendar.newYork.adding(days: 1, to: day)
+        do {
+            let container = try ModelContainer.habitPanda(url: url)
+            let context = container.mainContext
+            let habit = try #require(try Habit.getAll(context: context).first)
+            #expect(habit.name == "Deep work")
+            #expect(habit.lowestCounting == "B")
+            #expect(habit.valueMeanings == meanings)
+            #expect(habit.firstCheckInDate == day)
+            #expect(try context.fetch(FetchDescriptor<CheckIn>()).map(\.value) == ["C"])
+            #expect(try Reminder.getAll(context: context).count == 1)
+            #expect(try TimeWindow.getAll(context: context).map(\.displayName) == ["Morning"])
+            #expect(habit.priorityDays == nil)
+            for day in [tomorrow, day] {
+                try habit.setPriority(true, on: day, calendar: .newYork, context: context)
+            }
+        }
+
+        let container = try ModelContainer.habitPanda(url: url)
+        let habit = try #require(try Habit.getAll(context: container.mainContext).first)
+        #expect(habit.priorityDays == [day, tomorrow])
     }
 }

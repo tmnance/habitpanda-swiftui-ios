@@ -34,6 +34,8 @@
             let timeWindowOrders: [Int]
             var lowestCounting: String?
             var valueMeanings: [String: String]?
+            /// The days it was a priority, today among them.
+            let priorityDays: [Date]
             let createdAt: Date
             var checkIns: [CheckInSpec]
             var reminders: [ReminderSpec]
@@ -66,6 +68,8 @@
             let reminderTimes: [(hour: Int, minute: Int)]
             var lowestCounting: String?
             var valueMeanings: [String: String]?
+            // A priority today, and every so many days before it.
+            var priorityEvery: Int?
         }
 
         private static let everyDay = Array(0...6)
@@ -81,7 +85,7 @@
                 timeWindowOrders: [0], rate: 0.85, reminderTimes: []),
             Template(
                 name: "Meditate", type: .success, frequencyPerWeek: 5, activeDays: everyDay, cooldownDays: 0,
-                timeWindowOrders: [0, 2], rate: 0.7, reminderTimes: [(7, 0), (21, 0)]),
+                timeWindowOrders: [0, 2], rate: 0.7, reminderTimes: [(7, 0), (21, 0)], priorityEvery: 3),
             Template(
                 name: "Stretch", type: .success, frequencyPerWeek: 4, activeDays: everyDay, cooldownDays: 0,
                 timeWindowOrders: [0], rate: 0.6, reminderTimes: []),
@@ -96,7 +100,7 @@
                 cooldownDays: 0, timeWindowOrders: [1], rate: 0.85, reminderTimes: [], lowestCounting: "B",
                 valueMeanings: [
                     "A": "Two hours, phone in the other room", "B": "Two hours, with a break", "C": "About an hour",
-                ]),
+                ], priorityEvery: 4),
             Template(
                 name: "Call family", type: .success, frequencyPerWeek: 1, activeDays: everyDay, cooldownDays: 3,
                 timeWindowOrders: [1], rate: 0.3, reminderTimes: []),
@@ -137,6 +141,9 @@
                     timeWindowOrders: template.timeWindowOrders,
                     lowestCounting: template.lowestCounting,
                     valueMeanings: template.valueMeanings,
+                    priorityDays: template.priorityEvery.map { every in
+                        (days + [today]).enumerated().filter { (days.count - $0.offset) % every == 0 }.map(\.element)
+                    } ?? [],
                     createdAt: calendar.date(byAdding: .hour, value: 8, to: start) ?? start,
                     checkIns: [],
                     reminders: template.reminderTimes.map {
@@ -259,6 +266,7 @@
                     habit.checkInTypeRaw = spec.type.rawValue
                     habit.lowestCounting = spec.lowestCounting
                     habit.valueMeanings = spec.valueMeanings
+                    habit.priorityDays = spec.priorityDays.isEmpty ? nil : spec.priorityDays
                     habit.timeWindows = spec.timeWindowOrders.compactMap { timeWindowsByOrder[$0] }
                     for checkInSpec in spec.checkIns {
                         context.insert(

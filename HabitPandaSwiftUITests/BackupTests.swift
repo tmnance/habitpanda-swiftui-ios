@@ -30,7 +30,8 @@ import Testing
                 .init(
                     applicableDaysOfWeekBitmask: 65, checkInCooldownDays: 2, checkInTypeRaw: "letterGrade",
                     createdAt: added, frequencyPerWeek: 3, lowestCounting: "B", name: "Read \"slowly\", daily",
-                    order: 0, uuid: ids[1], valueMeanings: ["A": "A chapter, \"slowly\"", "😄": "Any, with tea"],
+                    order: 0, priorityDays: [calendar.adding(days: -1, to: day), day], uuid: ids[1],
+                    valueMeanings: ["A": "A chapter, \"slowly\"", "😄": "Any, with tea"],
                     timeWindows: [0, 1],
                     reminders: [
                         .init(
@@ -104,6 +105,27 @@ import Testing
         // Each habit's days on the grid start at its earliest check-in again.
         let firstDays = try Habit.getAll(sortBy: [SortDescriptor(\.name)], context: again).map(\.firstCheckInDate)
         #expect(firstDays == [Self.calendar.adding(days: -1, to: Self.day), nil])
+    }
+
+    /// A file from before a column was added has no value for it, not even null.
+    @Test func aBackupFromBeforeTheNewestColumnsStillReads() throws {
+        let file = try JSONEncoder().encode(Self.sample)
+        var json = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
+        var habits = try #require(json["habits"] as? [[String: Any]])
+        for name in ["lowestCounting", "priorityDays", "valueMeanings"] {
+            #expect(habits[1].removeValue(forKey: name) != nil, "\(name) is in the file")
+        }
+        json["habits"] = habits
+
+        let read = try Backup.decode(JSONSerialization.data(withJSONObject: json))
+
+        var expected = Self.sample
+        expected.habits[1].lowestCounting = nil
+        expected.habits[1].priorityDays = nil
+        expected.habits[1].valueMeanings = nil
+        #expect(read.habits[1].name == expected.habits[1].name)
+        #expect(read.habits[1].priorityDays == nil)
+        #expect(read.habits.map(\.checkIns.count) == expected.habits.map(\.checkIns.count))
     }
 
     @Test func restoringKeepsWhatWasThereAsAFile() async throws {

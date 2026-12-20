@@ -159,7 +159,8 @@ extension CurrentFocusView {
                 ForEach(plan.habits, id: \.persistentModelID) { habit in
                     let row = focus.grid.report.row(for: habit)
                     CurrentFocusRow(
-                        habit: habit, cell: row.cell(dayOffset), progress: row.progress,
+                        habit: habit, cell: row.cell(dayOffset), priority: row.priority(dayOffset),
+                        effect: focus.grid.effect(on: habit), progress: row.progress,
                         isLeaving: focus.leaving.contains(habit.persistentModelID), metrics: metrics, focus: focus
                     )
                     .overlay(alignment: .top) {

@@ -85,11 +85,16 @@ import Testing
         mark("A dot on a weekend", .role(.dot), on: .role(.weekend)),
         mark("A control's border on a card", .role(.controlBorder), on: .role(.card)),
         mark("A control's border on the grid", .role(.controlBorder), on: .role(.grid)),
+        mark("A priority's stars on today's column", .role(.priorityEdge), on: .role(.todayColumn)),
+        mark("A priority's stars on a card", .role(.priorityEdge), on: .role(.card)),
+        mark("A past priority's star on the grid", .role(.pastPriority), on: .role(.grid)),
+        mark("A past priority's star on a weekend", .role(.pastPriority), on: .role(.weekend)),
+        mark("A past priority's star on a card", .role(.pastPriority), on: .role(.card)),
         mark("A swipe's button on the page", .role(.deleteSwipe), on: .role(.page)),
     ]
 
     @Test func everyPairMeetsItsFloor() {
-        #expect(Self.pairs.count == 45)
+        #expect(Self.pairs.count == 50)
         for scheme in [ColorScheme.light, .dark] {
             for pair in Self.pairs {
                 let ratio = Self.contrast(Self.resolve(pair.drawn, in: scheme), Self.resolve(pair.on, in: scheme))

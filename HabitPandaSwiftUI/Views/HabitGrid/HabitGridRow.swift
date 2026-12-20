@@ -12,6 +12,8 @@ struct HabitGridRow: View {
     let metrics: GridMetrics
     /// How wide the grid shows, which the habit's line keeps to.
     let visibleWidth: CGFloat
+    /// What the habit's stars just did, to play on today.
+    let effect: PriorityEffect?
     let grid: HabitGridModel
 
     var body: some View {
@@ -29,7 +31,8 @@ struct HabitGridRow: View {
             HStack(spacing: 0) {
                 ForEach(days) { day in
                     HabitGridCell(
-                        cell: row.cell(day.offset), day: day, isOpen: day.offset == openDayOffset, metrics: metrics,
+                        cell: row.cell(day.offset), priority: row.priority(day.offset), day: day,
+                        isOpen: day.offset == openDayOffset, effect: day.isToday ? effect : nil, metrics: metrics,
                         habit: habit, habitName: name, grid: grid)
                 }
             }
@@ -91,6 +94,9 @@ private struct HabitGridLine: View {
         }
         .buttonStyle(.row)
         .contextMenu {
+            if today != nil {
+                priorityButton(hasSymbol: true)
+            }
             if let today, row.canTakeDayOff(today.offset) {
                 Button("Day Off", systemImage: "zzz") {
                     grid.takeDayOff(habit, on: today, context: modelContext)
@@ -111,9 +117,22 @@ private struct HabitGridLine: View {
             if let today {
                 Button("Check In") { grid.tap(habit, on: today, context: modelContext) }
                 Button("Day Options") { grid.open(habit, on: today) }
+                priorityButton(hasSymbol: false)
             }
             Button("Edit") { grid.habitToEdit = habit }
             Button("Reminders") { router.path.append(HabitReminders(habit: habit)) }
+        }
+    }
+
+    /// Makes the habit one of today's priorities, or takes it off them, as today's options do.
+    @ViewBuilder private func priorityButton(hasSymbol: Bool) -> some View {
+        let isPriority = today.flatMap { row.priority($0.offset) } != nil
+        let words = PriorityWords(isPriority: isPriority)
+        let toggle = { grid.setPriority(!isPriority, for: habit, context: modelContext) }
+        if hasSymbol {
+            Button(words.button, systemImage: words.symbol, action: toggle)
+        } else {
+            Button(words.button, action: toggle)
         }
     }
 
@@ -121,6 +140,9 @@ private struct HabitGridLine: View {
         var parts: [String] = []
         if let today {
             parts.append("today \(row.cell(today.offset).spoken)")
+            if row.priority(today.offset) != nil {
+                parts.append("priority")
+            }
         }
         parts.append("\(progress) of \(target) in the last 7 days")
         if !timeWindows.isEmpty {
@@ -136,8 +158,11 @@ struct HabitGridCell: View {
     @State private var isPressed = false
 
     let cell: GridReport.Cell
+    let priority: GridReport.Priority?
     let day: GridDay
     let isOpen: Bool
+    /// What the habit's stars just did, to play on this cell.
+    let effect: PriorityEffect?
     let metrics: GridMetrics
     let habit: Habit
     let habitName: String
@@ -149,7 +174,9 @@ struct HabitGridCell: View {
         // dates.
         Color.clear
             .frame(width: metrics.cellWidth, height: metrics.cellHeight)
-            .overlay { HabitGridMark(cell: cell, asToday: day.isToday, metrics: metrics) }
+            .overlay {
+                HabitDayMark(cell: cell, asToday: day.isToday, priority: priority, effect: effect, metrics: metrics)
+            }
             // Rectangles by name, here and below: a plain color takes the rounded shape of the card it's on.
             .background(isPressed || isOpen ? Color.controlFill : .clear, in: .rect)
             .border(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), width: 2)
@@ -165,7 +192,7 @@ struct HabitGridCell: View {
                 isPressed = pressing
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(habitName), \(day.spoken), \(cell.spoken)")
+            .accessibilityLabel("\(habitName), \(day.spoken), \(cell.spoken)\(priority == nil ? "" : ", priority")")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
                 grid.tap(habit, on: day, context: modelContext)
@@ -179,7 +206,7 @@ struct HabitGridCell: View {
 
 /// What a cell shows for its day. Today's marks are filled, so today stands out by shape as well as by its column's
 /// color; an empty today is a ring, and an empty past day a dot. Current Focus draws the day it shows as today, at the
-/// end of each row.
+/// end of each row. `HabitDayMark` adds a priority's stars.
 struct HabitGridMark: View {
     let cell: GridReport.Cell
     /// Drawn as today is: filled, and a ring when empty.
