@@ -10,7 +10,7 @@
 
 ## Decisions
 
-The owner took every recommendation on 2026-12-15, and the rest of this file follows them. Q1 to Q11 came before this file and are built into it. Q17 to Q20 came from judging the grid's wireframes, the same day, Q21 from the owner's use of the app, Q22 to Q24 from judging habit details' wireframes, Q25 and Q26 from the forms', and Q27 to Q29 from Current Focus's and the day options', all on 2026-12-15. Q30 to Q32 came from judging the smaller screens' wireframes, on 2026-12-17.
+The owner took every recommendation on 2026-12-15, and the rest of this file follows them. Q1 to Q11 came before this file and are built into it. Q17 to Q20 came from judging the grid's wireframes, the same day, Q21 from the owner's use of the app, Q22 to Q24 from judging habit details' wireframes, Q25 and Q26 from the forms', and Q27 to Q29 from Current Focus's and the day options', all on 2026-12-15. Q30 to Q32 came from judging the smaller screens' wireframes, on 2026-12-17. Q33 to Q38 are about the look, so they're in `docs/THEME-GUIDELINES.md`. Q39 is from 2026-12-20.
 
 | # | Question | Decided | Not chosen |
 | :---- | :---- | :---- | :---- |
@@ -35,6 +35,7 @@ The owner took every recommendation on 2026-12-15, and the rest of this file fol
 | **Q30** | Does Delete Check-Ins ask once more? | Yes. Its button opens one last question with the number in it, since it can delete hundreds at once and has no Undo | Delete at once, as now |
 | **Q31** | Does Settings show the date of the last backup? | Yes, at the end of the Backup row, or "None yet". Copies are made only when asked, so it's easy to forget for months | No date |
 | **Q32** | How does Contact Us reach the owner? | Through the website: its home page, as now, until the site has a contact page (the owner, 2026-12-17) | A new email |
+| **Q39** | Can a habit say what each grade or mood means? | Yes: one line for each, all optional, shown beside the grade or mood wherever one is chosen | One note for the whole habit; nothing |
 
 ---
 
@@ -135,13 +136,14 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | :---- | :---- |
 | Plain | Check In, Day Off |
 | Pass or fail | Check In, Missed, Day Off |
-| Grade | A, B, C, D, F, and Day Off |
-| Mood | Five moods, and Day Off |
+| Grade | A, B, C, D, F, each with its line if the habit has any (Q39), and Day Off |
+| Mood | Five moods, the same, and Day Off |
 
 **Arrangement:** chosen by the owner from three wireframes on 2026-12-15 (Tiles). Built, with a day off's reasons and Remove closing the sheet.
 * A sheet only as tall as what it holds, with the screen it came from behind it. The habit's name and the date are at the top left, and a close button at the top right.
 * Each action is a tile, side by side, with the mark it leaves on the grid above its name. The tiles are 86 high at the default text size.
 * A grade or mood habit has its five values in a row, with a word under each mood, and Day Off across the sheet under them.
+* One with a line on what any of them means (Q39) has a row for each value instead, all five, with the line beside its letter or under its mood's word. Built.
 * The day's answer is a filled tile with a ring around it.
 * The day's check-ins are last, under This Day, or Today.
 * Every action closes the sheet, Remove included (Q29), and its toast shows on the screen behind.
@@ -152,7 +154,7 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 
 **Large text:** the sheet grows with the text. At the accessibility sizes every tile is a row, with its mark beside its name, the month is shortened, and the sheet scrolls. Now the moods are squashed into slivers.
 
-**VoiceOver:** moods are read as words ("Great", "Good", "Okay", "Bad", "Awful"), not as the emoji's description.
+**VoiceOver:** moods are read as words ("Great", "Good", "Okay", "Bad", "Awful"), not as the emoji's description. A grade or mood with a line is read with it: "B, two hours, with a break".
 
 ### Habit Details
 
@@ -171,13 +173,13 @@ One page, without tabs (Q13).
 * The name is above the first card, and takes a second line when it needs one. Its time windows are under it. Once the name scrolls away, the top bar shows it.
 * Recent Days is the grid's strip, with today at the right edge. At the default text size 7 whole days show, the ones the progress counts.
 * All Check-Ins and Delete Habit are each in a card of their own, and the space above Delete Habit is larger.
-* Built, as a scrolling page of cards in the grouped list's shape. Check In and a value record at once, with Undo, and Day Options and Change open the grid's day options. The recent days are the grid's cells, with its taps. Last 7 Days says "4 of 5" and "3 the week before", over the chart. A reminder's row opens its form, which now has Remove Reminder. All Check-Ins opens the history, a screen of its own.
+* Built, as a scrolling page of cards in the grouped list's shape. Check In and a value record at once, with Undo, and Day Options and Change open the grid's day options. The recent days are the grid's cells, with its taps. Last 7 Days says "4 of 5" and "3 the week before", over the chart, or "B or better, 3 the week before" for a habit with a lowest grade. A reminder's row opens its form, which now has Remove Reminder. All Check-Ins opens the history, a screen of its own.
 
 **Holds, in this order**
 1. **Today:** what today holds, in words, then the buttons its type needs.
    * Plain: Check In and Day Options, always.
    * Pass or fail: Check In and Day Options, then only Change once today has its answer (Q24).
-   * Grade or mood: the five values in a row, with today's marked, and Day Options under them (Q22).
+   * Grade or mood: the five values in a row, with today's marked, and Day Options under them (Q22). With a line on what any of them means, a row for each, as in the day's options (Q39).
 2. **Progress:** the last 7 days against the target, over time. The chart keeps its 14 days and its way back and forward. Its name says what it counts ("Last 7 days"), not "7-Day Rolling Sum".
 3. **Recent days:** the habit's own days, with the grid's cells and the grid's taps, so a past day is filled in here as it is there.
 4. **Reminders:** each reminder's time and days. Tap one to change it. Add Reminder.
@@ -186,7 +188,8 @@ One page, without tabs (Q13).
 
 **States**
 * **Never checked in:** progress says there's nothing to show yet, without a chart; Check In, or the values, are still first.
-* **Each type:** tapping a grade or mood records it at once, with Undo, and tapping another replaces it. A grade or mood counts as one toward the target, unless it's below the habit's lowest that counts (Q20). Progress then names it: "4 of 5, B or better". One below it says that it's saved, and what counts.
+* **Each type:** tapping a grade or mood records it at once, with Undo, and tapping another replaces it. A grade or mood counts as one toward the target, unless it's below the habit's lowest that counts (Q20). Progress then names it: "4 of 5, B or better". One below it says that it's saved, and what counts: "Saved. B or better counts toward the target." Built.
+* **Only grades or moods too low to count:** the chart shows, at 0, with "None that count in these days." It isn't a habit never checked in.
 * **Done today:** says so. A plain habit keeps Check In, since it can be done more than once a day. The other types can change the day's answer (Q21).
 * **Day off today:** says so and why (taken, not a day for this habit, or cooling down until a date).
 * **No reminders:** Add Reminder and one line on what a reminder does.
@@ -194,7 +197,7 @@ One page, without tabs (Q13).
 
 **Large text:** one column. At the accessibility sizes the buttons stack and the five values take two lines. Recent Days shows 5 whole days at the largest standard size, and 2 at the largest accessibility size. Days of a reminder are words ("Weekdays", "Mon, Wed, Fri") that wrap. Built.
 
-**VoiceOver:** the values are read as in Day Options, with today's as selected. The chart has a one-sentence summary ("5 in the last 7 days, target 5, up from 3 the week before") and can be explored by day. A reminder reads as "7 AM, every day", with Edit and Remove as actions.
+**VoiceOver:** the values are read as in Day Options, with today's as selected. The chart has a one-sentence summary ("5 in the last 7 days, target 5, up from 3 the week before"), which names the lowest that counts, and can be explored by day. A reminder reads as "7 AM, every day", with Edit and Remove as actions.
 
 ### All Check-Ins
 
@@ -221,11 +224,11 @@ One page, without tabs (Q13).
 
 **Arrangement:** chosen by the owner from three wireframes on 2026-12-15 (One Row Each).
 * A grouped form in cards, as habit details is, in a full-height sheet. Each field is one row that says what's chosen now, so the whole habit is on one screen at the default text size.
-* Built, all but What Counts, which needs a place in the data for the lowest value. Typing a target replaces its number, and a target brought down to 7 by the type comes back if the type is changed back.
+* Built. Typing a target replaces its number, and a target brought down to 7 by the type comes back if the type is changed back.
 * Cancel and Save are the system's buttons in the top bar. What's missing is under the title: "Needs a name".
-* Name and Target have a card each, with a heading. Tracking and What Counts share a card, and so do Days, Time of Day, and Cooldown.
+* Name and Target have a card each, with a heading. Tracking, What Counts, and What Grades Mean share a card, and so do Days, Time of Day, and Cooldown.
 * Target has a stepper, whose halves are each at least 50 × 44. Tapping its number opens the number pad, for a target far from the one shown.
-* Tracking, What Counts, and Cooldown open a menu. Days and Time of Day open in place, under their row.
+* Tracking, What Counts, and Cooldown open a menu. What Grades Mean, Days, and Time of Day open in place, under their row.
 
 | Field | Now | Rule |
 | :---- | :---- | :---- |
@@ -233,6 +236,7 @@ One page, without tabs (Q13).
 | **Target** | Habit Target Frequency | 1 to 99 times a week for a plain habit, and 1 to 7 for the other types, which hold one answer a day (Q21). Starts at 1 |
 | **Tracking** | Tracking Type | Plain, pass or fail, grade, or mood |
 | **What Counts** | None | Grade and mood habits only (Q20, Q25). Any grade, D or better, C or better, B or better, or only A, and the same for moods. Starts at any |
+| **What Grades Mean** | None | Grade and mood habits only (Q39), as What Moods Mean for a mood. A line for each value, all optional. A long one wraps. Its row says how many there are. Return goes to the next line |
 | **Days** | Days Active | At least one. Starts with every day |
 | **Time of Day** | Applicable Time Windows | Any of the time windows. None chosen means all day |
 | **Cooldown** | Check In Cooldown | Off, or 1 to 6 days off after a check-in |
@@ -482,6 +486,7 @@ Title case for titles, buttons, and menu items. Sentences for everything else, w
 | **Day Off** | A day that doesn't count (Q16) | Snooze, override |
 | **Target** | How many times a week | Target Frequency, aim |
 | **What Counts** | The lowest grade or mood that counts | Minimum, threshold |
+| **What Grades Mean**, **What Moods Mean** | The habit's own line on what earns each one | Description, rubric, criteria |
 | **Last 7 days** | The count held against the target | 7-Day Rolling Sum |
 | **Time of Day** | The windows, as a whole | Applicable Time Windows |
 | **Remove** | One check-in or reminder, with Undo | Delete, on the same thing |
@@ -504,7 +509,7 @@ In the order they'd be noticed. Anything not listed stays.
 9. An empty today is a ring, an empty past day a dot, and the stripes before a habit's first check-in are gone (Q18). The grid says how many are left today (Q17). Built.
 10. All text grows, and nothing breaks at the largest size. Built.
 11. VoiceOver goes habit by habit, with actions on each. Built on the grid, Current Focus, details, and Reorder.
-12. A grade or mood habit can set the lowest value that counts toward its target (Q20), under Tracking (Q25). One below it still answers the day: the habit isn't left today, and its reminders stop.
+12. A grade or mood habit can set the lowest value that counts toward its target (Q20), under Tracking (Q25). One below it still answers the day: the habit isn't left today, and its reminders stop. Each grade or mood can have a line on what it means, shown where one is chosen (Q39). Built.
 13. A grade, a mood, or a pass or miss replaces what its day has instead of adding to it (Q21). Built: the grid, Current Focus, and details all replace, with Undo, and the habit form limits these types to 7 a week.
 14. All Check-Ins is one card a month, with the mark and its word on each check-in. Delete Check-Ins is one sheet with the number on its button, and it asks once more (Q30). Built.
 15. A toast is a card with the mark it recorded, in that mark's color. Built.

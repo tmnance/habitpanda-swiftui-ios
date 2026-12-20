@@ -9,10 +9,20 @@ struct HabitForm {
         var name = ""
         var target = 1
         var type = CheckInType.defaultValue
+        /// The lowest value that counts, for the type it was chosen for, or nil for any.
+        var lowestCounting: String?
+        /// What earns each value, by the value. Lines for the values of another type stay, in case it changes back.
+        var meanings: [String: String] = [:]
         var days = DayOfWeek.WeekSubset.all.days
         var timeWindows: Set<TimeWindow> = []
         /// Days off after a check-in, or 0 for none.
         var cooldownDays = 0
+
+        /// A value's line, empty without one, to set from its field: `$values[meaningOf: "A"]`.
+        subscript(meaningOf value: String) -> String {
+            get { meanings[value] ?? "" }
+            set { meanings[value] = newValue.isEmpty ? nil : newValue }
+        }
     }
 
     /// The habit being edited, or nil when adding one.
@@ -35,6 +45,8 @@ struct HabitForm {
             opened.name = habit.name
             opened.target = Int(habit.frequencyPerWeek)
             opened.type = habit.checkInType
+            opened.lowestCounting = habit.lowestCounting
+            opened.meanings = habit.valueMeanings ?? [:]
             opened.days = Set(habit.applicableDayIndexes.compactMap(DayOfWeek.Day.from(offset:)))
             opened.timeWindows = Set(habit.timeWindows ?? [])
             opened.cooldownDays = Int(habit.checkInCooldownDays ?? 0)
@@ -68,6 +80,12 @@ struct HabitForm {
         }
     }
 
+    /// Which values count toward the target: any, until a lowest is chosen for the type it has now.
+    var whatCounts: WhatCounts {
+        get { WhatCounts(type: type, lowest: values.lowestCounting) }
+        set { values.lowestCounting = newValue.lowest }
+    }
+
     /// Takes what's typed as the target, and returns what its field should say: digits only, and no more than the type
     /// allows. An empty field leaves the target as it is. The field says that back, which isn't a new target, so the note
     /// on why it stopped at the limit stays.
@@ -78,8 +96,8 @@ struct HabitForm {
         return String(target)
     }
 
-    /// The name's field grows with its text, so the Return key adds a line to it. This takes the line out again:
-    /// Return ends the typing, and text pasted over several lines goes on one.
+    /// The name's field grows with its text, and so does a value's, so the Return key adds a line to it. This takes the
+    /// line out again: Return ends the typing, and text pasted over several lines goes on one.
     static func name(typing text: String, over before: String) -> (name: String, isDone: Bool) {
         guard text.contains(where: \.isNewline) else { return (text, false) }
         if text.filter({ !$0.isNewline }) == before { return (before, true) }
@@ -123,6 +141,20 @@ struct HabitForm {
         return notes
     }
 
+    /// "What Grades Mean" or "What Moods Mean".
+    var meaningsTitle: String { "What \(type.trackingName)s Mean" }
+
+    /// How many of the type's values have a line: "None", "1 line", or "3 lines".
+    var meaningsWords: String {
+        let count = type.options.count { !Self.line(values[meaningOf: $0]).isEmpty }
+        return count == 0 ? "None" : "\(count) line\(count == 1 ? "" : "s")"
+    }
+
+    /// A line as it's saved: without the spaces around it.
+    private static func line(_ typed: String) -> String {
+        typed.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     var daysWords: String { FormWords.days(values.days) }
 
     /// The chosen times of day in their order, or "All day" with none.
@@ -157,6 +189,9 @@ struct HabitForm {
         saved.name = savedName
         saved.frequencyPerWeek = Int32(target)
         saved.checkInTypeRaw = type.rawValue
+        saved.lowestCounting = whatCounts.lowest
+        let meanings = values.meanings.mapValues(Self.line).filter { !$0.value.isEmpty }
+        saved.valueMeanings = meanings.isEmpty ? nil : meanings
         saved.applicableDayIndexes = values.days.map(\.rawValue).sorted()
         saved.checkInCooldownDays = Int32(values.cooldownDays)
         saved.timeWindows = Array(values.timeWindows)

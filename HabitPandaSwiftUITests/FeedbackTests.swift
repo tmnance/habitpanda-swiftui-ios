@@ -137,6 +137,8 @@ import Testing
         let read = store.makeHabit(name: "Read")
         read.order = 1
         read.createdAt = calendar.day(2026, 12, 9)
+        read.checkInTypeRaw = CheckInType.letterGrade.rawValue
+        read.lowestCounting = "B"
         store.context.insert(Reminder(habit: run))
         let off = Reminder(habit: read)
         off.isEnabled = false
@@ -157,7 +159,7 @@ import Testing
                 ## Habits, today Thu 2026-12-10
                 1. Run: successOrFailure, 3 a week, Mon Wed Fri, windows Morning, Afternoon, cooldown 1 day, \
                 added Sun 2026-03-01, first check-in Wed 2026-12-09. Today: successOrFailure ✅
-                2. Read: no type, 1 a week, every day, no window, cooldown 0 days, added Wed 2026-12-09, \
+                2. Read: letterGrade, 1 a week (B or better), every day, no window, cooldown 0 days, added Wed 2026-12-09, \
                 first check-in none. Today: none
 
                 ## Time windows

@@ -141,6 +141,7 @@ SF Rounded, for everything the app draws itself: titles, names, numbers, buttons
 | A day's number above its column | Body | Semibold |
 | A grade's letter in a cell | Body | Regular |
 | A grade's letter on a value button or a tile | Title 2 | Bold |
+| A grade's letter in a row with its line | Title 3 | Bold, with the line in Subheadline |
 | A habit's name on the grid and on Current Focus; a heading above a card; a button | Body | Semibold |
 | A row, and what it holds | Body | Regular |
 | A chip, Remove, Undo Last Finish, and a tile's name | Subheadline | Semibold |
@@ -188,6 +189,7 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | The stepper, on the habit form | A capsule in a control's fill, its halves 50 × 44 with a line between them, and larger with the text. The system's is smaller, and stays small |
 | A value button, on details | A rounded rectangle with a control border; today's is filled with done, filled |
 | A tile, in the day's options | A rounded rectangle in the card's color with a hairline border, 86 high |
+| A value with its line, in the day's options and on details | A tile as a row, at least as high as a grid cell, in the same border and fill: the letter or face at the leading edge, and the line beside it |
 | Delete Habit, and Remove Reminder | A row of its own, with its words in the delete color, in semibold |
 | Delete Check-Ins' button | Filled with the delete color |
 | A swipe's Remove or Delete | The system's, filled with the swipe's delete color. The iPhone draws its text in white and takes no other color |

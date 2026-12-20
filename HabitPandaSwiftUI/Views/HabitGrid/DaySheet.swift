@@ -2,10 +2,10 @@ import SwiftData
 import SwiftUI
 
 /// One day's options for a habit, from the grid or Current Focus, as tiles that show the mark each leaves: Check In, or
-/// a grade or mood habit's five values; Missed, for a pass or fail habit; and Day Off, which says why when it can't be
-/// tapped. Then the day's check-ins, each with Remove. The day's answer is a filled tile with a ring. Every action
-/// closes the sheet, and its toast shows on the screen it came from. The sheet is as tall as what it holds, and scrolls
-/// when that's more than the screen.
+/// a grade or mood habit's five values, in rows when the owner wrote what they mean; Missed, for a pass or fail habit;
+/// and Day Off, which says why when it can't be tapped. Then the day's check-ins, each with Remove. The day's answer is
+/// a filled tile with a ring. Every action closes the sheet, and its toast shows on the screen it came from. The sheet
+/// is as tall as what it holds, and scrolls when that's more than the screen.
 struct DaySheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -36,9 +36,15 @@ struct DaySheet: View {
                 header(isStacked: isStacked)
                 VStack(spacing: 8) {
                     if type.asksForValue {
-                        tiles(isStacked: isStacked) {
-                            ForEach(type.options, id: \.self) { value in
-                                valueTile(value, of: type, isAnswer: answers.contains(value), metrics, isStacked)
+                        if habit.hasMeanings {
+                            ValueRows(habit: habit, answers: answers, metrics: metrics) { value in
+                                grid.checkIn(habit, on: day, value: value, context: modelContext)
+                            }
+                        } else {
+                            tiles(isStacked: isStacked) {
+                                ForEach(type.options, id: \.self) { value in
+                                    valueTile(value, of: type, isAnswer: answers.contains(value), metrics, isStacked)
+                                }
                             }
                         }
                         dayOffTile(isEnabled: noDayOff == nil, isWide: !isStacked, metrics, isStacked)
@@ -273,10 +279,13 @@ private struct DayCheckIns: View {
 // MARK: - Previews
 
 /// The sheet for a new habit of `type` in the preview store, today or yesterday, with `values` checked in that day.
-private func previewSheet(_ name: String, _ type: CheckInType, values: [String?], isToday: Bool = true) -> some View {
+private func previewSheet(
+    _ name: String, _ type: CheckInType, values: [String?], isToday: Bool = true, meanings: [String: String]? = nil
+) -> some View {
     let context = ModelContainer.preview.mainContext
     let habit = Habit(name: name)
     habit.checkInTypeRaw = type.rawValue
+    habit.valueMeanings = meanings
     context.insert(habit)
     let days = GridDay.days(from: .yesterday, through: .today, calendar: .current)
     let day = days[isToday ? 1 : 0]
@@ -301,6 +310,12 @@ private func previewSheet(_ name: String, _ type: CheckInType, values: [String?]
 
 #Preview("Mood, answered") {
     previewSheet("Journal", .sentimentEmoji, values: ["🙂"])
+}
+
+#Preview("Grade, with what it means") {
+    previewSheet(
+        "Deep work block", .letterGrade, values: ["B"],
+        meanings: ["A": "Two hours, phone in the other room", "B": "Two hours, with a break", "C": "About an hour"])
 }
 
 #Preview("Grade, largest text") {

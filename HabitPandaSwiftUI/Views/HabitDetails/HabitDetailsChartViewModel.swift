@@ -221,9 +221,11 @@ nonisolated enum ChartWords {
     }
 
     /// The headline, and the chart's summary, as one sentence: "4 in the last 7 days, target 5, up from 3 the week
-    /// before". Without a week before, for a habit never checked in, it stops after the target.
-    static func summary(progress: Int, target: Int, weekBefore: Int?) -> String {
-        let now = "\(progress) in the last \(windowDayCount) days, target \(target)"
+    /// before". After the target comes what counts, when not every grade or mood does: "target 5, B or better". Without
+    /// a week before, for a habit never checked in, it stops there.
+    static func summary(progress: Int, target: Int, whatCounts: WhatCounts, weekBefore: Int?) -> String {
+        let counting = whatCounts.words.map { ", \($0)" } ?? ""
+        let now = "\(progress) in the last \(windowDayCount) days, target \(target)\(counting)"
         guard let weekBefore else { return now }
         let change =
             if progress > weekBefore {
@@ -234,6 +236,11 @@ nonisolated enum ChartWords {
                 "the same as the week before"
             }
         return "\(now), \(change)"
+    }
+
+    /// On the chart when the days it shows have no check-ins that count. Ones too low to count may be there.
+    static func empty(whatCounts: WhatCounts) -> String {
+        whatCounts.lowest == nil ? "None in these days." : "None that count in these days."
     }
 
     /// Under the chart, beside its dashed line: "Target, 5 a week".

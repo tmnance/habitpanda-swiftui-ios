@@ -28,6 +28,7 @@ struct HabitDetailsChartView: View {
         let habitID: PersistentIdentifier
         let range: ChartRange
         let target: Int
+        let whatCounts: WhatCounts
         let checkInCount: Int
         let lastCheckInID: PersistentIdentifier?
     }
@@ -53,7 +54,8 @@ struct HabitDetailsChartView: View {
         self.summary = summary
         _checkInsForRangeIncludingWindow = Query(
             filter: CheckIn.countingTowardTarget(
-                habitID: habit.persistentModelID, from: lookbackStart, through: lookaheadEnd),
+                habitID: habit.persistentModelID, whatCounts: habit.whatCounts, from: lookbackStart,
+                through: lookaheadEnd),
             sort: [SortDescriptor(\.checkInDate)]
         )
     }
@@ -166,7 +168,7 @@ struct HabitDetailsChartView: View {
         }
         .overlay {
             if isLoaded && data.isEmpty {
-                Text("None in these days.")
+                Text(ChartWords.empty(whatCounts: habit.whatCounts))
                     .font(.subheadline)
                     .foregroundStyle(.smallText)
                     .multilineTextAlignment(.center)
@@ -187,6 +189,7 @@ struct HabitDetailsChartView: View {
                 habitID: habit.persistentModelID,
                 range: range,
                 target: target,
+                whatCounts: habit.whatCounts,
                 checkInCount: checkInsForRangeIncludingWindow.count,
                 lastCheckInID: checkInsForRangeIncludingWindow.last?.persistentModelID
             )
@@ -268,7 +271,8 @@ private func previewCard(_ habit: Habit, endingDaysAgo daysAgo: Int = 0) -> some
         range: .ending(end, calendar: .current),
         today: today,
         earliestCheckInDate: habit.firstCheckInDate,
-        summary: ChartWords.summary(progress: 4, target: Int(habit.frequencyPerWeek), weekBefore: 2)
+        summary: ChartWords.summary(
+            progress: 4, target: Int(habit.frequencyPerWeek), whatCounts: habit.whatCounts, weekBefore: 2)
     )
     .padding(16)
     .background(.card, in: .rect(cornerRadius: 26))

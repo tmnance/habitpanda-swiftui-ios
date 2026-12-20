@@ -213,6 +213,67 @@ import Testing
         #expect(habit.checkInCooldownDays == 2)
     }
 
+    // MARK: - What counts, and what each value means
+
+    @Test func whatCountsAndTheLinesAreSaved() throws {
+        let habit = makeHabit(.letterGrade)
+        var form = HabitForm(habit: habit)
+        #expect(form.whatCounts.choiceName == "Any grade")
+        #expect(form.meaningsTitle == "What Grades Mean")
+        #expect(form.meaningsWords == "None")
+        form.whatCounts = WhatCounts(type: .letterGrade, lowest: "B")
+        form.values[meaningOf: "A"] = " On time "
+        #expect(form.meaningsWords == "1 line")
+        form.values[meaningOf: "B"] = "A little late"
+        form.values[meaningOf: "C"] = "  "
+        #expect(form.meaningsWords == "2 lines")
+        #expect(habit.lowestCounting == nil && habit.valueMeanings == nil)
+
+        try form.save(context: store.context)
+
+        #expect(habit.whatCounts.words == "B or better")
+        #expect(habit.valueMeanings == ["A": "On time", "B": "A little late"])
+        #expect(!HabitForm(habit: habit).isChanged)
+    }
+
+    /// Any value again, and every line taken out, leaves the columns empty, as a habit that never had them.
+    @Test func takingThemOutLeavesNothing() throws {
+        let habit = makeHabit(.sentimentEmoji)
+        habit.lowestCounting = "🙂"
+        habit.valueMeanings = ["🙂": "Wrote a page"]
+        var form = HabitForm(habit: habit)
+        #expect(form.meaningsTitle == "What Moods Mean")
+        form.whatCounts = WhatCounts(type: .sentimentEmoji)
+        form.values[meaningOf: "🙂"] = ""
+        #expect(form.isChanged)
+
+        try form.save(context: store.context)
+
+        #expect(habit.lowestCounting == nil)
+        #expect(habit.valueMeanings == nil)
+    }
+
+    /// A lowest grade means nothing to another type. Changing the type back before saving brings it back, and the lines
+    /// stay with the habit whatever its type.
+    @Test func changingTheTypeSetsWhatCountsAside() throws {
+        let habit = makeHabit(.letterGrade)
+        habit.lowestCounting = "B"
+        habit.valueMeanings = ["A": "On time"]
+        var form = HabitForm(habit: habit)
+        form.type = .sentimentEmoji
+        #expect(form.whatCounts.choiceName == "Any mood")
+        #expect(form.meaningsWords == "None")
+        form.type = .letterGrade
+        #expect(form.whatCounts.choiceName == "B or better")
+        #expect(!form.isChanged)
+
+        form.type = .success
+        try form.save(context: store.context)
+        #expect(habit.lowestCounting == nil)
+        #expect(habit.valueMeanings == ["A": "On time"])
+        #expect(!habit.hasMeanings)
+    }
+
     @Test func editingChangesTheHabitOnlyWhenSaved() throws {
         let habit = makeHabit(target: 5)
         try store.save()

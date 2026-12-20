@@ -90,11 +90,13 @@ extension CheckIn {
         return valueRaw == "" ? nil : valueRaw
     }
 
-    /// The habit's check-ins from `start` through `end` that count toward its target: not day-off overrides and not
-    /// "Missed ❌" success/failure check-ins. The nil checks are spelled out: without them, `!=` becomes SQL's `<>`,
-    /// which drops check-ins with no type or no value.
+    /// The habit's check-ins from `start` through `end` that count toward its target, by the rule of
+    /// `WhatCounts.counts(_:value:)`: not day-off overrides, not "Missed ❌" success/failure check-ins, and not a grade
+    /// or mood too low to count. The nil checks are spelled out: without them, `!=` becomes SQL's `<>`, which drops
+    /// check-ins with no type or no value.
     static func countingTowardTarget(
-        habitID: PersistentIdentifier, from start: Date = .distantPast, through end: Date = .distantFuture
+        habitID: PersistentIdentifier, whatCounts: WhatCounts, from start: Date = .distantPast,
+        through end: Date = .distantFuture
     ) -> Predicate<CheckIn> {
         let dayOff = CheckInType.dayOff.rawValue
         let successOrFailure = CheckInType.successOrFailure.rawValue
@@ -106,7 +108,19 @@ extension CheckIn {
         let notMiss = #Predicate<CheckIn> {
             $0.typeRaw == nil || $0.typeRaw != successOrFailure || $0.valueRaw == nil || $0.valueRaw != miss
         }
-        return #Predicate<CheckIn> { inRange.evaluate($0) && notDayOff.evaluate($0) && notMiss.evaluate($0) }
+        var counted = #Predicate<CheckIn> {
+            inRange.evaluate($0) && notDayOff.evaluate($0) && notMiss.evaluate($0)
+        }
+        // One comparison for each value: SwiftData can't turn `contains` on an optional column into SQL, and throws.
+        let rated = whatCounts.type.rawValue
+        for value in whatCounts.tooLow {
+            let soFar = counted
+            counted = #Predicate<CheckIn> {
+                soFar.evaluate($0)
+                    && ($0.typeRaw == nil || $0.typeRaw != rated || $0.valueRaw == nil || $0.valueRaw != value)
+            }
+        }
+        return counted
     }
 
     // MARK: - Named queries, each for one screen
@@ -116,6 +130,17 @@ extension CheckIn {
     static func all(of habit: Habit) -> FetchDescriptor<CheckIn> {
         let habitID = habit.persistentModelID
         return FetchDescriptor<CheckIn>(predicate: #Predicate { $0.habit.persistentModelID == habitID })
+    }
+
+    /// Where the habit's chart starts: its earliest check-in but for a miss and a day off, one row. One too low to count
+    /// starts it too, at 0, since the habit isn't one that was never checked in.
+    static func startOfChart(of habit: Habit) -> FetchDescriptor<CheckIn> {
+        var descriptor = FetchDescriptor<CheckIn>(
+            predicate: countingTowardTarget(
+                habitID: habit.persistentModelID, whatCounts: WhatCounts(type: habit.checkInType)),
+            sortBy: [SortDescriptor(\.checkInDate)])
+        descriptor.fetchLimit = 1
+        return descriptor
     }
 
     /// The grid's check-ins: every habit's, from the first day shown on, newest first. Current Focus reads these too,

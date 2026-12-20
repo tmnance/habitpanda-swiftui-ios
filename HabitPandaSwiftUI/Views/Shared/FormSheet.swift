@@ -3,6 +3,7 @@ import SwiftUI
 /// A form's sheet: what it holds scrolls, in cards, under the top bar of `FormFrame`.
 struct FormSheet<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let title: String
     /// What keeps the form from being saved ("Needs a name"), or nil.
@@ -10,6 +11,9 @@ struct FormSheet<Content: View>: View {
     let isChanged: Bool
     /// Only as tall as what it holds, with the screen it came from behind it, except at the accessibility text sizes.
     var isShort = false
+    /// The ID of the row being typed in. The system brings a field into view as the keyboard opens, but not when the
+    /// typing moves on to another with the keyboard up, so the form does.
+    var typingIn: AnyHashable?
     @Binding var toast: FancyToast?
     /// Saves, and closes the sheet unless it throws.
     let save: () throws -> Void
@@ -20,20 +24,27 @@ struct FormSheet<Content: View>: View {
     var body: some View {
         let isShort = isShort && !dynamicTypeSize.isAccessibilitySize
         FormFrame(title: title, missing: missing, isChanged: isChanged, toast: $toast, save: save) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) { content }
-                    // A short sheet has a margin of its own around it.
-                    .padding(.horizontal, isShort ? 12 : 16)
-                    .padding(.top, 8)
-                    .padding(.bottom, 20)
-            }
-            .scrollBounceBehavior(isShort ? .basedOnSize : .automatic)
-            .scrollDismissesKeyboard(.interactively)
-            .onScrollGeometryChange(for: CGFloat.self) {
-                // With the top bar, which the content starts under.
-                $0.contentSize.height + $0.contentInsets.top
-            } action: { _, needed in
-                height = needed
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) { content }
+                        // A short sheet has a margin of its own around it.
+                        .padding(.horizontal, isShort ? 12 : 16)
+                        .padding(.top, 8)
+                        .padding(.bottom, 20)
+                }
+                .scrollBounceBehavior(isShort ? .basedOnSize : .automatic)
+                .scrollDismissesKeyboard(.interactively)
+                .onScrollGeometryChange(for: CGFloat.self) {
+                    // With the top bar, which the content starts under.
+                    $0.contentSize.height + $0.contentInsets.top
+                } action: { _, needed in
+                    height = needed
+                }
+                .onChange(of: typingIn) { before, row in
+                    guard before != nil, let row else { return }
+                    // Centered above the keyboard: without an anchor, a row behind the keyboard passes for one in view.
+                    withAnimation(reduceMotion ? nil : .snappy) { scroll.scrollTo(row, anchor: .center) }
+                }
             }
         }
         .presentationDetents(isShort ? [.height(height)] : [.large])

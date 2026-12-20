@@ -4,6 +4,7 @@ import SwiftUI
 /// Today, at the top of a habit's details: today's mark and what today holds, in words, then the buttons its type
 /// needs. A plain habit has Check In and Day Options; a pass or fail habit has them until today has its answer, then
 /// Change; a grade or mood habit has its five values, today's marked, so one tap records one, and Day Options under them.
+/// The values are in rows when the owner wrote what they mean.
 struct HabitDetailsToday: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -59,7 +60,13 @@ struct HabitDetailsToday: View {
             dayOptions("Change")
         case .values:
             VStack(spacing: 12) {
-                values(answer: status.answer, metrics)
+                if habit.hasMeanings {
+                    ValueRows(habit: habit, answers: Set([status.answer].compactMap(\.self)), metrics: metrics) {
+                        grid.checkIn(habit, on: today, value: $0, context: modelContext)
+                    }
+                } else {
+                    values(answer: status.answer, metrics)
+                }
                 dayOptions("Day Options")
             }
         }

@@ -37,19 +37,16 @@ struct HabitDetailsChartWrapperView: View {
         self.weekBefore = weekBefore
         _today = State(initialValue: today)
         _range = State(initialValue: .ending(today, calendar: .current))
-        // The habit's earliest check-in that counts toward its target: one row.
-        var earliest = FetchDescriptor<CheckIn>(
-            predicate: CheckIn.countingTowardTarget(habitID: habit.persistentModelID),
-            sortBy: [SortDescriptor(\.checkInDate)])
-        earliest.fetchLimit = 1
-        _earliestCheckIn = Query(earliest)
+        _earliestCheckIn = Query(CheckIn.startOfChart(of: habit))
     }
 
     private var target: Int { Int(habit.frequencyPerWeek) }
 
     var body: some View {
         let hasCheckIns = earliestCheckInDate != nil
-        let summary = ChartWords.summary(progress: progress, target: target, weekBefore: hasCheckIns ? weekBefore : nil)
+        let summary = ChartWords.summary(
+            progress: progress, target: target, whatCounts: habit.whatCounts, weekBefore: hasCheckIns ? weekBefore : nil
+        )
         VStack(alignment: .leading, spacing: 12) {
             headline(showsWeekBefore: hasCheckIns)
                 .accessibilityElement(children: .ignore)
@@ -78,29 +75,32 @@ struct HabitDetailsChartWrapperView: View {
         }
     }
 
-    /// "4 of 5", then "4 the week before" on its baseline, wrapping when it must, and under it at the accessibility
-    /// sizes.
+    /// "4 of 5", then "B or better, 4 the week before" on its baseline, wrapping when it must, and under it at the
+    /// accessibility sizes.
     @ViewBuilder private func headline(showsWeekBefore: Bool) -> some View {
         let count = Text(ChartWords.headline(progress: progress, target: target))
             .font(.title.bold())
             .monospacedDigit()
             .foregroundStyle(.text)
-        if showsWeekBefore {
-            let before = Text(ChartWords.weekBefore(weekBefore))
-                .font(.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(.smallText)
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 2) {
-                    count
-                    before
-                }
-            } else {
-                Text("\(count)  \(before)")
+        let rest = [habit.whatCounts.words, showsWeekBefore ? ChartWords.weekBefore(weekBefore) : nil]
+            .compactMap(\.self)
+        if rest.isEmpty {
+            count
+        } else if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                count
+                ForEach(rest, id: \.self) { besideCount($0) }
             }
         } else {
-            count
+            Text("\(count)  \(besideCount(rest.joined(separator: ", ")))")
         }
+    }
+
+    private func besideCount(_ words: String) -> Text {
+        Text(words)
+            .font(.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(.smallText)
     }
 
     /// The range in words, then Earlier and Later, which go under it at the accessibility sizes.

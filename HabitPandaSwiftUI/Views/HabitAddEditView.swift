@@ -9,17 +9,20 @@ import SwiftData
 import SwiftUI
 
 /// Adds or edits a habit, in a sheet: one row for each field, which says what's chosen now, so the whole habit is on
-/// one screen. Tracking and Cooldown open a menu, and Days and Time of Day open in place. `HabitForm` holds what's
+/// one screen. Tracking, What Counts, and Cooldown open a menu, and the rest open in place. `HabitForm` holds what's
 /// typed and the rules.
 struct HabitAddEditView: View {
     fileprivate enum Field: Hashable {
         case name, target
+        /// The line on what a value means.
+        case meaning(String)
     }
 
     @Environment(\.modelContext) private var modelContext
 
     @State private var form: HabitForm
     @State private var timeWindows: [TimeWindow] = []
+    @State private var isMeaningsOpen = false
     @State private var isDaysOpen = false
     @State private var isTimeOfDayOpen = false
     @State private var toast: FancyToast?
@@ -31,7 +34,8 @@ struct HabitAddEditView: View {
 
     var body: some View {
         FormSheet(
-            title: form.title, missing: form.missing, isChanged: form.isChanged, toast: $toast, save: save
+            title: form.title, missing: form.missing, isChanged: form.isChanged, typingIn: focus, toast: $toast,
+            save: save
         ) {
             FormHeading("Name")
             nameCard
@@ -44,6 +48,16 @@ struct HabitAddEditView: View {
             ForEach(form.targetNotes, id: \.self) { FormNote($0) }
             FormCard {
                 FormMenuRow(title: "Tracking", choices: HabitForm.types, selection: $form.type, name: \.trackingName)
+                if form.type.asksForValue {
+                    RowDivider()
+                    FormMenuRow(
+                        title: "What Counts", choices: WhatCounts.choices(for: form.type), selection: $form.whatCounts,
+                        name: \.choiceName)
+                    RowDivider()
+                    FormDisclosureRow(title: form.meaningsTitle, value: form.meaningsWords, isOpen: $isMeaningsOpen) {
+                        MeaningFields(form: $form, focus: $focus)
+                    }
+                }
             }
             .padding(.top, 22)
             FormCard {
@@ -181,6 +195,66 @@ private struct TargetRow: View {
                 }
             }
         }
+    }
+}
+
+/// A line for each grade or mood on what earns it, all optional. Return goes to the next one.
+private struct MeaningFields: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Binding var form: HabitForm
+    @FocusState.Binding var focus: HabitAddEditView.Field?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(form.type.options, id: \.self) { value in
+                row(value)
+                RowDivider()
+            }
+            Text("Each line shows beside its \(form.type.trackingName.lowercased()) when you choose one.")
+                .font(.footnote)
+                .foregroundStyle(.smallText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+        }
+    }
+
+    private func row(_ value: String) -> some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            // Not by baseline: an empty field's is a line lower.
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        return layout {
+            Text(value)
+                .font(.body.bold())
+                .foregroundStyle(.text)
+                .frame(minWidth: 26)
+                .accessibilityHidden(true)
+            TextField(
+                value, text: $form.values[meaningOf: value], prompt: Text("Optional").foregroundStyle(.smallText),
+                axis: .vertical
+            )
+            .foregroundStyle(.text)
+            .focused($focus, equals: .meaning(value))
+            .submitLabel(value == form.type.options.last ? .done : .next)
+            .accessibilityLabel("What \(form.type.name(of: value)) means")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: Constants.minTappableDimension + 8, alignment: .leading)
+        .contentShape(.rect)
+        .onTapGesture { focus = .meaning(value) }
+        .id(HabitAddEditView.Field.meaning(value))
+        .onChange(of: form.values[meaningOf: value]) { before, typed in
+            let (line, isDone) = HabitForm.name(typing: typed, over: before)
+            if line != typed { form.values[meaningOf: value] = line }
+            if isDone { focus = next(after: value).map { .meaning($0) } }
+        }
+    }
+
+    private func next(after value: String) -> String? {
+        form.type.options.drop { $0 != value }.dropFirst().first
     }
 }
 

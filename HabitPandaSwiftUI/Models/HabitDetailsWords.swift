@@ -14,7 +14,8 @@ struct TodayStatus: Equatable {
     /// "Nothing yet today", "Done today", "Done 2 times today", "Missed today", "B today", "Good today", or "Day off
     /// today".
     let words: String
-    /// Why today is a day off, under the words: taken, not one of the habit's days, or cooling down.
+    /// Under the words: why today is a day off (taken, not one of the habit's days, or cooling down), or that today's
+    /// grade or mood is saved but too low to count, and what counts.
     let why: String?
     /// Today's grade or mood, marked among the values.
     let answer: String?
@@ -44,11 +45,14 @@ extension TodayStatus {
         case .empty, .beforeStart:
             words = "Nothing yet today"
         }
-        why =
-            cell == .dayOff
-            ? row.noDayOff(today.offset)?.sentence(
+        if cell == .dayOff {
+            why = row.noDayOff(today.offset)?.sentence(
                 offset: today.offset, date: today.date, isToday: true, calendar: calendar)
-            : nil
+        } else if let answer, row.whatCounts.tooLow.contains(answer) {
+            why = row.whatCounts.savedOnly
+        } else {
+            why = nil
+        }
         if type.asksForValue {
             buttons = .values
         } else if type == .successOrFailure, row.hasCheckIn(today.offset) {

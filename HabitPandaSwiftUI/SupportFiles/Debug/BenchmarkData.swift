@@ -32,6 +32,8 @@
             let cooldownDays: Int
             let type: CheckInType
             let timeWindowOrders: [Int]
+            var lowestCounting: String?
+            var valueMeanings: [String: String]?
             let createdAt: Date
             var checkIns: [CheckInSpec]
             var reminders: [ReminderSpec]
@@ -62,6 +64,8 @@
             // The chance of a check-in on an active day out of cooldown.
             let rate: Double
             let reminderTimes: [(hour: Int, minute: Int)]
+            var lowestCounting: String?
+            var valueMeanings: [String: String]?
         }
 
         private static let everyDay = Array(0...6)
@@ -89,7 +93,10 @@
                 timeWindowOrders: [0], rate: 0.8, reminderTimes: [(6, 30)]),
             Template(
                 name: "Deep work block", type: .letterGrade, frequencyPerWeek: 5, activeDays: weekdays,
-                cooldownDays: 0, timeWindowOrders: [1], rate: 0.85, reminderTimes: []),
+                cooldownDays: 0, timeWindowOrders: [1], rate: 0.85, reminderTimes: [], lowestCounting: "B",
+                valueMeanings: [
+                    "A": "Two hours, phone in the other room", "B": "Two hours, with a break", "C": "About an hour",
+                ]),
             Template(
                 name: "Call family", type: .success, frequencyPerWeek: 1, activeDays: everyDay, cooldownDays: 3,
                 timeWindowOrders: [1], rate: 0.3, reminderTimes: []),
@@ -128,6 +135,8 @@
                     cooldownDays: template.cooldownDays,
                     type: template.type,
                     timeWindowOrders: template.timeWindowOrders,
+                    lowestCounting: template.lowestCounting,
+                    valueMeanings: template.valueMeanings,
                     createdAt: calendar.date(byAdding: .hour, value: 8, to: start) ?? start,
                     checkIns: [],
                     reminders: template.reminderTimes.map {
@@ -248,6 +257,8 @@
                     habit.applicableDayIndexes = spec.activeDays
                     habit.checkInCooldownDays = Int32(spec.cooldownDays)
                     habit.checkInTypeRaw = spec.type.rawValue
+                    habit.lowestCounting = spec.lowestCounting
+                    habit.valueMeanings = spec.valueMeanings
                     habit.timeWindows = spec.timeWindowOrders.compactMap { timeWindowsByOrder[$0] }
                     for checkInSpec in spec.checkIns {
                         context.insert(

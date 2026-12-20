@@ -32,8 +32,31 @@ import Testing
         }
 
         let matched = try store.context.fetch(
-            FetchDescriptor(predicate: CheckIn.countingTowardTarget(habitID: habit.persistentModelID)))
+            FetchDescriptor(
+                predicate: CheckIn.countingTowardTarget(
+                    habitID: habit.persistentModelID, whatCounts: habit.whatCounts)))
 
         #expect(Set(matched.compactMap(\.uuid)) == Set(counted.compactMap(\.uuid)))
+    }
+
+    /// A habit with only grades too low to count has a chart, at 0, instead of "Nothing to show yet."
+    @Test func aGradeTooLowStartsTheChart() throws {
+        let store = TestStore()
+        let habit = store.makeHabit()
+        habit.checkInTypeRaw = CheckInType.letterGrade.rawValue
+        habit.lowestCounting = "B"
+        store.makeCheckIn(for: habit, on: Calendar.newYork.day(2026, 12, 1), type: .dayOff, value: nil)
+        store.makeCheckIn(for: habit, on: Calendar.newYork.day(2026, 12, 2), type: .letterGrade, value: "C")
+        try store.save()
+
+        #expect(
+            try store.context.fetch(CheckIn.startOfChart(of: habit)).map(\.checkInDate)
+                == [Calendar.newYork.day(2026, 12, 2)])
+
+        store.makeCheckIn(for: habit, on: Calendar.newYork.day(2026, 12, 5), type: .letterGrade, value: "A")
+        try store.save()
+        #expect(
+            try store.context.fetch(CheckIn.startOfChart(of: habit)).map(\.valueRaw) == ["C"],
+            "a better grade later doesn't move its start")
     }
 }

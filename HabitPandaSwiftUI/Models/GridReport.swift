@@ -89,27 +89,25 @@ struct GridReport {
         var skipped: Set<Int> = []
         /// The days of the cooldown after the latest check-in, as shown days: it can run past today.
         var cooldown: ClosedRange<Int>?
+        /// Which check-ins count toward the habit's target.
+        var whatCounts = WhatCounts(type: .defaultValue)
 
         /// The check-ins that count toward the target in the last 7 days shown, today's included: every one but a day
-        /// off and a miss, as the details chart counts them.
+        /// off, a miss, and a grade or mood too low to count, as the details chart counts them.
         var progress: Int {
-            Self.counted(days.suffix(7))
+            counted(days.suffix(7))
         }
 
         /// The same count for the 7 days before those, which habit details holds the last 7 days against.
         var weekBefore: Int {
-            Self.counted(days.dropLast(7).suffix(7))
+            counted(days.dropLast(7).suffix(7))
         }
 
-        private static func counted(_ days: ArraySlice<Day>) -> Int {
+        private func counted(_ days: ArraySlice<Day>) -> Int {
             days.reduce(0) { total, day in
                 total
                     + day.reduce(0) { count, entry in
-                        switch entry.key {
-                        case .dayOff: count
-                        case .successOrFailure: count + entry.value.count { $0 != "❌" }
-                        default: count + entry.value.count
-                        }
+                        count + entry.value.count { whatCounts.counts(entry.key, value: $0) }
                     }
             }
         }
@@ -208,7 +206,8 @@ struct GridReport {
         for habit in habits {
             rows[habit.persistentModelID] = Row(
                 days: Array(repeating: [:], count: dayCount),
-                firstCheckInOffset: habit.firstCheckInDate.map(offset(of:))
+                firstCheckInOffset: habit.firstCheckInDate.map(offset(of:)),
+                whatCounts: habit.whatCounts
             )
         }
 

@@ -63,6 +63,11 @@ final class ScreensWalk: XCTestCase {
         // A mood is named by its word.
         capture("04-day-sheet-values-today", after: app.buttons["Great"])
         closeSheet()
+        // A habit whose grades say what they mean has them in rows.
+        _ = line("Deep work block")
+        cell("Deep work block", "today").tap()
+        capture("04b-day-sheet-meanings", after: app.buttons["A"])
+        closeSheet()
 
         // Details is one page: its top, the day's options from Today, then further down to its end.
         line("Meditate").tap()
@@ -148,6 +153,21 @@ final class ScreensWalk: XCTestCase {
         // A mood habit's details offer its five values.
         line("Journal").tap()
         capture("14b-details-values", after: app.buttons["Great"])
+        back()
+
+        // A grade habit that says what counts, and what its grades mean, on details and on its form.
+        line("Deep work block").tap()
+        capture("14c-details-meanings", after: app.buttons["A"])
+        tap(app.navigationBars.buttons["Edit"])
+        let meanings = app.buttons["What Grades Mean"]
+        scroll(to: meanings)
+        capture("14d-habit-edit-what-counts")
+        meanings.tap()
+        XCTAssertTrue(
+            app.textFields["What A means"].waitForExistence(timeout: 5), "each line says which grade it's for")
+        app.swipeUp()
+        capture("14e-habit-edit-meanings")
+        cancel()
         back()
 
         openAddHabit()

@@ -77,6 +77,24 @@ import Testing
         #expect(try status(mood) == TodayStatus.expected("Good today", answer: "🙂", buttons: .values))
     }
 
+    /// Today's value is saved, and says what counts when it doesn't (Q20). One that does needs no words under it.
+    @Test func aValueTooLowToCountSaysWhatCounts() throws {
+        let graded = makeHabit(.letterGrade)
+        graded.lowestCounting = "B"
+        let today = store.makeCheckIn(for: graded, on: today.date, type: .letterGrade, value: "C")
+        #expect(
+            try status(graded)
+                == TodayStatus.expected(
+                    "C today", why: "Saved. B or better counts toward the target.", answer: "C", buttons: .values))
+        today.valueRaw = "B"
+        #expect(try status(graded).why == nil)
+
+        let mood = makeHabit(.sentimentEmoji)
+        mood.lowestCounting = "😄"
+        store.makeCheckIn(for: mood, on: self.today.date, type: .sentimentEmoji, value: "🙂")
+        #expect(try status(mood).why == "Saved. Only Great counts toward the target.")
+    }
+
     /// A grade or mood stored without its value, as an old check-in can be, is still a check-in, with nothing marked.
     @Test func anAnswerWithoutItsValueIsDone() throws {
         let graded = makeHabit(.letterGrade)

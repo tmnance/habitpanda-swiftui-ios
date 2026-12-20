@@ -5,6 +5,21 @@ import Testing
 
 /// What the Last 7 Days card says, on screen and to VoiceOver.
 @Suite struct ChartWordsTests {
+    let any = WhatCounts(type: .success)
+
+    /// With a lowest grade, the target says which ones count.
+    @Test func theSummarySaysWhatCounts() {
+        let counting = WhatCounts(type: .letterGrade, lowest: "B")
+        #expect(
+            ChartWords.summary(progress: 4, target: 5, whatCounts: counting, weekBefore: 3)
+                == "4 in the last 7 days, target 5, B or better, up from 3 the week before")
+        #expect(
+            ChartWords.summary(progress: 0, target: 5, whatCounts: counting, weekBefore: nil)
+                == "0 in the last 7 days, target 5, B or better")
+        #expect(ChartWords.empty(whatCounts: counting) == "None that count in these days.")
+        #expect(ChartWords.empty(whatCounts: any) == "None in these days.")
+    }
+
     let calendar = Calendar.newYork
     let locale = Locale(identifier: "en_US")
     /// Friday 2026-12-18.
@@ -25,19 +40,21 @@ import Testing
 
     @Test func theSummarySaysWhichWayTheCountWent() {
         #expect(
-            ChartWords.summary(progress: 4, target: 5, weekBefore: 3)
+            ChartWords.summary(progress: 4, target: 5, whatCounts: any, weekBefore: 3)
                 == "4 in the last 7 days, target 5, up from 3 the week before")
         #expect(
-            ChartWords.summary(progress: 4, target: 5, weekBefore: 6)
+            ChartWords.summary(progress: 4, target: 5, whatCounts: any, weekBefore: 6)
                 == "4 in the last 7 days, target 5, down from 6 the week before")
         #expect(
-            ChartWords.summary(progress: 4, target: 5, weekBefore: 4)
+            ChartWords.summary(progress: 4, target: 5, whatCounts: any, weekBefore: 4)
                 == "4 in the last 7 days, target 5, the same as the week before")
     }
 
     /// A habit never checked in has no week before to compare with.
     @Test func theSummaryWithoutAWeekBeforeStopsAtTheTarget() {
-        #expect(ChartWords.summary(progress: 0, target: 5, weekBefore: nil) == "0 in the last 7 days, target 5")
+        #expect(
+            ChartWords.summary(progress: 0, target: 5, whatCounts: any, weekBefore: nil)
+                == "0 in the last 7 days, target 5")
     }
 
     @Test func theKeyNamesTheTarget() {

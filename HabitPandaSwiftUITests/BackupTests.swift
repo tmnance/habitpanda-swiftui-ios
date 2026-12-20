@@ -29,7 +29,8 @@ import Testing
                     timeWindows: [], reminders: [], checkIns: []),
                 .init(
                     applicableDaysOfWeekBitmask: 65, checkInCooldownDays: 2, checkInTypeRaw: "letterGrade",
-                    createdAt: added, frequencyPerWeek: 3, name: "Read \"slowly\", daily", order: 0, uuid: ids[1],
+                    createdAt: added, frequencyPerWeek: 3, lowestCounting: "B", name: "Read \"slowly\", daily",
+                    order: 0, uuid: ids[1], valueMeanings: ["A": "A chapter, \"slowly\"", "😄": "Any, with tea"],
                     timeWindows: [0, 1],
                     reminders: [
                         .init(

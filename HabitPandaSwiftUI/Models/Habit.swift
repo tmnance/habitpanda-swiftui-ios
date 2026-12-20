@@ -31,6 +31,20 @@ extension Habit {
         return CheckInType.getFromRawValue(checkInTypeRaw)
     }
 
+    var whatCounts: WhatCounts {
+        WhatCounts(type: checkInType, lowest: lowestCounting)
+    }
+
+    /// What earns a grade or mood, in the owner's words, or nil when they left it out.
+    func meaning(of value: String) -> String? {
+        valueMeanings?[value]
+    }
+
+    /// Whether any value the habit offers has a line, which turns its values into rows where one is chosen.
+    var hasMeanings: Bool {
+        checkInType.asksForValue && checkInType.options.contains { meaning(of: $0) != nil }
+    }
+
     /// The habit's time windows in their order.
     var orderedTimeWindows: [TimeWindow] {
         (timeWindows ?? []).sorted { ($0.order ?? 0) < ($1.order ?? 0) }
