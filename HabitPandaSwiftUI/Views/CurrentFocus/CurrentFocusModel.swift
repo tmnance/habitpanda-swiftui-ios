@@ -101,23 +101,24 @@ final class CurrentFocusModel {
     /// finished before, which isn't always one window back: wrapping up yesterday finishes all of yesterday at once.
     func finishUp() {
         guard let plan, let window = plan.window, let id = window.uuid else { return }
-        let before = store.getMostRecent()
-        store.markCompleted(timeWindowID: id, on: plan.day)
+        let before = store.getMostRecent(calendar: calendar)
+        store.markCompleted(timeWindowID: id, on: plan.day, calendar: calendar)
         rebuild(holdingWhatsDone: false)
         grid.toast = .done("Finished Up", plan.isForYesterday ? "Yesterday" : window.displayName) { [weak self] in
-            self?.store.restore(before)
-            self?.rebuild(holdingWhatsDone: false)
+            guard let self else { return }
+            store.restore(before, calendar: calendar)
+            rebuild(holdingWhatsDone: false)
         }
     }
 
     /// Goes back one window, at any time later in the day.
     func undoLastFinish() {
-        guard let entry = store.getMostRecent(),
+        guard let entry = store.getMostRecent(calendar: calendar),
             let undo = CurrentFocusPlan.undo(entry, timeWindows: timeWindows, calendar: calendar)
         else { return }
 
         if case .backTo(let previous, let day) = undo, let previousID = previous.uuid {
-            store.markCompleted(timeWindowID: previousID, on: day)
+            store.markCompleted(timeWindowID: previousID, on: day, calendar: calendar)
             rebuild(holdingWhatsDone: false)
             grid.toast = .undone("Back to \(previous.displayName).")
         } else {
@@ -134,7 +135,8 @@ final class CurrentFocusModel {
     private func rebuild(holdingWhatsDone holds: Bool) {
         guard let today = days.last?.date else { return }
         let fresh = CurrentFocusPlan(
-            timeWindows: timeWindows, habits: habits, checkIns: checkIns, mostRecent: store.getMostRecent(),
+            timeWindows: timeWindows, habits: habits, checkIns: checkIns,
+            mostRecent: store.getMostRecent(calendar: calendar),
             today: today, calendar: calendar)
         latest = fresh
         guard holds, let shown = plan, !shown.habits.isEmpty else {

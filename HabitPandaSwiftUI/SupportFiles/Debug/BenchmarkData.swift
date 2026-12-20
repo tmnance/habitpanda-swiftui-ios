@@ -221,7 +221,8 @@
                 if let lastWindow = dataset.timeWindows.last,
                     let yesterday = calendar.date(byAdding: .day, value: -1, to: today)
                 {
-                    MostRecentTimeWindowStore.shared.markCompleted(timeWindowID: lastWindow.uuid, on: yesterday)
+                    MostRecentTimeWindowStore.shared.markCompleted(
+                        timeWindowID: lastWindow.uuid, on: yesterday, calendar: calendar)
                 }
                 Logger(subsystem: "nyc.tmn.HabitPandaSwiftUI", category: "benchmark").notice(
                     """

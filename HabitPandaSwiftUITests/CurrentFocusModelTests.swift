@@ -42,7 +42,7 @@ import Testing
 
     /// Yesterday is finished, so Current Focus shows today's Morning.
     func finishYesterday() throws {
-        finished.markCompleted(timeWindowID: try #require(afternoon.uuid), on: yesterday)
+        finished.markCompleted(timeWindowID: try #require(afternoon.uuid), on: yesterday, calendar: calendar)
     }
 
     func load(_ habits: [Habit]) throws {
@@ -208,7 +208,7 @@ import Testing
 
     @Test func finishUpMovesOnAndItsUndoPutsBackWhatWasFinished() throws {
         try finishYesterday()
-        let before = finished.getMostRecent()
+        let before = finished.getMostRecent(calendar: calendar)
         try load([habit("Read")])
         #expect(model.plan?.window?.name == "Morning")
 
@@ -220,12 +220,12 @@ import Testing
         let undo = try #require(model.grid.toast?.undo)
         undo()
         #expect(model.plan?.window?.name == "Morning")
-        #expect(finished.getMostRecent() == before)
+        #expect(finished.getMostRecent(calendar: calendar) == before)
     }
 
     /// From today's first window, one back is yesterday's last.
     @Test func undoLastFinishGoesBackOneWindow() throws {
-        finished.markCompleted(timeWindowID: try #require(morning.uuid), on: today)
+        finished.markCompleted(timeWindowID: try #require(morning.uuid), on: today, calendar: calendar)
         try load([habit("Read")])
         #expect(model.plan?.window?.name == "Afternoon")
         #expect(model.plan?.canUndo == true)
@@ -233,7 +233,7 @@ import Testing
         model.undoLastFinish()
 
         #expect(model.grid.toast?.message == "Back to Afternoon.")
-        #expect(finished.getMostRecent()?.date == yesterday)
+        #expect(finished.getMostRecent(calendar: calendar)?.date == yesterday)
         #expect(model.plan?.window?.name == "Morning")
         #expect(model.plan?.canUndo == false)
     }

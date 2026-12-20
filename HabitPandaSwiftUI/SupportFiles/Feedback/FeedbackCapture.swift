@@ -115,7 +115,8 @@ final class FeedbackCapture: NSObject, UIGestureRecognizerDelegate {
         let context = [
             "## Screen\n\(Self.viewStack(of: window))",
             FeedbackAppState.text(
-                context: container.mainContext, mostRecent: MostRecentTimeWindowStore.shared.getMostRecent(),
+                context: container.mainContext,
+                mostRecent: MostRecentTimeWindowStore.shared.getMostRecent(calendar: .current),
                 now: .now, calendar: .current),
             "## Device\n\(Self.device(window))",
         ].joined(separator: "\n\n")
