@@ -8,7 +8,8 @@ struct HabitDetailsRecentDays: View {
 
     let habit: Habit
     let row: GridReport.Row
-    let days: [GridDay]
+    /// The last of the days the row holds.
+    let days: ArraySlice<GridDay>
     /// The day whose options are open, if it's one of these.
     let openDayOffset: Int?
     /// What the habit's stars just did, to play on today.
@@ -21,7 +22,7 @@ struct HabitDetailsRecentDays: View {
         ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 0) {
                 // With room for today's chip to clear the card's rounded corner.
-                HabitGridHeader(days: days, metrics: metrics, base: .card, topRoom: 8)
+                HabitGridHeader(days: Array(days), metrics: metrics, base: .card, topRoom: 8)
                 HStack(spacing: 0) {
                     ForEach(days) { day in
                         HabitGridCell(

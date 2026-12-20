@@ -10,7 +10,7 @@
 
 ## Decisions
 
-The owner took every recommendation on 2026-12-15, and the rest of this file follows them. Q1 to Q11 came before this file and are built into it. Q17 to Q20 came from judging the grid's wireframes, the same day, Q21 from the owner's use of the app, Q22 to Q24 from judging habit details' wireframes, Q25 and Q26 from the forms', and Q27 to Q29 from Current Focus's and the day options', all on 2026-12-15. Q30 to Q32 came from judging the smaller screens' wireframes, on 2026-12-17. Q33 to Q38 are about the look, so they're in `docs/THEME-GUIDELINES.md`. Q39, Q41, and Q49 to Q52 are from 2026-12-20, the last five from judging a priority's marks.
+The owner took every recommendation on 2026-12-15, and the rest of this file follows them. Q1 to Q11 came before this file and are built into it. Q17 to Q20 came from judging the grid's wireframes, the same day, Q21 from the owner's use of the app, Q22 to Q24 from judging habit details' wireframes, Q25 and Q26 from the forms', and Q27 to Q29 from Current Focus's and the day options', all on 2026-12-15. Q30 to Q32 came from judging the smaller screens' wireframes, on 2026-12-17. Q33 to Q38 are about the look, so they're in `docs/THEME-GUIDELINES.md`. Q39, Q41, Q45, Q46, Q48, and Q49 to Q52 are from 2026-12-20: Q45, Q46, and Q48 from judging a longer view of a habit's history, and Q41 and the last four from judging a priority's marks.
 
 | # | Question | Decided | Not chosen |
 | :---- | :---- | :---- | :---- |
@@ -37,6 +37,9 @@ The owner took every recommendation on 2026-12-15, and the rest of this file fol
 | **Q32** | How does Contact Us reach the owner? | Through the website: its home page, as now, until the site has a contact page (the owner, 2026-12-17) | A new email |
 | **Q39** | Can a habit say what each grade or mood means? | Yes: one line for each, all optional, shown beside the grade or mood wherever one is chosen | One note for the whole habit; nothing |
 | **Q41** | How many habits can be today's priorities? | As many as the owner likes. Each is set for today alone, by hand | Up to three |
+| **Q45** | Where does a habit's longer history go on details? | In a card of its own, right under Recent Days. All Check-Ins stays a list | Under the chart; in place of All Check-Ins' list |
+| **Q46** | When does its week start? | On the iPhone's first day of the week | Always Sunday; always Monday |
+| **Q48** | When does it first show? | From the first check-in | Once there's a month of them |
 | **Q49** | How long does a priority's mark stay? | Until midnight, done or not. Once it's done it changes, so the two differ | It goes once it's done |
 | **Q50** | Does a past day show that it was a priority? | Yes, faintly | Only today does |
 | **Q51** | Does Current Focus show it? | Yes, on the habit's ring, as the grid does | Only the grid |
@@ -179,9 +182,10 @@ One page, without tabs (Q13).
 * Edit.
 
 **Arrangement:** chosen by the owner from five wireframes on 2026-12-15 (Grouped List).
-* The system's grouped list, with a card for each part below. Last 7 Days, Recent Days, and Reminders have a heading above their card.
+* The system's grouped list, with a card for each part below. Last 7 Days, Recent Days, By Month, and Reminders have a heading above their card.
 * The name is above the first card, and takes a second line when it needs one. Its time windows are under it. Once the name scrolls away, the top bar shows it.
 * Recent Days is the grid's strip, with today at the right edge. At the default text size 7 whole days show, the ones the progress counts.
+* By Month was chosen from three drawings on 2026-12-20 (Month). The others, six months of small squares and a bar a week, were only to look at. Built.
 * All Check-Ins and Delete Habit are each in a card of their own, and the space above Delete Habit is larger.
 * Built, as a scrolling page of cards in the grouped list's shape. Check In and a value record at once, with Undo, and Day Options and Change open the grid's day options. The recent days are the grid's cells, with its taps. Last 7 Days says "4 of 5" and "3 the week before", over the chart, or "B or better, 3 the week before" for a habit with a lowest grade. A reminder's row opens its form, which now has Remove Reminder. All Check-Ins opens the history, a screen of its own.
 
@@ -192,9 +196,13 @@ One page, without tabs (Q13).
    * Grade or mood: the five values in a row, with today's marked, and Day Options under them (Q22). With a line on what any of them means, a row for each, as in the day's options (Q39).
 2. **Progress:** the last 7 days against the target, over time. The chart keeps its 14 days and its way back and forward. Its name says what it counts ("Last 7 days"), not "7-Day Rolling Sum".
 3. **Recent days:** the habit's own days, with the grid's cells and the grid's taps, so a past day is filled in here as it is there.
-4. **Reminders:** each reminder's time and days. Tap one to change it. Add Reminder.
-5. **All check-ins:** the count, and the way to the full history.
-6. **Delete Habit:** at the end of the page, visible without opening Edit. It asks first.
+4. **By Month:** one calendar month of the habit's days, with the grid's marks and the grid's taps, so a day from long ago is fixed here too (Q45). It's there from the first check-in (Q48).
+   * The month's name is at the top, with a way back as far as the first check-in's month and forward as far as this one.
+   * Every week is whole, so the first and the last can hold days of the months beside it, with their numbers in gray. Days after today have a number and no mark.
+   * Each week ends with how many count toward the target, and the target is under the weeks: "The target is 5 a week, B or better." A week before the first check-in, or after today, has no count.
+5. **Reminders:** each reminder's time and days. Tap one to change it. Add Reminder.
+6. **All check-ins:** the count, and the way to the full history.
+7. **Delete Habit:** at the end of the page, visible without opening Edit. It asks first.
 
 **States**
 * **Never checked in:** progress says there's nothing to show yet, without a chart; Check In, or the values, are still first.
@@ -205,9 +213,9 @@ One page, without tabs (Q13).
 * **No reminders:** Add Reminder and one line on what a reminder does.
 * **Notifications off for the app:** the reminders stay listed, with a line that they won't arrive and a button to the iPhone's settings.
 
-**Large text:** one column. At the accessibility sizes the buttons stack and the five values take two lines. Recent Days shows 5 whole days at the largest standard size, and 2 at the largest accessibility size. Days of a reminder are words ("Weekdays", "Mon, Wed, Fri") that wrap. Built.
+**Large text:** one column. At the accessibility sizes the buttons stack and the five values take two lines. Recent Days shows 5 whole days at the largest standard size, and 2 at the largest accessibility size. By Month has a row a week at the accessibility sizes, the latest first ("This week", "Dec 6 to 12", each over "4 of 5"), and a row opens its days in place. Days of a reminder are words ("Weekdays", "Mon, Wed, Fri") that wrap. Built.
 
-**VoiceOver:** the values are read as in Day Options, with today's as selected. The chart has a one-sentence summary ("5 in the last 7 days, target 5, up from 3 the week before"), which names the lowest that counts, and can be explored by day. A reminder reads as "7 AM, every day", with Edit and Remove as actions.
+**VoiceOver:** the values are read as in Day Options, with today's as selected. The chart has a one-sentence summary ("5 in the last 7 days, target 5, up from 3 the week before"), which names the lowest that counts, and can be explored by day. In By Month each day reads as a grid cell does, and each count says its week: "Dec 6 to 12, 4 of 5". A reminder reads as "7 AM, every day", with Edit and Remove as actions.
 
 ### All Check-Ins
 
@@ -414,7 +422,7 @@ A later check-in the same day ends a day off, and Undo of that check-in brings t
 ### 6. See How a Habit Is Going
 
 1. The grid already says how it stands: the days and the progress.
-2. Tap the name for the trend, the recent days, and the history.
+2. Tap the name for the trend, the recent days, a month at a time, and the history.
 
 ### 7. Add the First Habit
 
@@ -558,6 +566,7 @@ In the order they'd be noticed. Anything not listed stays.
 18. A reminder can be answered without opening the app, and it leaves Notification Center once its day is done. Built.
 19. Current Focus leaves yesterday once today has a check-in or a day off. Built.
 20. A habit can be one of today's priorities, with stars on its cell (Q41, Q49 to Q52), and one notification at 8 PM for any still open. Built.
+21. Details shows a month at a time, with each week's count (Q45, Q46, Q48). Built.
 
 ## What the Grid's Wireframes Were Scored On
 
@@ -588,7 +597,7 @@ Five were drawn on 2026-12-15, and Grouped List was chosen. It passes all ten. T
 | 4 | The 7 days progress counts | In view together, at the default size |
 | 5 | The trend | 14 days, and a way back |
 | 6 | A past day | The grid's cells and taps |
-| 7 | Order | Today, progress, days, reminders, history, delete |
+| 7 | Order | Today, progress, days, the month, reminders, history, delete |
 | 8 | Delete Habit | On the page, away from anything tapped daily |
 | 9 | The largest text | Stacked; nothing cut or squashed |
 | 10 | Touch | Every control at least 44 × 44, and 8 apart |

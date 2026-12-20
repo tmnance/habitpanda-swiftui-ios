@@ -144,6 +144,9 @@ SF Rounded, for everything the app draws itself: titles, names, numbers, buttons
 | A habit's name as a page's title, and the large count beside the chart ("4 of 5") | Title | Bold |
 | "No Habits Yet" | Title 2 | Bold |
 | A day's number above its column | Body | Semibold |
+| A month's name on details | Title 3 | Bold |
+| A day's number, a weekday's letter, and "Week" in a month | Caption | Regular, with today's number in bold |
+| A week's count in a month | Subheadline | Semibold |
 | A grade's letter in a cell | Body | Regular |
 | A grade's letter on a value button or a tile | Title 2 | Bold |
 | A grade's letter in a row with its line | Title 3 | Bold, with the line in Subheadline |
@@ -184,11 +187,12 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | A past day | The middle star alone, filled with past priority |
 
 * **As one is set,** the stars spring in one after another, and five small sparkles leave the middle one. **As it's done,** they spring in filled, the mark swells and settles, and twelve stars and sparkles fly out over the cells beside it. Each takes 0.8 seconds. Set off in the day's options, it waits 0.3 seconds for the sheet to close. With Reduce Motion, new stars fade in and nothing else moves.
+* **In a month on details** a day is its number over its mark, at 85 percent of the grid's size, stars included, with a hairline above each week. Today has today's fill, with the two lower corners rounded, and a bold number. A number is in the text color, or in the small text color for a day of the month before or after. A weekend has no fill. At the accessibility sizes the marks are the grid's size, one to a row.
 * **They grow with the cell,** and stay clear of the ring at every text size.
 
 * **A weekend's column** has the weekend's fill, top to bottom, with square corners, in Recent Days too.
 * **Today's column** has today's fill, and its date is "Today" over its number, in bold on a filled chip.
-* **The same marks are used everywhere:** in Recent Days on details, on a tile in the day's options, beside a check-in on All Check-Ins, and in a toast.
+* **The same marks are used everywhere:** in Recent Days and By Month on details, on a tile in the day's options, beside a check-in on All Check-Ins, and in a toast.
 * **The day's answer among the tiles** is a tile filled with done, filled, with a ring around it. Among the values on details it's a filled value button.
 
 ### Buttons and Controls
@@ -203,6 +207,7 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | The other top bar buttons, and the tab bar | The system's, with the tint on the selected tab |
 | A day's chip, and a time of day's, on the forms | A capsule 44 high: a control border when unchosen, filled with the main button's color when chosen. Seven days fit a line at the default text size, as circles, and take two at the largest standard size |
 | The stepper, on the habit form | A capsule in a control's fill, its halves 50 × 44 with a line between them, and larger with the text. The system's is smaller, and stays small |
+| A step back or forward in time, on the chart and in a month | A chevron in the text color on a circle of a control's fill, 34 across with a 44 square to touch, and at most 60 across as the text grows |
 | A value button, on details | A rounded rectangle with a control border; today's is filled with done, filled |
 | A tile, in the day's options | A rounded rectangle in the card's color with a hairline border, 86 high |
 | Make Priority and Remove Priority, in today's options | A tile across the sheet, as Day Off is for a grade, with a star or a struck-out star in the text color |

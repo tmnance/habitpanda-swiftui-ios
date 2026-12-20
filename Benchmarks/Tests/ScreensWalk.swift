@@ -77,12 +77,14 @@ final class ScreensWalk: XCTestCase {
         closeSheet()
         app.swipeUp()
         capture("05b-details-lower")
-        // At the larger sizes, the recent days are between the chart and the reminders.
-        let reminders = app.staticTexts["Reminders"]
-        for _ in 0..<6 where reminders.frame.minY > app.frame.maxY * 0.8 {
-            app.swipeUp(velocity: .slow)
+        // At the larger sizes, the recent days and the month are each a screen of their own, above the next heading.
+        for (next, name) in [("By Month", "05c-details-recent-days"), ("Reminders", "05d-details-by-month")] {
+            let heading = app.staticTexts[next]
+            for _ in 0..<8 where heading.frame.minY > app.frame.maxY * 0.8 {
+                app.swipeUp(velocity: .slow)
+            }
+            capture(name)
         }
-        capture("05c-details-recent-days")
         let deleteHabit = app.buttons["Delete Habit"]
         scroll(to: deleteHabit)
         capture("10-details-reminders")
@@ -281,7 +283,7 @@ final class ScreensWalk: XCTestCase {
     /// Swipes up until `element` can be tapped, as for what's at the end of a page.
     private func scroll(to element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "\(element)")
-        for _ in 0..<8 where !element.isHittable {
+        for _ in 0..<10 where !element.isHittable {
             app.swipeUp()
         }
         XCTAssertTrue(element.isHittable, "\(element) is in view")

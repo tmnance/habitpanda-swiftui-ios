@@ -104,6 +104,17 @@ struct TileButtonStyle: ButtonStyle {
     }
 }
 
+/// A step back or forward through time, on the chart and in a month: a chevron on a round control's fill, drawn about 34 round, with at least 44 square to touch.
+struct RoundButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        RoundButton(configuration: configuration)
+    }
+}
+
+extension ButtonStyle where Self == RoundButtonStyle {
+    static var round: RoundButtonStyle { RoundButtonStyle() }
+}
+
 extension ButtonStyle where Self == TileButtonStyle {
     static func tile(isAnswer: Bool) -> TileButtonStyle { TileButtonStyle(isAnswer: isAnswer) }
 }
@@ -273,6 +284,28 @@ private struct Chip: View {
         .buttonStyle(Pressable())
         .opacity(isEnabled ? 1 : Theme.disabledOpacity)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+private struct RoundButton: View {
+    @Environment(\.isEnabled) private var isEnabled
+    @ScaledMetric(relativeTo: .subheadline) private var scaledSize: CGFloat = 34
+
+    let configuration: ButtonStyleConfiguration
+
+    /// It grows with the text as far as 60, where it's in the same proportion to the theme's buttons, 88 high, as it
+    /// is at the default size, beside 50.
+    private var size: CGFloat { min(scaledSize, 60) }
+
+    var body: some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.text)
+            .frame(width: size, height: size)
+            .background(.controlFill, in: .circle)
+            .frame(minWidth: Constants.minTappableDimension, minHeight: Constants.minTappableDimension)
+            .contentShape(.rect)
+            .opacity(isEnabled ? (configuration.isPressed ? Theme.pressedOpacity : 1) : Theme.disabledOpacity)
     }
 }
 

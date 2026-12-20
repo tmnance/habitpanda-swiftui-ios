@@ -5,13 +5,13 @@ import SwiftUI
 /// way the drawn cells do, so each size follows the body text's point size from one drawn size to the next.
 struct GridMetrics: Hashable {
     /// A day's column, and a cell, wide by high. Never under 44 either way, the least a finger needs.
-    let cellWidth: CGFloat
-    let cellHeight: CGFloat
+    private(set) var cellWidth: CGFloat
+    private(set) var cellHeight: CGFloat
     /// The box a past day's mark is drawn in.
-    let mark: CGFloat
+    private(set) var mark: CGFloat
     /// Today's ring, and the disc under today's mark.
-    let disc: CGFloat
-    let dot: CGFloat
+    private(set) var disc: CGFloat
+    private(set) var dot: CGFloat
     /// A tile's least height in the day's options. At the accessibility sizes a tile is a row.
     let tile: CGFloat
     /// A row's least height, such as Day Off's under a grade or mood habit's values.
@@ -43,6 +43,17 @@ struct GridMetrics: Hashable {
         dot = scaled(\.dot)
         tile = scaled(\.tile)
         row = scaled(\.row)
+    }
+
+    /// The marks' sizes in a month on habit details, whose cells hold a number over the mark: a little smaller, and
+    /// with a priority's stars inside a column a seventh of the card wide.
+    var inMonth: GridMetrics {
+        var metrics = self
+        metrics.cellWidth = min(cellWidth * 0.85, 44)
+        metrics.cellHeight = cellHeight * 0.85
+        metrics.mark = (mark * 0.85).rounded()
+        metrics.disc = (disc * 0.85).rounded()
+        return metrics
     }
 
     /// The body text's point size at each text size, the iPhone's own.

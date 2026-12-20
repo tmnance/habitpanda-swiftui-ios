@@ -98,6 +98,14 @@ import Testing
         #expect(grid.toast?.title == "Couldn't Load")
         #expect(grid.toast?.tone == .error)
         #expect(grid.report.row(for: shown).cell(6) == before)
+
+        // Nor does it take the days of another month, which habit details reads back to: the marks are still the ones
+        // of the days before, so the page has to stay on them.
+        let back = GridDay.days(from: calendar.adding(days: -60, to: today), through: today, calendar: calendar)
+        #expect(!grid.load(habits: [habit], days: back, context: store.context))
+        #expect(grid.report.dayCount == 7)
+        #expect(grid.load(habits: [shown], days: back, context: healthy.context))
+        #expect(grid.report.dayCount == 61)
     }
 
     @Test func aFeedbackNoteSaysTheStoreCouldntBeRead() throws {

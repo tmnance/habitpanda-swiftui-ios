@@ -80,7 +80,8 @@ import UIKit
         grid.load(habits: [habit], days: days, context: store.context)
         return try Picture(
             of: HabitDetailsRecentDays(
-                habit: habit, row: grid.report.row(for: habit), days: days, openDayOffset: nil, effect: nil, grid: grid
+                habit: habit, row: grid.report.row(for: habit), days: days[...], openDayOffset: nil, effect: nil,
+                grid: grid
             )
             .background(.card, in: .rect(cornerRadius: 26))
             .clipShape(.rect(cornerRadius: 26))

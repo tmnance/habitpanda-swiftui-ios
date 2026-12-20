@@ -9,10 +9,11 @@ import Combine
 import SwiftData
 import SwiftUI
 
-/// One habit, on one page of cards: today, the last 7 days against its target, its recent days, its reminders, the
-/// way to its whole history, and Delete Habit at the end. Its name is above the first card, and the top bar shows it
-/// once it scrolls away. A `HabitGridModel` of its own reads the habit's recent days, so today's buttons, the recent
-/// days, and the day's options work as the grid's do, and their toasts show here.
+/// One habit, on one page of cards: today, the last 7 days against its target, its recent days, a month at a time from
+/// its first check-in on, its reminders, the way to its whole history, and Delete Habit at the end. Its name is above
+/// the first card, and the top bar shows it once it scrolls away. A `HabitGridModel` of its own reads the habit's days,
+/// back to the recent days' first or the shown month's, so today's buttons, the days, and a day's options work as the
+/// grid's do, and their toasts show here.
 struct HabitDetailsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(Router.self) private var router
@@ -23,7 +24,11 @@ struct HabitDetailsView: View {
     let showsReminders: Bool
 
     @State private var grid: HabitGridModel
-    @State private var today = Date.today
+    @State private var today: Date
+    /// The month By Month shows.
+    @State private var month: HabitMonth
+    /// Every day read, through today: the recent days are the last of them.
+    @State private var days: [GridDay]
     @State private var isEditHabitViewPresented = false
     @State private var isDeleteAlertPresented = false
     @State private var checkInCount: Int?
@@ -34,21 +39,29 @@ struct HabitDetailsView: View {
     @State private var hasShownReminders = false
 
     /// How many days the recent days go back: the grid's.
-    private static let dayCount = HabitListView.daysToDisplay
+    private static let recentDayCount = HabitListView.daysToDisplay
 
     init(habit: Habit, showsReminders: Bool = false) {
         self.habit = habit
         self.showsReminders = showsReminders
         _grid = State(initialValue: HabitGridModel(only: habit))
+        let today = Date.today
+        let month = HabitMonth(containing: today, calendar: .current)
+        _today = State(initialValue: today)
+        _month = State(initialValue: month)
+        _days = State(initialValue: Self.days(through: today, showing: month))
     }
 
-    private var days: [GridDay] {
-        let start = Calendar.current.date(byAdding: .day, value: -(Self.dayCount - 1), to: today) ?? today
-        return GridDay.days(from: start, through: today, calendar: .current)
+    /// The recent days, and those back to the first of the shown month's weeks when that's earlier.
+    private static func days(through today: Date, showing month: HabitMonth) -> [GridDay] {
+        let calendar = Calendar.current
+        let recent = calendar.date(byAdding: .day, value: -(recentDayCount - 1), to: today) ?? today
+        return GridDay.days(
+            from: min(recent, month.firstDay(calendar: calendar)), through: today, calendar: calendar,
+            firstOfStrip: recent)
     }
 
     var body: some View {
-        let days = days
         let row = grid.report.row(for: habit)
         ScrollViewReader { proxy in
             ScrollView {
@@ -67,8 +80,17 @@ struct HabitDetailsView: View {
                     heading("Recent Days")
                     card(padded: false) {
                         HabitDetailsRecentDays(
-                            habit: habit, row: row, days: days, openDayOffset: grid.openDay?.day.offset,
-                            effect: grid.effect(on: habit), grid: grid)
+                            habit: habit, row: row, days: days.suffix(Self.recentDayCount),
+                            openDayOffset: grid.openDay?.day.offset, effect: grid.effect(on: habit), grid: grid)
+                    }
+                    if habit.firstCheckInDate != nil {
+                        heading("By Month")
+                        card(padded: false) {
+                            HabitDetailsMonth(
+                                habit: habit, row: row, month: month, days: days,
+                                openDayOffset: grid.openDay?.day.offset, effect: grid.effect(on: habit), grid: grid,
+                                show: show)
+                        }
                     }
                     heading("Reminders")
                         .id(Self.remindersID)
@@ -119,7 +141,7 @@ struct HabitDetailsView: View {
         }
         .modifier(DetailsDayCloser(grid: grid))
         // An edit can change the habit's type and its days.
-        .sheet(isPresented: $isEditHabitViewPresented, onDismiss: load) {
+        .sheet(isPresented: $isEditHabitViewPresented, onDismiss: { load() }) {
             HabitAddEditView(habitToEdit: habit)
         }
         .alert("Delete “\(habit.name)”?", isPresented: $isDeleteAlertPresented) {
@@ -129,10 +151,15 @@ struct HabitDetailsView: View {
             Text(deleteMessage)
         }
         .onNewDay {
+            // A month on show stays, unless it was today's and today is now in the next.
+            let wasThisMonth = month == HabitMonth(containing: today, calendar: .current)
             today = .today
+            if wasThisMonth {
+                month = HabitMonth(containing: today, calendar: .current)
+            }
             load()
         }
-        .onReminderAnswered(perform: load)
+        .onReminderAnswered { load() }
         // Every action on the page saves, and the count follows.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
             countCheckIns()
@@ -230,11 +257,26 @@ struct HabitDetailsView: View {
         .buttonStyle(.row)
     }
 
-    /// Reads the recent days, and how many check-ins the habit has: on appear, as after its history was open, on a new
-    /// day, and after an edit. After an action on the page, the grid reads its days again itself, and the save recounts.
-    private func load() {
-        grid.load(habits: [habit], days: days, context: modelContext)
+    /// Reads the days, and how many check-ins the habit has: on appear, as after its history was open, on a new day,
+    /// after an edit, and for another month. After an action on the page, the grid reads its days again itself, and the
+    /// save recounts. Returns whether the days could be read.
+    @discardableResult
+    private func load() -> Bool {
+        days = Self.days(through: today, showing: month)
+        let isRead = grid.load(habits: [habit], days: days, context: modelContext)
         countCheckIns()
+        return isRead
+    }
+
+    /// Shows another month. When its days can't be read the page stays on the one it showed, whose marks it still has,
+    /// and the toast says so.
+    private func show(_ other: HabitMonth) {
+        let shown = month
+        month = other
+        if !load() {
+            month = shown
+            load()
+        }
     }
 
     private func countCheckIns() {

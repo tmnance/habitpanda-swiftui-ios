@@ -43,13 +43,15 @@ final class HabitGridModel {
 
     /// Loads the check-ins from the first day shown on and builds the report from them: on appear, when the habits
     /// or the days change, after an edit, and after each action here. Where each habit starts comes with the habit.
-    func load(habits: [Habit], days: [GridDay], context: ModelContext) {
+    /// Returns whether they could be read: when not, the report is still the one of the days before.
+    @discardableResult
+    func load(habits: [Habit], days: [GridDay], context: ModelContext) -> Bool {
         self.habits = habits
         if self.days != days {
             self.days = days
             keepOpenDayOnItsDate()
         }
-        reload(context: context)
+        return reload(context: context)
     }
 
     /// On a new day every date moves one column back. The options stay open on the same date, or close if it's no
@@ -64,8 +66,9 @@ final class HabitGridModel {
     }
 
     /// When the check-ins can't be read, the grid keeps what it showed and says so, rather than show none.
-    private func reload(context: ModelContext, afterAdding: Bool = false) {
-        guard let start = days.first?.date else { return }
+    @discardableResult
+    private func reload(context: ModelContext, afterAdding: Bool = false) -> Bool {
+        guard let start = days.first?.date else { return false }
         let checkIns: [CheckIn]
         do {
             checkIns =
@@ -73,11 +76,12 @@ final class HabitGridModel {
                 ?? CheckIn.forGrid(from: start, context: context)
         } catch {
             fail(.couldNotLoad(error))
-            return
+            return false
         }
         report = GridReport(
             habits: habits, checkIns: checkIns, startDate: start, dayCount: days.count, calendar: calendar)
         didRead?(checkIns, afterAdding)
+        return true
     }
 
     // MARK: - Taps

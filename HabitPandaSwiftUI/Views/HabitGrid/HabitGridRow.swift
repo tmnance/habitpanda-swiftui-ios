@@ -154,9 +154,6 @@ private struct HabitGridLine: View {
 
 /// One day of a habit, on the grid and among its recent days on details.
 struct HabitGridCell: View {
-    @Environment(\.modelContext) private var modelContext
-    @State private var isPressed = false
-
     let cell: GridReport.Cell
     let priority: GridReport.Priority?
     let day: GridDay
@@ -177,7 +174,33 @@ struct HabitGridCell: View {
             .overlay {
                 HabitDayMark(cell: cell, asToday: day.isToday, priority: priority, effect: effect, metrics: metrics)
             }
-            // Rectangles by name, here and below: a plain color takes the rounded shape of the card it's on.
+            .modifier(
+                DayTaps(
+                    cell: cell, priority: priority, day: day, isOpen: isOpen, habit: habit, habitName: habitName,
+                    grid: grid)
+            )
+            // A rectangle by name: a plain color takes the rounded shape of the card it's on.
+            .background(day.background, in: .rect)
+    }
+}
+
+/// What a day's mark does wherever a whole day is shown, on the grid and in a month on details: a tap and a hold are the
+/// grid's, it shows when it's pressed and while its options are open, and VoiceOver reads it as one button.
+struct DayTaps: ViewModifier {
+    @Environment(\.modelContext) private var modelContext
+    @State private var isPressed = false
+
+    let cell: GridReport.Cell
+    let priority: GridReport.Priority?
+    let day: GridDay
+    let isOpen: Bool
+    let habit: Habit
+    let habitName: String
+    let grid: HabitGridModel
+
+    func body(content: Content) -> some View {
+        content
+            // A rectangle by name, as the column's fill is.
             .background(isPressed || isOpen ? Color.controlFill : .clear, in: .rect)
             .border(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), width: 2)
             .contentShape(.rect)
@@ -200,7 +223,6 @@ struct HabitGridCell: View {
             .accessibilityAction(named: "Day Options") {
                 grid.open(habit, on: day)
             }
-            .background(day.background, in: .rect)
     }
 }
 

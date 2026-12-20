@@ -23,8 +23,10 @@ struct GridDay: Equatable, Identifiable {
 
     var id: Int { offset }
 
-    /// The days from `start` through `today`, each at the start of the day.
-    static func days(from start: Date, through today: Date, calendar: Calendar) -> [GridDay] {
+    /// The days from `start` through `today`, each at the start of the day. `firstOfStrip` is the first one a strip of
+    /// days shows, when the strip starts after `start`.
+    static func days(from start: Date, through today: Date, calendar: Calendar, firstOfStrip: Date? = nil) -> [GridDay]
+    {
         let last = calendar.dateComponents([.day], from: start, to: today).day ?? 0
         guard last >= 0 else { return [] }
         let style = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone)
@@ -33,7 +35,7 @@ struct GridDay: Equatable, Identifiable {
             let isToday = offset == last
             let relative = isToday ? "Today, " : offset == last - 1 ? "Yesterday, " : ""
             let dayOfMonth = calendar.component(.day, from: date)
-            let namesMonth = !isToday && (dayOfMonth == 1 || offset == 0)
+            let namesMonth = !isToday && (dayOfMonth == 1 || date == firstOfStrip ?? start)
             return GridDay(
                 offset: offset,
                 date: date,

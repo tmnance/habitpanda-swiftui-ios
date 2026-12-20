@@ -115,6 +115,11 @@ struct GridReport {
             counted(days.dropLast(7).suffix(7))
         }
 
+        /// The same count for a span of the days shown, as a week of a month on habit details.
+        func progress(in offsets: ClosedRange<Int>) -> Int {
+            counted(days[offsets.clamped(to: 0...max(days.count - 1, 0))])
+        }
+
         private func counted(_ days: ArraySlice<Day>) -> Int {
             days.reduce(0) { total, day in
                 total
