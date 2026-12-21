@@ -56,10 +56,15 @@ struct HabitListCheckInGridView: View {
                                         )
                                     }
                                 } header: {
-                                    HabitGridHeader(days: days, metrics: metrics)
+                                    HabitGridHeader(
+                                        days: days, metrics: metrics, openDayOffset: grid.openDay?.day.offset)
                                 }
                             }
                             .frame(minHeight: geometry.size.height, alignment: .top)
+                            // Once, behind every row, so they run through each habit's line and on to the bottom.
+                            .background(alignment: .topLeading) {
+                                GridColumnFills(days: days, metrics: metrics)
+                            }
                             .id("checkInGrid")
                         }
                         .onAppear {

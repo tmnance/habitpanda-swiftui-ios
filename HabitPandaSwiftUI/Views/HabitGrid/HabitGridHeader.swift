@@ -2,10 +2,12 @@ import SwiftUI
 
 /// The dates above the columns: pinned on the grid while the rows scroll, and above a habit's recent days on details.
 /// Each is the weekday over the day's number, with the month in place of the weekday where one starts. Today's says
-/// "Today" on a filled chip.
+/// "Today" on a filled chip. The open day's date has the border its cell has, so it's plain which day is open.
 struct HabitGridHeader: View {
     let days: [GridDay]
     let metrics: GridMetrics
+    /// The day whose options are open, if it's one of these.
+    var openDayOffset: Int?
     /// What the dates are drawn on: the grid, or the card that holds a habit's recent days.
     var base: Color = .grid
     /// Room over the dates, which the columns' fills run through: none on the grid.
@@ -32,7 +34,8 @@ struct HabitGridHeader: View {
                 .frame(minHeight: Constants.minTappableDimension, maxHeight: .infinity)
                 // Today's column takes its fill below the chip. Named as a rectangle, since a plain color takes the
                 // rounded shape of the card it's on.
-                .background(day.isToday ? .clear : day.background, in: .rect)
+                .background(day.isToday ? .clear : day.fill.color, in: .rect)
+                .border(day.offset == openDayOffset ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), width: 2)
                 // The whole date, since the column shows only part of it.
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(day.title)

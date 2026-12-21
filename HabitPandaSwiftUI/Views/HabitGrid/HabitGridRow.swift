@@ -2,8 +2,10 @@ import SwiftData
 import SwiftUI
 
 /// A habit's row: its line, with the name, times of day, and progress, which stays in view while the days scroll
-/// sideways, above a cell for each day.
+/// sideways, above a cell for each day. The columns' fills are behind the rows, so they show through the line.
 struct HabitGridRow: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     let habit: Habit
     let row: GridReport.Row
     let days: [GridDay]
@@ -23,6 +25,9 @@ struct HabitGridRow: View {
         VStack(alignment: .leading, spacing: 0) {
             HabitGridLine(habit: habit, row: row, today: days.last, grid: grid)
                 .frame(width: visibleWidth, alignment: .leading)
+                // See-through, so the columns' fills carry on behind the name, faintly, and today's column runs from
+                // top to bottom. Solid with Reduce Transparency.
+                .background(.grid.opacity(reduceTransparency ? 1 : Theme.nameLineOpacity))
                 .visualEffect { content, proxy in
                     // The scroll view's left edge, from the line's own: the line moves there, within the row.
                     let scrolled = proxy.bounds(of: .scrollView)?.minX ?? 0
@@ -31,9 +36,9 @@ struct HabitGridRow: View {
             HStack(spacing: 0) {
                 ForEach(days) { day in
                     HabitGridCell(
-                        cell: row.cell(day.offset), priority: row.priority(day.offset), day: day,
-                        isOpen: day.offset == openDayOffset, effect: day.isToday ? effect : nil, metrics: metrics,
-                        habit: habit, habitName: name, grid: grid)
+                        cell: row.cell(day.offset), priority: row.priority(day.offset),
+                        isNotStarted: row.isNotStarted(day.offset), day: day, isOpen: day.offset == openDayOffset,
+                        effect: day.isToday ? effect : nil, metrics: metrics, habit: habit, habitName: name, grid: grid)
                 }
             }
         }
@@ -143,7 +148,7 @@ private struct HabitGridLine: View {
     private func spoken(progress: Double, target: HabitTarget, timeWindows: [TimeWindow]) -> String {
         var parts: [String] = []
         if let today {
-            parts.append("today \(row.cell(today.offset).spoken)")
+            parts.append("today \(row.cell(today.offset).spoken(isToday: true))")
             if row.priority(today.offset) != nil {
                 parts.append("priority")
             }
@@ -156,10 +161,13 @@ private struct HabitGridLine: View {
     }
 }
 
-/// One day of a habit, on the grid and among its recent days on details.
+/// One day of a habit, on the grid and among its recent days on details. Its column's fill is behind it, drawn once for
+/// the strip.
 struct HabitGridCell: View {
     let cell: GridReport.Cell
     let priority: GridReport.Priority?
+    /// Before the habit's first check-in, so it has the stripes.
+    let isNotStarted: Bool
     let day: GridDay
     let isOpen: Bool
     /// What the habit's stars just did, to play on this cell.
@@ -170,7 +178,7 @@ struct HabitGridCell: View {
     let grid: HabitGridModel
 
     var body: some View {
-        // The cell takes its column whatever its day shows. A day before the habit's first check-in shows nothing,
+        // The cell takes its column whatever its day shows. A day before the habit's first check-in shows no mark,
         // and a frame around nothing takes no room, so the row's later days would slide left, out from under their
         // dates.
         Color.clear
@@ -178,18 +186,22 @@ struct HabitGridCell: View {
             .overlay {
                 HabitDayMark(cell: cell, asToday: day.isToday, priority: priority, effect: effect, metrics: metrics)
             }
+            .background {
+                if isNotStarted {
+                    NotStartedStripes(column: day.offset).fill(.notStarted)
+                }
+            }
             .modifier(
                 DayTaps(
                     cell: cell, priority: priority, day: day, isOpen: isOpen, habit: habit, habitName: habitName,
                     grid: grid)
             )
-            // A rectangle by name: a plain color takes the rounded shape of the card it's on.
-            .background(day.background, in: .rect)
     }
 }
 
 /// What a day's mark does wherever a whole day is shown, on the grid and in a month on details: a tap and a hold are the
-/// grid's, it shows when it's pressed and while its options are open, and VoiceOver reads it as one button.
+/// grid's, it shows when it's pressed and while its options are open, with a control's fill and a border in the tint,
+/// and VoiceOver reads it as one button.
 struct DayTaps: ViewModifier {
     @Environment(\.modelContext) private var modelContext
     @State private var isPressed = false
@@ -206,7 +218,8 @@ struct DayTaps: ViewModifier {
         content
             // A rectangle by name, as the column's fill is.
             .background(isPressed || isOpen ? Color.controlFill : .clear, in: .rect)
-            .border(isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), width: 2)
+            // The fill alone is faint on a shaded day, so the border is what shows the press.
+            .border(isPressed || isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), width: 2)
             .contentShape(.rect)
             .onTapGesture {
                 grid.tap(habit, on: day, context: modelContext)
@@ -219,7 +232,9 @@ struct DayTaps: ViewModifier {
                 isPressed = pressing
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(habitName), \(day.spoken), \(cell.spoken)\(priority == nil ? "" : ", priority")")
+            .accessibilityLabel(
+                "\(habitName), \(day.spoken), \(cell.spoken(isToday: day.isToday))\(priority == nil ? "" : ", priority")"
+            )
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
                 grid.tap(habit, on: day, context: modelContext)

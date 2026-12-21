@@ -150,7 +150,7 @@ import UserNotifications
         try record([6, 7.5, nil, 8, 6.5, 7, 7.5], for: habit)
         let row = grid.report.row(for: habit)
         #expect(row.cell(6) == .number(7.5, unit: "hours"))
-        #expect(row.cell(6).spoken == "7.5 hours")
+        #expect(row.cell(6).spoken(isToday: true) == "7.5 hours")
         #expect(row.cell(2) == .empty)
         #expect(row.progress == 4)
         #expect(habit.target.progress(row.progress) == "4 of 5")

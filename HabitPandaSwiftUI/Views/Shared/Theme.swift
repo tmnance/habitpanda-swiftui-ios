@@ -15,6 +15,8 @@ enum Theme {
     static let disabledOpacity = 0.45
     /// A control while a finger is on it.
     static let pressedOpacity = 0.6
+    /// A habit's line on the grid is the grid's color at this opacity, over the columns' fills.
+    static let nameLineOpacity = 0.6
 
     /// A button's shape: a capsule, or at the accessibility text sizes, where its text takes several lines, a
     /// rounded rectangle with this corner.

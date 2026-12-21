@@ -21,18 +21,20 @@ struct GridReport {
         case number(Double, unit: String?)
         case dayOff
         case empty
-        /// A day before the habit's first check-in: nothing on a past day, and a ring today, as on any empty today.
+        /// A day before the habit's first check-in: stripes on a past day, and a ring today, as on any empty today.
         case beforeStart
 
-        /// How VoiceOver says it, after the habit and the day.
-        var spoken: String {
+        /// How VoiceOver says it, after the habit and the day. A past day before the first check-in wasn't started,
+        /// but today can still be checked in.
+        func spoken(isToday: Bool) -> String {
             switch self {
             case .done(let count): count > 1 ? "checked in \(count) times" : "checked in"
             case .missed(let count): count > 1 ? "missed \(count) times" : "missed"
             case .grade(let value), .mood(let value): value.isEmpty ? "checked in" : "rated \(value)"
             case .number(let amount, let unit): Amount.text(amount, unit: unit)
             case .dayOff: "day off"
-            case .empty, .beforeStart: "not checked in"
+            case .empty: "not checked in"
+            case .beforeStart: isToday ? "not checked in" : "not started"
             }
         }
 
@@ -134,10 +136,17 @@ struct GridReport {
             }
         }
 
-        /// A day before the habit's first check-in shows nothing.
+        /// A day before the habit's first check-in shows no mark.
         func isBeforeFirstCheckIn(_ offset: Int) -> Bool {
             guard let firstCheckInOffset else { return true }
             return offset < firstCheckInOffset
+        }
+
+        /// Whether the day has the stripes that say the habit hadn't started: a past day before its first check-in,
+        /// the days it skips included, with no star to show. Today keeps its ring, or its Z's, and a day the habit was
+        /// a priority keeps its star, which the stripes would fade. The last day shown is today.
+        func isNotStarted(_ offset: Int) -> Bool {
+            offset != days.count - 1 && cell(offset) == .beforeStart && priority(offset) == nil
         }
 
         func day(_ offset: Int) -> Day {

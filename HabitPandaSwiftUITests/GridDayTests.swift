@@ -26,6 +26,25 @@ import Testing
         #expect(days.last?.namesMonth == false)
     }
 
+    /// The weekend's columns have its fill and Tuesday's and Thursday's are shaded, so a cell lines up with its date with
+    /// no lines between them. Today's fill is today's, on any weekday.
+    @Test func eachColumnIsFilledByItsWeekday() {
+        // Sunday, March 1, through Sunday, March 8.
+        let days = days(from: calendar.day(2026, 3, 1), through: calendar.day(2026, 3, 8))
+        #expect(days.map(\.fill) == [.weekend, .plain, .shaded, .plain, .shaded, .plain, .weekend, .today])
+        let onATuesday = self.days(from: calendar.day(2026, 3, 1), through: calendar.day(2026, 3, 3))
+        #expect(onATuesday.map(\.fill) == [.weekend, .plain, .today])
+    }
+
+    /// The shaded days are the same whichever day the week starts on.
+    @Test func theShadedDaysDoNotMoveWithTheFirstWeekday() {
+        var mondayFirst = calendar
+        mondayFirst.firstWeekday = 2
+        let days = GridDay.days(
+            from: mondayFirst.day(2026, 3, 1), through: mondayFirst.day(2026, 3, 8), calendar: mondayFirst)
+        #expect(days.map(\.fill) == [.weekend, .plain, .shaded, .plain, .shaded, .plain, .weekend, .today])
+    }
+
     /// The heading and the number are the given calendar's day, whatever the time zone the tests run in.
     @Test func aDateIsTheCalendarsOwnDay() {
         var tokyo = Calendar(identifier: .gregorian)

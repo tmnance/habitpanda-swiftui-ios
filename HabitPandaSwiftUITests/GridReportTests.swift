@@ -199,12 +199,46 @@ import Testing
     }
 
     @Test func aCellIsSpoken() {
-        #expect(GridReport.Cell.done(1).spoken == "checked in")
-        #expect(GridReport.Cell.done(2).spoken == "checked in 2 times")
-        #expect(GridReport.Cell.missed(1).spoken == "missed")
-        #expect(GridReport.Cell.grade("B").spoken == "rated B")
-        #expect(GridReport.Cell.mood("").spoken == "checked in")
-        #expect(GridReport.Cell.beforeStart.spoken == "not checked in")
+        #expect(GridReport.Cell.done(1).spoken(isToday: false) == "checked in")
+        #expect(GridReport.Cell.done(2).spoken(isToday: false) == "checked in 2 times")
+        #expect(GridReport.Cell.missed(1).spoken(isToday: false) == "missed")
+        #expect(GridReport.Cell.grade("B").spoken(isToday: false) == "rated B")
+        #expect(GridReport.Cell.mood("").spoken(isToday: false) == "checked in")
+        #expect(GridReport.Cell.empty.spoken(isToday: false) == "not checked in")
+    }
+
+    /// The stripes go on every past day before the first check-in, and on every past day of a habit never checked in,
+    /// but not on today, which keeps its ring, nor under a past priority's star.
+    @Test func theStripesAreOnThePastDaysBeforeTheFirstCheckIn() {
+        let empty = [GridReport.Day](repeating: [:], count: 7)
+        let startsOnDay4 = GridReport.Row(days: empty, firstCheckInOffset: 4)
+        #expect((0..<7).filter(startsOnDay4.isNotStarted) == [0, 1, 2, 3])
+
+        let neverStarted = GridReport.Row(days: empty, firstCheckInOffset: nil)
+        #expect((0..<7).filter(neverStarted.isNotStarted) == [0, 1, 2, 3, 4, 5])
+
+        let wasAPriority = GridReport.Row(days: empty, firstCheckInOffset: nil, priorities: [2, 6])
+        #expect((0..<7).filter(wasAPriority.isNotStarted) == [0, 1, 3, 4, 5])
+
+        let startedBefore = GridReport.Row(days: empty, firstCheckInOffset: -3)
+        #expect((0..<7).filter(startedBefore.isNotStarted).isEmpty)
+    }
+
+    /// Before the first check-in, a weekday the habit skips isn't a day off, so the stripes run on through it. Today's
+    /// day off keeps its Z's.
+    @Test func theStripesRunThroughTheDaysTheHabitSkips() {
+        // Day 0 is a Sunday, and day 6, the last shown, a Saturday.
+        let weekdays = store.makeHabit(name: "Weekdays", activeDays: Array(1...5))
+        let row = report([weekdays]).row(for: weekdays)
+        #expect((0..<7).filter(row.isNotStarted) == [0, 1, 2, 3, 4, 5])
+        #expect(row.cell(6) == .dayOff)
+    }
+
+    /// A past day before the first check-in is spoken as its stripes show it, where it used to sound like a day missed.
+    /// Today can still be checked in.
+    @Test func aDayBeforeTheFirstCheckInIsNotStarted() {
+        #expect(GridReport.Cell.beforeStart.spoken(isToday: false) == "not started")
+        #expect(GridReport.Cell.beforeStart.spoken(isToday: true) == "not checked in")
     }
 
     /// Progress beside the target: every check-in of the last 7 days, today's included, but a day off and a miss.

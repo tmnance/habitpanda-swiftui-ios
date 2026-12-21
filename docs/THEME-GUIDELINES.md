@@ -1,6 +1,6 @@
 # HabitPanda Theme Guidelines
 
-**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, the toasts, Current Focus, with the grid's ring on each row and Finish Up floating above the tab bar, habit details, with its cards, today's values as tiles, and the chart, All Check-Ins, with a card a month and the grid's mark on each check-in, the habit form and the reminder form, with their chips and stepper, Settings, Backup, and Reorder Habits, as the system's grouped lists on the page's color, and the app icon. That's every screen. Admin, in debug builds only, keeps the system's look.
+**Status:** agreed by the owner on 2026-12-18. Built so far: the color roles, AccentColor, SF Rounded, the shared button and chip styles, the contrast test, the grid, with its marks and its sizes at every text size, the day's options, with their tiles, the toasts, Current Focus, with the grid's ring on each row and Finish Up floating above the tab bar, habit details, with its cards, today's values as tiles, and the chart, All Check-Ins, with a card a month and the grid's mark on each check-in, the habit form and the reminder form, with their chips and stepper, Settings, Backup, and Reorder Habits, as the system's grouped lists on the page's color, and the app icon. That's every screen. Admin, in debug builds only, keeps the system's look. On 2026-12-20 the grid's columns were redrawn from the old app's and built: Tuesday and Thursday shaded, the weekend in slate, each habit's line see-through, and stripes on the days before a habit's first check-in, chosen from three judging pages in `Design/Wireframes/`.
 
 **What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, type, shapes, and marks. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
 
@@ -19,6 +19,16 @@
 | **Q37** | How far does the rounded type go? | Everything the app draws itself. Chosen twice: left at this answer, then as the one strong like among eight typefaces | Rounded for titles, names, numbers, and buttons only; a step heavier; SF Pro for everything; New York for titles |
 | **Q38** | Does Bamboo take anything from Ledger, the other theme liked? | Nothing. No ruled cells and no typewriter numbers | Either, or both |
 | | Which theme? | Bamboo, from six | Ink, System, Quilt, Foil, and Ledger |
+| | How do the grid's days stay apart? | Alternating columns, as the old app had them, with each habit's line see-through so they run from top to bottom. Chosen 2026-12-20 | Lines between the cells |
+| **Q65** | Do the shaded columns run through the dates? | Yes, from the top | From the first habit down |
+| **Q66** | Which weekdays are shaded? | Tuesday and Thursday, as the old app had them, so the days beside a weekend aren't | Monday, Wednesday, and Friday |
+| **Q67** | Does Recent Days on details have the shades? | Yes, the same as the grid | Only a weekend's fill |
+| **Q68** | Does By Month shade its columns? | No, since a month reads by its weeks | The same weekdays' columns |
+| | How see-through is a habit's line? | The grid's color at 60 percent, as the old app's was | 75, 88, and 40 percent |
+| | What fills a weekend? | Slate, a cool gray apart from today's green, since the green tint before it was too close to today's column. Chosen after a review of the whole approach | The shade, with a bar under the date; teal; straw; the green tint, as before |
+| | How are the stripes before a first check-in drawn? | Rising to the right, 3.5 wide every 8, in the text color at 4 percent | Pinstripes, broad, or falling; at 7 or 11 percent; green; the hairline's color |
+| | How does a pressed cell show? | A control's fill, with a border in the tint, as an open day has | The fill alone, at 9 or 14 percent |
+| **Q69** | With Increase Contrast on, are the shades and stripes stronger? | Yes: the shade at 9 percent in light and 11 in dark, the stripes at 11 | The same either way |
 
 The app icon was chosen the same day, after four more pages of drawings: today's icon, redrawn in Bamboo's green. It's under "App Icon".
 
@@ -78,7 +88,9 @@ The panda's green on a pale green-gray page, with rounded type. Green means done
 | Small text | Dates, counts, footers, and a row's current choice | `#556259` | `#A2B0A4` |
 | Hairline | Between rows, in the grid and in a card | `#DCE4DA` | `#2A352C` |
 | Control border | An unchosen day, an unchosen grade, and Finish Up before it's filled | `#748378` | `#6E7D71` |
-| Weekend | A weekend's column on the grid, and in Recent Days on details | `#F2F6EF` | `#141B15` |
+| Weekend | A weekend's column on the grid, from its date down, and in Recent Days on details | `#EEF1F6` | `#1A2028` |
+| Shaded day | Tuesday's and Thursday's columns, the same way | The text at 5 percent, or 9 with Increase Contrast | The text at 7 percent, or 11 with Increase Contrast |
+| Not started | The stripes on a day before a habit's first check-in | The text at 4 percent, or 11 with Increase Contrast | The same |
 | Today's column | Today's cells, on the grid and on details | `#DDEEDD` | `#1D3323` |
 | Today's date | The chip behind "Today" above its column, and the text on it | `#1F6B3A`, `#FFFFFF` on it | `#7FD494`, `#0B1A0F` on it |
 | Tint | Text that acts, the selected tab, and the iPhone's own controls. It's the app's `AccentColor` | `#1F6B3A` | `#7FD494` |
@@ -88,7 +100,7 @@ The panda's green on a pale green-gray page, with rounded type. Green means done
 | Ring | Today, when it's empty | `#1F6B3A` | `#7FD494` |
 | Missed | A miss's cross, and today's miss mark | `#556259` | `#A2B0A4` |
 | Day off | The Z's | `#748378` | `#7C8B7F` |
-| Dot | An empty past day | `#748378` | `#6E7D71` |
+| Dot | An empty past day | `#748378` | `#6E7D71`, or `#7C8B7F` with Increase Contrast |
 | Check-in toast | Behind a check-in, a grade, or a mood, and the text on it | `#1F6B3A`, `#FFFFFF` on it | `#7FD494`, `#0B1A0F` on it |
 | Miss toast | Behind a miss or a removal, and the text on it. Neutral | `#2B352D`, `#FFFFFF` on it | `#E9F0E8`, `#17211A` on it |
 | Day off toast | Behind a day off, and the text on it | `#4B5A50`, `#FFFFFF` on it | `#B6C2B8`, `#17211A` on it |
@@ -97,7 +109,7 @@ The panda's green on a pale green-gray page, with rounded type. Green means done
 | Chart fill | Under the chart's line | `#DDEEDD` | `#1D3323` |
 | Priority | Inside the stars of a priority that's done, and what they throw out | `#FFC531` | `#FFD35C` |
 | Priority's edge | The line of today's stars, hollow or filled | `#8A5C00` | `#FFD35C` |
-| Past priority | The one star on a past day | `#748378` | `#6E7D71` |
+| Past priority | The one star on a past day | `#748378` | `#6E7D71`, or `#7C8B7F` with Increase Contrast |
 
 Two fills are mixed from roles, and aren't roles themselves:
 
@@ -106,9 +118,11 @@ Two fills are mixed from roles, and aren't roles themselves:
 | A tinted button's | The tint at 14 percent | `#E0EAE3` | `#26392A` |
 | A control's: the stepper and a segment | The text at 9 percent | `#EAEBEA` | `#2B332C` |
 
+A habit's line on the grid is the grid's color at 60 percent, over the columns' fills, so they carry on faintly behind the name and today's column runs from top to bottom. With Reduce Transparency it's solid.
+
 ### Contrast
 
-All 43 pairs checked on the judging page pass in light and in dark, and so do the seven added since: two for a swipe's button, and five for a priority's stars. The gold itself is too light to stand out on a light cell, so the stars' edge is what's held to the floor. The closest are a day off on today's column, at 3.3 to 1 in light and 3.8 in dark against a floor of 3, and a tinted button's words on its fill, at 5.3 in light against a floor of 4.5. The lowest text pair in dark is 6.9.
+All 43 pairs checked on the judging page pass in light and in dark, and so do the twenty added since: two for a swipe's button, five for a priority's stars, and thirteen for the shaded days and a habit's line. Each is checked again with Increase Contrast, where the shaded days are stronger. The gold itself is too light to stand out on a light cell, so the stars' edge is what's held to the floor. The closest are a dot or a past priority's star on a shaded day in Recent Days' card, at 3.2 to 1 in dark against a floor of 3, a day off on today's column, at 3.3 to 1 in light, and a tinted button's words on its fill, at 5.3 in light against a floor of 4.5. With Increase Contrast that dot and star take a lighter gray in dark, since on the stronger shade the usual one falls to 2.8; they're 3.4 there. The lowest text pair in dark is 6.1, small text on a shaded day in Recent Days' card, and 5.4 with Increase Contrast. Nothing is drawn on the stripes: a day with a star has none.
 
 The pairs the test holds, each as what's drawn on what:
 
@@ -122,6 +136,8 @@ The pairs the test holds, each as what's drawn on what:
   * White, as the iPhone draws it, on a swipe's button.
   * Text on a control's fill, on a card and on the page.
   * The text on each of the four toasts.
+  * Text and small text on a shaded day, and small text on one in a card.
+  * Text and small text on a habit's line, over today's column.
 * **Marks and borders, at 3 to 1**
   * The mark on today's done mark. Today's done mark on today's column, and on the page, where it's the day's answer among the tiles.
   * A past check on the grid, a weekend, and a card.
@@ -132,6 +148,7 @@ The pairs the test holds, each as what's drawn on what:
   * A control's border on a card and on the grid.
   * A priority's edge on today's column and on a card.
   * A past priority on the grid, a weekend, and a card.
+  * A past check, a miss, a day off, a dot, and a past priority on a shaded day, and a day off, a dot, and a past priority on one in a card.
 
 Two pairs weren't on the judging page and belong in the test. The cross on today's miss mark, which is the grid's color on the miss's gray, is 6.4 to 1 in light and 8.4 in dark. The text on the day's answer among the tiles, such as Check In or a mood's word, is 4.96 to 1 in light and 10.1 in dark: the judging page held its mark to 3 to 1, but its words are text.
 
@@ -180,7 +197,7 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | A number | The amount, in the text color | The amount on a filled capsule, in done, filled, as high as today's disc and at least as wide. Its digits are bold, about half the disc's height, in the color of text on it |
 | Day off | Three Z's, in day off | The same |
 | Empty | A dot, in the dot's color | A ring, in the ring's color. Its line is about a tenth of its width |
-| Before the first check-in | Nothing | A ring, as for any empty today, or a day off's Z's on a weekday the habit skips |
+| Before the first check-in | Stripes, unless it was a priority, whose star stands on the column alone | A ring, as for any empty today, or a day off's Z's on a weekday the habit skips |
 
 **A priority's stars** are added to any of these, and change none of them. They're drawn around the mark and take no room.
 
@@ -191,12 +208,13 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | A past day | The middle star alone, filled with past priority |
 
 * **As one is set,** the stars spring in one after another, and five small sparkles leave the middle one. **As it's done,** they spring in filled, the mark swells and settles, and twelve stars and sparkles fly out over the cells beside it. Each takes 0.8 seconds. Set off in the day's options, it waits 0.3 seconds for the sheet to close. With Reduce Motion, new stars fade in and nothing else moves.
-* **In a month on details** a day is its number over its mark, at 85 percent of the grid's size, stars included, with a hairline above each week. Today has today's fill, with the two lower corners rounded, and a bold number. A number is in the text color, or in the small text color for a day of the month before or after. A weekend has no fill. At the accessibility sizes the marks are the grid's size, one to a row.
+* **In a month on details** a day is its number over its mark, at 85 percent of the grid's size, stars included, with a hairline above each week. Today has today's fill, with the two lower corners rounded, and a bold number. A number is in the text color, or in the small text color for a day of the month before or after. A weekend has no fill, and no day is shaded (Q68). The days before the first check-in have the stripes, lined up from week to week. At the accessibility sizes the marks are the grid's size, one to a row.
 * **They grow with the cell,** and stay clear of the ring at every text size.
 
 * **An amount fits its cell.** From 1,000 it's in thousands, "8.4k", and from 10,000 with no decimal, "12k". Today's capsule hugs the number and stops 4 points short of the cell's width, and the number gets smaller before the capsule would outgrow it. The unit is never in a cell.
 
-* **A weekend's column** has the weekend's fill, top to bottom, with square corners, in Recent Days too.
+* **The columns' fills** run from the dates to the bottom, through each habit's line, with square corners, in Recent Days too: a weekend's has the weekend's fill, and Tuesday's and Thursday's are shaded, so a cell lines up with its date without lines between the days. The hairline between habits stays.
+* **Before a habit's first check-in** each past day has the stripes, rising to the right, 3.5 wide every 8, laid over the whole row, so they line up from day to day and read as one block. They're on the grid, in Recent Days, and in By Month, over the column's fill. Today never has them, and neither does a day with a past priority's star, which they'd fade.
 * **Today's column** has today's fill, and its date is "Today" over its number, in bold on a filled chip.
 * **The same marks are used everywhere:** in Recent Days and By Month on details, on a tile in the day's options, beside a check-in on All Check-Ins, and in a toast.
 * **The day's answer among the tiles** is a tile filled with done, filled, with a ring around it. Among the values on details it's a filled value button.
@@ -302,7 +320,7 @@ The icon is `HabitPandaSwiftUI/SupportFiles/AppIcon.icon`, an Icon Composer file
 ## To Confirm When Building
 
 1. **The top bar's title and the tab bar's labels in SF Rounded.** Confirmed: the title is set per screen, and the tab bar stays in SF Pro (see Type).
-2. **A pressed cell and a pressed row.** `docs/UX.md` asks that every control show when it's pressed. It wasn't drawn: a control's fill, the text at 9 percent, is the starting point. Built on the grid: a pressed cell and a pressed habit's line take a control's fill, and a day whose options are open keeps it, with a border in the tint.
+2. **A pressed cell and a pressed row.** `docs/UX.md` asks that every control show when it's pressed. It wasn't drawn: a control's fill, the text at 9 percent, is the starting point. Built on the grid: a pressed habit's line takes a control's fill, and a pressed cell takes it with a 2 point border in the tint, since the fill alone is faint on a shaded day. A day whose options are open keeps both, and its date has the border too.
 3. **The launch screen.** Built: the icon's panda, with its check box, in the middle of the grid's color, so the first screen comes up on the same background. No name is under it.
 4. **The largest accessibility size on the screens not drawn at it.** Built and checked on all of them: All Check-Ins, the habit form, the reminder form, Settings, Backup, and Reorder.
 5. **The colors on the iPhone itself,** in bright light and in a dark room. They've only been judged on a Mac's screen.

@@ -203,7 +203,8 @@ import Testing
     /// A plain weekday has no fill of its own, so the recent days show the card under them as the grid shows its own.
     @Test func aWeekdayShowsWhatIsUnderIt() {
         // Day 0 is a Sunday, and day 6, today, a Saturday.
-        #expect(days.map(\.background) == [.weekend, .clear, .clear, .clear, .clear, .clear, .todayColumn])
+        #expect(days.map(\.fill) == [.weekend, .plain, .shaded, .plain, .shaded, .plain, .today])
+        #expect(GridDay.Fill.plain.color == .clear)
     }
 
     /// Checking in from the page counts at once, in the last 7 days and in its words.

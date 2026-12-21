@@ -77,7 +77,7 @@ struct CurrentFocusRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(habit.name)
         .accessibilityValue(
-            "\(habit.target.progress(progress)) in the last 7 days, \(cell.spoken)\(priority == nil ? "" : ", priority")"
+            "\(habit.target.progress(progress)) in the last 7 days, \(cell.spoken(isToday: true))\(priority == nil ? "" : ", priority")"
         )
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("focusRow")

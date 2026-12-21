@@ -1,11 +1,13 @@
 import SwiftUI
 import Testing
+import UIKit
 
 @testable import HabitPandaSwiftUI
 
 /// Every pair `docs/THEME-GUIDELINES.md` lists under "Contrast": a role, against what it's drawn on, in light and in
-/// dark. Text needs 4.5 to 1 and a mark or border 3 to 1 (`docs/UX.md`), so a changed value that falls under its
-/// floor fails here. The colors are read from the asset catalog, as the app draws them.
+/// dark, and again with Increase Contrast, where the shaded days are stronger. Text needs 4.5 to 1 and a mark or border
+/// 3 to 1 (`docs/UX.md`), so a changed value that falls under its floor fails here. The colors are read from the asset
+/// catalog, as the app draws them.
 @Suite struct ThemeContrastTests {
     /// A color as it's drawn: a role, or a fill mixed from one over what's behind it.
     enum Swatch {
@@ -20,6 +22,15 @@ import Testing
         static func controlFill(on base: Color) -> Swatch {
             .mixed(.text, opacity: Theme.controlFillOpacity, over: .role(base))
         }
+
+        /// A shaded day's column, on the grid or on the card of a habit's recent days. The role holds its own
+        /// opacity.
+        static func shadedDay(on base: Color) -> Swatch {
+            .mixed(.shadedDay, opacity: 1, over: .role(base))
+        }
+
+        /// A habit's line on the grid, over today's column, the fill that shows through it most.
+        static let nameLine = mixed(.grid, opacity: Theme.nameLineOpacity, over: .role(.todayColumn))
     }
 
     struct Pair {
@@ -91,19 +102,55 @@ import Testing
         mark("A past priority's star on a weekend", .role(.pastPriority), on: .role(.weekend)),
         mark("A past priority's star on a card", .role(.pastPriority), on: .role(.card)),
         mark("A swipe's button on the page", .role(.deleteSwipe), on: .role(.page)),
+        text("Text on a shaded day", .role(.text), on: .shadedDay(on: .grid)),
+        text("Small text on a shaded day", .role(.smallText), on: .shadedDay(on: .grid)),
+        text("Small text on a shaded day, on a card", .role(.smallText), on: .shadedDay(on: .card)),
+        text("Text on a habit's line, over today's column", .role(.text), on: .nameLine),
+        text("Small text on a habit's line, over today's column", .role(.smallText), on: .nameLine),
+        mark("A past check on a shaded day", .role(.doneDrawn), on: .shadedDay(on: .grid)),
+        mark("A miss on a shaded day", .role(.missed), on: .shadedDay(on: .grid)),
+        mark("A day off on a shaded day", .role(.dayOff), on: .shadedDay(on: .grid)),
+        mark("A dot on a shaded day", .role(.dot), on: .shadedDay(on: .grid)),
+        mark("A past priority's star on a shaded day", .role(.pastPriority), on: .shadedDay(on: .grid)),
+        mark("A day off on a shaded day, on a card", .role(.dayOff), on: .shadedDay(on: .card)),
+        mark("A dot on a shaded day, on a card", .role(.dot), on: .shadedDay(on: .card)),
+        mark("A past priority's star on a shaded day, on a card", .role(.pastPriority), on: .shadedDay(on: .card)),
     ]
 
-    @Test func everyPairMeetsItsFloor() {
-        #expect(Self.pairs.count == 50)
+    @Test(arguments: [false, true]) func everyPairMeetsItsFloor(increasedContrast: Bool) {
+        #expect(Self.pairs.count == 63)
         for scheme in [ColorScheme.light, .dark] {
             for pair in Self.pairs {
-                let ratio = Self.contrast(Self.resolve(pair.drawn, in: scheme), Self.resolve(pair.on, in: scheme))
+                let ratio = Self.contrast(
+                    Self.resolve(pair.drawn, in: scheme, increasedContrast: increasedContrast),
+                    Self.resolve(pair.on, in: scheme, increasedContrast: increasedContrast))
                 #expect(
                     ratio >= pair.floor,
-                    "\(pair.name), in \(scheme == .dark ? "dark" : "light"): \(ratio.formatted(.number.precision(.fractionLength(2)))) to 1, under \(pair.floor)"
+                    "\(pair.name), in \(scheme == .dark ? "dark" : "light")\(increasedContrast ? " with Increase Contrast" : ""): \(ratio.formatted(.number.precision(.fractionLength(2)))) to 1, under \(pair.floor)"
                 )
             }
         }
+    }
+
+    /// With Increase Contrast, the shaded days and the stripes before a first check-in are stronger, and the dot and a
+    /// past priority's star lighter in dark, so they still stand out on the stronger shade. The values are read, so
+    /// the pairs above are checked against them.
+    @Test func increaseContrastStrengthensTheShadesAndStripes() {
+        for scheme in [ColorScheme.light, .dark] {
+            let opacity = { (color: Color, increased: Bool) in
+                Self.resolve(.role(color), in: scheme, increasedContrast: increased).opacity
+            }
+            #expect(opacity(.shadedDay, true) > opacity(.shadedDay, false))
+            #expect(opacity(.notStarted, true) > opacity(.notStarted, false))
+        }
+        for role in [Color.dot, .pastPriority] {
+            let dark = { (increased: Bool) in
+                Self.luminance(Self.resolve(.role(role), in: .dark, increasedContrast: increased))
+            }
+            #expect(dark(true) > dark(false))
+        }
+        // Read in dark, not as light.
+        #expect(Self.luminance(Self.resolve(.role(.grid), in: .dark, increasedContrast: true)) < 0.02)
     }
 
     /// The dark values are read, not the light ones twice, so the dark half of the pairs means something.
@@ -135,15 +182,25 @@ import Testing
 
     // MARK: - Contrast, as WCAG 2 defines it
 
-    static func resolve(_ swatch: Swatch, in scheme: ColorScheme) -> Color.Resolved {
+    /// With `increasedContrast`, a role is read through UIKit, whose traits can ask for Increase Contrast, where
+    /// SwiftUI's environment can't be told it.
+    static func resolve(_ swatch: Swatch, in scheme: ColorScheme, increasedContrast: Bool = false) -> Color.Resolved {
         var environment = EnvironmentValues()
         environment.colorScheme = scheme
+        let read = { (color: Color) -> Color.Resolved in
+            guard increasedContrast else { return color.resolve(in: environment) }
+            let traits = UITraitCollection { traits in
+                traits.userInterfaceStyle = scheme == .dark ? .dark : .light
+                traits.accessibilityContrast = .high
+            }
+            return Color(uiColor: UIColor(color).resolvedColor(with: traits)).resolve(in: environment)
+        }
         switch swatch {
         case .role(let color):
-            return color.resolve(in: environment)
+            return read(color)
         case .mixed(let color, let opacity, let base):
-            let top = color.resolve(in: environment)
-            let bottom = resolve(base, in: scheme)
+            let top = read(color)
+            let bottom = resolve(base, in: scheme, increasedContrast: increasedContrast)
             let alpha = Float(opacity) * top.opacity
             let blend = { (top: Float, bottom: Float) in top * alpha + bottom * (1 - alpha) }
             return Color.Resolved(

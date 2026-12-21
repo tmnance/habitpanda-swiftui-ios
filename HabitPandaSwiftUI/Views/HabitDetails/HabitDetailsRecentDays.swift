@@ -22,15 +22,18 @@ struct HabitDetailsRecentDays: View {
         ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 0) {
                 // With room for today's chip to clear the card's rounded corner.
-                HabitGridHeader(days: Array(days), metrics: metrics, base: .card, topRoom: 8)
+                HabitGridHeader(
+                    days: Array(days), metrics: metrics, openDayOffset: openDayOffset, base: .card, topRoom: 8)
                 HStack(spacing: 0) {
                     ForEach(days) { day in
                         HabitGridCell(
-                            cell: row.cell(day.offset), priority: row.priority(day.offset), day: day,
+                            cell: row.cell(day.offset), priority: row.priority(day.offset),
+                            isNotStarted: row.isNotStarted(day.offset), day: day,
                             isOpen: day.offset == openDayOffset, effect: day.isToday ? effect : nil,
                             metrics: metrics, habit: habit, habitName: name, grid: grid)
                     }
                 }
+                .background { GridColumnFills(days: Array(days), metrics: metrics) }
             }
         }
         .defaultScrollAnchor(.trailing)

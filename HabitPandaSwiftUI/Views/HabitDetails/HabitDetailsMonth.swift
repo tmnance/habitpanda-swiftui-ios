@@ -38,8 +38,8 @@ struct HabitDetailsMonth: View {
                 } else {
                     VStack(spacing: 0) {
                         weekdays
-                        ForEach(weeks) { week in
-                            weekLine(week, today: today.date)
+                        ForEach(Array(weeks.enumerated()), id: \.element.id) { index, week in
+                            weekLine(week, row: index, today: today.date)
                         }
                     }
                     .padding(.horizontal, 4)
@@ -107,14 +107,16 @@ struct HabitDetailsMonth: View {
         .accessibilityHidden(true)
     }
 
-    private func weekLine(_ week: HabitMonth.Week, today: Date) -> some View {
+    /// `row` is the week's place in the month, which the stripes before a first check-in take theirs from.
+    private func weekLine(_ week: HabitMonth.Week, row weekIndex: Int, today: Date) -> some View {
         let metrics = GridMetrics(dynamicTypeSize).inMonth
         let name = habit.name
         return HStack(spacing: 0) {
-            ForEach(week.days) { day in
+            ForEach(Array(week.days.enumerated()), id: \.element.id) { column, day in
                 if let offset = day.offset {
                     MonthDay(
-                        day: day, cell: row.cell(offset), priority: row.priority(offset), gridDay: days[offset],
+                        day: day, cell: row.cell(offset), priority: row.priority(offset),
+                        isNotStarted: row.isNotStarted(offset), place: (column, weekIndex), gridDay: days[offset],
                         isOpen: offset == openDayOffset, effect: days[offset].isToday ? effect : nil,
                         metrics: metrics, habit: habit, habitName: name, grid: grid)
                 } else {
@@ -178,10 +180,11 @@ struct HabitDetailsMonth: View {
             .buttonStyle(.row)
             .accessibilityHint(isOpen ? "Closes its days" : "Opens its days")
             if isOpen {
-                ForEach(week.days.reversed()) { day in
+                ForEach(Array(week.days.reversed().enumerated()), id: \.element.id) { index, day in
                     if let offset = day.offset {
                         WeekDay(
-                            cell: row.cell(offset), priority: row.priority(offset), day: days[offset],
+                            cell: row.cell(offset), priority: row.priority(offset),
+                            isNotStarted: row.isNotStarted(offset), place: index, day: days[offset],
                             isOpen: offset == openDayOffset, effect: days[offset].isToday ? effect : nil,
                             metrics: metrics, habit: habit, grid: grid)
                     }
@@ -192,11 +195,15 @@ struct HabitDetailsMonth: View {
 }
 
 /// A day in a month's week: its number over the grid's mark, smaller. Today's cell has today's fill and a bold number,
-/// and the days of the months beside this one have their number in the small text color.
+/// the days of the months beside this one have their number in the small text color, and the days before the habit's
+/// first check-in have its stripes, lined up across the weeks.
 private struct MonthDay: View {
     let day: HabitMonth.Day
     let cell: GridReport.Cell
     let priority: GridReport.Priority?
+    let isNotStarted: Bool
+    /// The day's column in its week, and its week's row in the month.
+    let place: (column: Int, row: Int)
     let gridDay: GridDay
     let isOpen: Bool
     let effect: PriorityEffect?
@@ -208,6 +215,11 @@ private struct MonthDay: View {
     var body: some View {
         MonthDayNumber(day: day, isToday: gridDay.isToday, metrics: metrics) {
             HabitDayMark(cell: cell, asToday: gridDay.isToday, priority: priority, effect: effect, metrics: metrics)
+        }
+        .background {
+            if isNotStarted {
+                NotStartedStripes(column: place.column, row: place.row).fill(.notStarted)
+            }
         }
         .modifier(
             DayTaps(
@@ -245,6 +257,9 @@ private struct MonthDayNumber<Mark: View>: View {
 private struct WeekDay: View {
     let cell: GridReport.Cell
     let priority: GridReport.Priority?
+    let isNotStarted: Bool
+    /// The row's place among its week's, from the top, which its stripes line up by.
+    let place: Int
     let day: GridDay
     let isOpen: Bool
     let effect: PriorityEffect?
@@ -264,6 +279,11 @@ private struct WeekDay: View {
         }
         .padding(.leading, 16)
         .frame(minHeight: metrics.cellHeight)
+        .background {
+            if isNotStarted {
+                NotStartedStripes(column: 0, row: place).fill(.notStarted)
+            }
+        }
         .modifier(
             DayTaps(
                 cell: cell, priority: priority, day: day, isOpen: isOpen, habit: habit, habitName: habit.name,

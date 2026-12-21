@@ -72,9 +72,11 @@ import UIKit
         }
     }
 
-    /// The card as habit details draws it.
+    /// The card as habit details draws it, for a habit started before the days shown, so no day has the stripes of one
+    /// not started yet.
     func card() throws -> Picture {
         let habit = store.makeHabit()
+        store.makeCheckIn(for: habit, on: Calendar.newYork.day(2026, 2, 1), type: .success, value: nil)
         try store.save()
         let grid = HabitGridModel(calendar: .newYork, refreshReminders: {})
         grid.load(habits: [habit], days: days, context: store.context)
