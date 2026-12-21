@@ -60,11 +60,12 @@ struct HabitListCheckInGridView: View {
                                         days: days, metrics: metrics, openDayOffset: grid.openDay?.day.offset)
                                 }
                             }
-                            .frame(minHeight: geometry.size.height, alignment: .top)
-                            // Once, behind every row, so they run through each habit's line and on to the bottom.
+                            // Once, behind every row, so they run through each habit's line. They end with the
+                            // last habit, and the grid's own color is below it.
                             .background(alignment: .topLeading) {
                                 GridColumnFills(days: days, metrics: metrics)
                             }
+                            .frame(minHeight: geometry.size.height, alignment: .top)
                             .id("checkInGrid")
                         }
                         .onAppear {

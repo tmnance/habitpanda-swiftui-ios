@@ -213,7 +213,7 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 
 * **An amount fits its cell.** From 1,000 it's in thousands, "8.4k", and from 10,000 with no decimal, "12k". Today's capsule hugs the number and stops 4 points short of the cell's width, and the number gets smaller before the capsule would outgrow it. The unit is never in a cell.
 
-* **The columns' fills** run from the dates to the bottom, through each habit's line, with square corners, in Recent Days too: a weekend's has the weekend's fill, and Tuesday's and Thursday's are shaded, so a cell lines up with its date without lines between the days. The hairline between habits stays.
+* **The columns' fills** run from the dates through the last habit, behind each habit's line too, with square corners, in Recent Days as well: a weekend's has the weekend's fill, and Tuesday's and Thursday's are shaded, so a cell lines up with its date without lines between the days. Below the last habit is the grid's own color. The hairline between habits stays.
 * **Before a habit's first check-in** each past day has the stripes, rising to the right, 3.5 wide every 8, laid over the whole row, so they line up from day to day and read as one block. They're on the grid, in Recent Days, and in By Month, over the column's fill. Today never has them, and neither does a day with a past priority's star, which they'd fade.
 * **Today's column** has today's fill, and its date is "Today" over its number, in bold on a filled chip.
 * **The same marks are used everywhere:** in Recent Days and By Month on details, on a tile in the day's options, beside a check-in on All Check-Ins, and in a toast.
