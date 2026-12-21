@@ -30,22 +30,6 @@ nonisolated struct Day: Hashable, Comparable, Sendable, CustomStringConvertible 
         self.init(year: year, month: month, day: day)
     }
 
-    /// The day an instant stood for, in a store or a backup from before days were kept as text, where each was the
-    /// start of the day where the phone was when it was recorded. That start is always on a quarter hour, so one is
-    /// the nearest start of a day in the calendar's time zone: the day recorded, for anything recorded within 12 hours
-    /// of here. Any other instant is a time of day an older build saved, and its day is the one it falls on here.
-    init(recorded instant: Date, calendar: Calendar) {
-        let fallsOn = Day(instant, calendar: calendar)
-        guard instant.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 15 * 60) == 0 else {
-            self = fallsOn
-            return
-        }
-        let next = fallsOn.adding(days: 1)
-        let sinceStart = instant.timeIntervalSince(fallsOn.start(in: calendar))
-        let untilNext = next.start(in: calendar).timeIntervalSince(instant)
-        self = sinceStart <= untilNext ? fallsOn : next
-    }
-
     /// "2026-12-21": the form the store keeps, a notification's identifier holds, and that sorts by date as text.
     var stored: String {
         let year = String(year)

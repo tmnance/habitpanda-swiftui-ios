@@ -141,57 +141,15 @@ import Testing
         #expect(read.habits.map(\.checkIns.count) == expected.habits.map(\.checkIns.count))
     }
 
-    // MARK: - A backup from before days were kept as text
-
-    /// The sample as a version 1 file wrote it: each day as the instant it started where the phone was, here New York,
-    /// and `oneAM` for the first check-in, saved at another hour, as an older build could.
-    static func versionOneFile(oneAM: Bool = false) throws -> Data {
-        var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(sample)) as? [String: Any])
+    /// A file from before days were kept as text holds instants this app doesn't read, so it's refused, and says so.
+    @Test func aFileFromBeforeDaysWereTextIsRefused() throws {
+        var json = try #require(
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(Self.sample)) as? [String: Any])
         json["version"] = 1
-        var habits = try #require(json["habits"] as? [[String: Any]])
-        func instant(_ text: Any?) throws -> Double {
-            let day = try #require((text as? String).flatMap { Day(stored: $0) })
-            return day.start(in: calendar).timeIntervalSinceReferenceDate
+
+        #expect(throws: Backup.Failure.olderVersion) {
+            try Backup.decode(JSONSerialization.data(withJSONObject: json))
         }
-        habits[1]["priorityDays"] = try (habits[1].removeValue(forKey: "priorityDaysRaw") as? [String] ?? []).map(
-            instant)
-        var checkIns = try #require(habits[1]["checkIns"] as? [[String: Any]])
-        for index in checkIns.indices {
-            checkIns[index]["checkInDate"] = try instant(checkIns[index].removeValue(forKey: "dayRaw"))
-        }
-        if oneAM {
-            checkIns[0]["checkInDate"] = try #require(checkIns[0]["checkInDate"] as? Double) + 3600
-        }
-        habits[1]["checkIns"] = checkIns
-        json["habits"] = habits
-        return try JSONSerialization.data(withJSONObject: json)
-    }
-
-    /// Read on a phone at home, or on one to the west or east of it, each day is the one it was recorded on.
-    @Test(arguments: ["America/New_York", "America/Los_Angeles", "Pacific/Honolulu", "Europe/London"])
-    func aBackupFromBeforeRestoresEachDayAsTheMigrationReadsIt(_ zone: String) throws {
-        var phone = Calendar(identifier: .gregorian)
-        phone.timeZone = try #require(TimeZone(identifier: zone))
-
-        let read = try Backup.decode(Self.versionOneFile(), calendar: phone)
-
-        #expect(read.version == 1)
-        #expect(read.habits == Self.sample.habits)
-        let store = TestStore()
-        try read.restore(into: store.context)
-        var expected = Self.sample
-        expected.writtenAt = read.writtenAt
-        #expect(try Backup.make(context: store.context, now: read.writtenAt) == expected)
-        let habit = try #require(try Habit.getAll(context: store.context).first { $0.name.hasPrefix("Read") })
-        #expect(habit.firstCheckInDay == Day(2026, 3, 7))
-        #expect(habit.priorityDays == [Day(2026, 3, 7), Day(2026, 3, 8)])
-    }
-
-    /// An instant that isn't a day's start, as an older build could save, is the day it falls on, as it showed.
-    @Test func aDaySavedAtAnotherHourIsTheDayItFallsOn() throws {
-        let read = try Backup.decode(Self.versionOneFile(oneAM: true), calendar: Self.calendar)
-
-        #expect(read.habits[1].checkIns.map(\.dayRaw) == ["2026-03-07", "2026-03-08", "2026-03-08", "2026-03-09"])
     }
 
     @Test func restoringKeepsWhatWasThereAsAFile() async throws {
@@ -260,19 +218,25 @@ import Testing
     @Test func aFileThatIsntABackupIsRefused() throws {
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data("not json".utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"days":[]}"#.utf8)) }
-        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":1}"#.utf8)) }
+        #expect(throws: Backup.Failure.olderVersion) { try Backup.decode(Data(#"{"version":1}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":2}"#.utf8)) }
         #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":3}"#.utf8)) }
         // A habit in a time window the file doesn't have.
         var broken = Self.sample
         broken.habits[1].timeWindows = [2]
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONEncoder().encode(broken)) }
-        // A check-in with no day, or one that isn't a day.
-        for day in [nil, "March 8"] {
-            var broken = Self.sample
-            broken.habits[1].checkIns[0].dayRaw = day
-            #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONEncoder().encode(broken)) }
-        }
+        // A check-in whose day isn't one, and one with no day.
+        var notADay = Self.sample
+        notADay.habits[1].checkIns[0].dayRaw = "March 8"
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONEncoder().encode(notADay)) }
+        var json = try #require(
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode(Self.sample)) as? [String: Any])
+        var habits = try #require(json["habits"] as? [[String: Any]])
+        var checkIns = try #require(habits[1]["checkIns"] as? [[String: Any]])
+        checkIns[0].removeValue(forKey: "dayRaw")
+        habits[1]["checkIns"] = checkIns
+        json["habits"] = habits
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONSerialization.data(withJSONObject: json)) }
     }
 
     @Test func theCSVHasALineACheckInWithItsFieldsQuoted() throws {

@@ -330,13 +330,4 @@ import Testing
         #expect(Set(try Habit.getAll(context: store.context).map(\.name)) == ["A", "B", "C", "Doomed"])
         #expect(try Reminder.getAll(context: store.context).map(\.habit.name) == ["A"])
     }
-
-    /// The store records history, as the rollback build expects: a Core Data build opens a store holding history
-    /// read-only unless it tracks history too, as the last one does.
-    @Test func theStoreRecordsHistory() throws {
-        store.makeHabit()
-        try store.save()
-
-        #expect(!(try store.context.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>())).isEmpty)
-    }
 }

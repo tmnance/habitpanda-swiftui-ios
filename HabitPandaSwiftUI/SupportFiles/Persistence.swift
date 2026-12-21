@@ -19,7 +19,6 @@ extension ModelContainer {
         let context = container.mainContext
         do {
             try TimeWindow.insertDefaultsIfNone(context: context)
-            try Habit.fillMissingFirstCheckInDays(context: context)
         } catch {
             Logger.persistence.failure("Couldn't prepare the store", error)
         }

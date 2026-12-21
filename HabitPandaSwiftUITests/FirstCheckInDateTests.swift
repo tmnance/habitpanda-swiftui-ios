@@ -98,23 +98,4 @@ import Testing
         #expect(saves == 1)
         #expect(habit.firstCheckInDay == nil)
     }
-
-    /// A store from before the day was stored has none; launch fills them in from the check-ins.
-    @Test func launchFillsInMissingDaysOnly() throws {
-        let missing = store.makeHabit(name: "Missing")
-        store.makeCheckIn(for: missing, on: day(3), type: .success, value: nil)
-        store.makeCheckIn(for: missing, on: day(1), type: .dayOff, value: nil)
-        missing.firstCheckInDay = nil
-        let stored = store.makeHabit(name: "Stored")
-        store.makeCheckIn(for: stored, on: day(2), type: .success, value: nil)
-        let never = store.makeHabit(name: "Never checked in")
-        try store.save()
-
-        try Habit.fillMissingFirstCheckInDays(context: store.context)
-
-        #expect(!store.context.hasChanges)
-        #expect(missing.firstCheckInDay == on(1))
-        #expect(stored.firstCheckInDay == on(2))
-        #expect(never.firstCheckInDay == nil)
-    }
 }

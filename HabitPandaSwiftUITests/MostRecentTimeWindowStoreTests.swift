@@ -64,22 +64,4 @@ struct MostRecentTimeWindowStoreTests {
             #expect(store.getMostRecent(calendar: losAngeles)?.timeWindowID == morning)
         }
     }
-
-    /// A build from before the day was kept as a day wrote the instant it started. It's read as the day it is where
-    /// the phone is now, once, and kept as that day from then on.
-    @Test func anOlderBuildsInstantIsReadOnceAndKeptAsItsDay() throws {
-        let morning = UUID()
-        try withStore { store, defaults in
-            defaults.set(day.timeIntervalSince1970, forKey: "mrw_lastDate")
-            defaults.set(morning.uuidString, forKey: "mrw_lastTimeWindowID")
-
-            #expect(
-                store.getMostRecent(calendar: calendar)
-                    == MostRecentTimeWindowStore.Entry(date: day, timeWindowID: morning))
-
-            #expect(defaults.string(forKey: "mrw_lastDay") == "2026-03-10")
-            #expect(defaults.object(forKey: "mrw_lastDate") == nil)
-            #expect(store.getMostRecent(calendar: losAngeles)?.date == losAngeles.day(2026, 3, 10))
-        }
-    }
 }

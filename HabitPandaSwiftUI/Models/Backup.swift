@@ -14,8 +14,7 @@ private typealias TimeWindowRow = TimeWindow
 /// Left out: a habit's first check-in day, which its check-ins set again on the way in, and Current Focus's finished
 /// window, which is only for the day.
 ///
-/// Version 2 keeps each day as the store does, "2026-12-21". Version 1 kept the instant the day started where the phone
-/// was, which `decode` reads as the store's migration did (`Day(recorded:calendar:)`), so an older file still restores.
+/// Version 2 keeps each day as the store does, "2026-12-21". A version 1 file kept instants instead, and isn't read.
 nonisolated struct Backup: Codable, Sendable, Equatable {
     static let currentVersion = 2
 
@@ -44,8 +43,6 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
         var name: String
         var order: Int32?
         var priorityDaysRaw: [String]?
-        /// A version 1 file's priority days, as instants, which `decode` turns into `priorityDaysRaw`.
-        var priorityDays: [Date]?
         var quickAmounts: [Double]?
         var unit: String?
         var uuid: UUID
@@ -66,10 +63,7 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
     }
 
     nonisolated struct CheckIn: Codable, Sendable, Equatable {
-        /// Nil only in a version 1 file, until `decode` fills it in from `checkInDate`.
-        var dayRaw: String?
-        /// A version 1 file's day, as an instant, which `decode` turns into `dayRaw`.
-        var checkInDate: Date?
+        var dayRaw: String
         var createdAt: Date
         var typeRaw: String?
         var uuid: UUID?
@@ -84,11 +78,12 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
 
 nonisolated extension Backup {
     enum Failure: LocalizedError {
-        case notABackup, newerVersion, didNotReadBack
+        case notABackup, olderVersion, newerVersion, didNotReadBack
 
         var errorDescription: String? {
             switch self {
             case .notABackup: "This file isn't a HabitPanda backup."
+            case .olderVersion: "This backup is from an older HabitPanda, and this one can't restore it."
             case .newerVersion: "This backup is from a newer HabitPanda. Update the app first."
             case .didNotReadBack: "The backup didn't read back as it was written, so it wasn't kept."
             }
@@ -171,19 +166,20 @@ nonisolated extension Backup {
         return try decode(Data(contentsOf: file))
     }
 
-    /// A version 1 file's instants become days in `calendar`, the phone's, as the store's were when it migrated.
-    static func decode(_ data: Data, calendar: Calendar = .current) throws -> Backup {
+    /// The file's backup, or why it isn't one this app restores: its version, a time window it names that isn't in
+    /// it, or a day it can't read.
+    static func decode(_ data: Data) throws -> Backup {
         struct Header: Decodable { var version: Int }
         let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: data) else { throw Failure.notABackup }
         guard header.version <= currentVersion else { throw Failure.newerVersion }
-        guard var backup = try? decoder.decode(Backup.self, from: data) else { throw Failure.notABackup }
+        guard header.version == currentVersion else { throw Failure.olderVersion }
+        guard let backup = try? decoder.decode(Backup.self, from: data) else { throw Failure.notABackup }
         let places = backup.timeWindows.indices
         guard backup.habits.allSatisfy({ $0.timeWindows.allSatisfy(places.contains) }) else { throw Failure.notABackup }
-        for habit in backup.habits.indices {
-            backup.habits[habit].readDays(calendar: calendar)
-            guard backup.habits[habit].checkIns.allSatisfy({ $0.day != nil }),
-                backup.habits[habit].priorityDaysRaw?.allSatisfy({ Day(stored: $0) != nil }) ?? true
+        for habit in backup.habits {
+            guard habit.checkIns.allSatisfy({ $0.day != nil }),
+                habit.priorityDaysRaw?.allSatisfy({ Day(stored: $0) != nil }) ?? true
             else { throw Failure.notABackup }
         }
         return backup
@@ -194,11 +190,11 @@ nonisolated extension Backup {
         let header = "Date,Habit,Type,Value,Added"
         let rows = habits.flatMap { habit in habit.checkIns.map { (habit: habit, checkIn: $0) } }
             .sorted {
-                ($0.checkIn.dayRaw ?? "", $0.checkIn.createdAt) < ($1.checkIn.dayRaw ?? "", $1.checkIn.createdAt)
+                ($0.checkIn.dayRaw, $0.checkIn.createdAt) < ($1.checkIn.dayRaw, $1.checkIn.createdAt)
             }
         let lines = rows.map { row in
             let fields = [
-                row.checkIn.dayRaw ?? "", row.habit.name,
+                row.checkIn.dayRaw, row.habit.name,
                 CheckInType.getFromRawValue(row.checkIn.typeRaw).rawValue, row.checkIn.valueRaw ?? "",
                 row.checkIn.createdAt.formatted(.iso8601),
             ]
@@ -305,22 +301,6 @@ nonisolated extension Backup.Habit {
 
     fileprivate var sortKey: (Int32, Date, String, String) { (order ?? 0, createdAt, uuid.uuidString, name) }
 
-    /// Turns a version 1 file's instants into days, as the store's migration did, and keeps only the days.
-    fileprivate mutating func readDays(calendar: Calendar) {
-        if let priorityDays {
-            priorityDaysRaw =
-                priorityDaysRaw
-                ?? Set(priorityDays.map { Day(recorded: $0, calendar: calendar) }).sorted().map(\.stored)
-            self.priorityDays = nil
-        }
-        for index in checkIns.indices {
-            if let instant = checkIns[index].checkInDate {
-                checkIns[index].dayRaw = checkIns[index].dayRaw ?? Day(recorded: instant, calendar: calendar).stored
-                checkIns[index].checkInDate = nil
-            }
-        }
-    }
-
     fileprivate func insert(into context: ModelContext, timeWindows windows: [TimeWindowRow]) {
         let row = HabitRow(name: name, createdAt: createdAt, uuid: uuid)
         row.amount = amount
@@ -376,9 +356,9 @@ nonisolated extension Backup.CheckIn {
     }
 
     /// Its day, or nil when the file's text isn't one.
-    var day: Day? { dayRaw.flatMap { Day(stored: $0) } }
+    var day: Day? { Day(stored: dayRaw) }
 
     fileprivate var sortKey: (String, Date, String, String, String) {
-        (dayRaw ?? "", createdAt, uuid?.uuidString ?? "", typeRaw ?? "", valueRaw ?? "")
+        (dayRaw, createdAt, uuid?.uuidString ?? "", typeRaw ?? "", valueRaw ?? "")
     }
 }

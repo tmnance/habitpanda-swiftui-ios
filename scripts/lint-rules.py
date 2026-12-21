@@ -122,7 +122,6 @@ ELSEWHERE = (
 # Names a doc gives that the code does not hold.
 NOT_IN_CODE = {
     "ObservableObject",  # Named as what not to use (Concurrency 5).
-    "NSPersistentHistoryTrackingKey",  # Core Data's, gone with it (Load-bearing constraints 9).
 }
 FILE_NAME = re.compile(r"\.(?:swift|sh|py|json|yml|md|sqlite|plist|xcodeproj|xcassets|entitlements)\*?$")
 TYPE = r"\b(?:class|struct|enum|actor|protocol|typealias)\s+"

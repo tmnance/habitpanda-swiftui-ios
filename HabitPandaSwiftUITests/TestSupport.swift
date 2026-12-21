@@ -30,14 +30,6 @@ extension Day {
     }
 }
 
-extension ModelContainer {
-    /// Opens a store file as the app does, with the stage from version 5 reading each stored instant's day in
-    /// `calendar`, as on a phone there, so a test's days don't depend on the simulator's time zone.
-    static func habitPanda(url: URL, migratingIn calendar: Calendar) throws -> ModelContainer {
-        try HabitPandaMigrationPlan.$calendar.withValue(calendar) { try habitPanda(url: url) }
-    }
-}
-
 /// The app's schema on an in-memory SQLite store, one per test. Fetches run real SQL, so predicates meet SQL's NULL
 /// rules as they do on the phone.
 struct TestStore {

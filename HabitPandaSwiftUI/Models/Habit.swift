@@ -117,23 +117,6 @@ extension Habit {
         return try context.fetch(descriptor).first { !deleted.contains($0.persistentModelID) }?.day
     }
 
-    /// Fills in the first check-in day of each habit that has none, from its check-ins: once for a store from before
-    /// the day was stored, and then only for habits never checked in. Run at launch; saves if it changed any.
-    static func fillMissingFirstCheckInDays(context: ModelContext) throws {
-        let habits = try context.fetch(
-            FetchDescriptor<Habit>(predicate: #Predicate { $0.firstCheckInDayRaw == nil }))
-        var changed = false
-        for habit in habits {
-            if let first = try habit.earliestCheckInDay(context: context) {
-                habit.firstCheckInDay = first
-                changed = true
-            }
-        }
-        if changed {
-            try context.saveAction()
-        }
-    }
-
     // MARK: - Writes
     // Each is one user action: it changes its rows and saves once. The caller shows the error and, after a check-in
     // or a deleted habit, refreshes the reminders' notifications.

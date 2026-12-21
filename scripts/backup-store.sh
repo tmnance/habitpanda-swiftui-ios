@@ -50,7 +50,7 @@ for attempt in 1 2 3; do
 done
 
 # The app's settings (UserDefaults): Current Focus's last time window and the day it was chosen (mrw_lastTimeWindowID,
-# mrw_lastDay, or mrw_lastDate from an older build). The file appears once the app first saves a setting, and the system writes it a moment after the
+# mrw_lastDay). The file appears once the app first saves a setting, and the system writes it a moment after the
 # app does, so a setting changed in the last few seconds may not be in it yet. No Preferences folder means no file.
 settings=$bundle.plist
 settings_size=""

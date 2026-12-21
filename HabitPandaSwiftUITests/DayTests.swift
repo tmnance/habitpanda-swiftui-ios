@@ -3,7 +3,7 @@ import Testing
 
 @testable import HabitPandaSwiftUI
 
-/// A day as the store keeps it: its text, its counting, and how an instant from an older store or backup is read.
+/// A day as the store keeps it: its text, its counting, and the date it stands for in a calendar.
 @Suite struct DayTests {
     let home = Calendar.newYork
 
@@ -72,42 +72,5 @@ import Testing
         #expect(Day(date, calendar: buddhist) == Day(2026, 12, 21))
         #expect(Day(date, calendar: japanese) == Day(2026, 12, 21))
         #expect(Day(2026, 12, 21).start(in: buddhist) == date)
-    }
-
-    // MARK: - An instant from before days were text
-
-    /// A day's start recorded at home, or anywhere within 12 hours of it, west or east, is the day recorded.
-    @Test(arguments: [
-        "America/New_York", "America/Chicago", "America/Los_Angeles", "Pacific/Honolulu", "Europe/London",
-        "Europe/Berlin", "Asia/Kolkata",
-    ])
-    func aDaysStartIsTheDayRecorded(_ zone: String) {
-        let there = Self.calendar(zone)
-        for day in [Day(2026, 3, 7), Day(2026, 3, 8), Day(2026, 3, 9), Day(2026, 11, 1), Day(2026, 12, 21)] {
-            #expect(Day(recorded: day.start(in: there), calendar: home) == day, "\(day) in \(zone)")
-        }
-    }
-
-    /// From farther away than 12 hours, the nearest day here: Tokyo's start of a day is 10 or 11 AM the day before in
-    /// New York, nearer that day than the next.
-    @Test func aDaysStartFromFartherAwayIsTheNearestDayHere() {
-        let tokyo = Self.calendar("Asia/Tokyo")
-        #expect(Day(recorded: Day(2026, 3, 10).start(in: tokyo), calendar: home) == Day(2026, 3, 9))
-        #expect(Day(recorded: Day(2026, 3, 10).start(in: home), calendar: tokyo) == Day(2026, 3, 11))
-    }
-
-    /// Exactly halfway, the day it falls on.
-    @Test func halfwayIsTheDayItFallsOn() {
-        let noon = home.date(byAdding: .hour, value: 12, to: home.day(2026, 3, 10))!
-        #expect(Day(recorded: noon, calendar: home) == Day(2026, 3, 10))
-    }
-
-    /// An instant at a time of day, as an older build could save, is the day it falls on, as the app showed it.
-    @Test func aTimeOfDayIsTheDayItFallsOn() {
-        let afternoon = home.date(
-            byAdding: .second, value: 15 * 3600 + 17 * 60 + 42, to: home.day(2026, 3, 10))!
-        #expect(Day(recorded: afternoon, calendar: home) == Day(2026, 3, 10))
-        let lateEvening = home.date(byAdding: .second, value: 23 * 3600 + 59 * 60 + 59, to: home.day(2026, 3, 10))!
-        #expect(Day(recorded: lateEvening, calendar: home) == Day(2026, 3, 10))
     }
 }
