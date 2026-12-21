@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// A habit's whole history for All Check-Ins, from `CheckIn.history(of:calendar:context:)`: newest first, in months.
+/// A habit's whole history for All Check-Ins, from `CheckIn.history(of:context:)`: newest first, in months.
 ///
 /// A list tells its rows apart by ID before drawing any, and reading a check-in's ID from a batched fetch loads its
 /// batch, so asking each check-in would load the whole history. `ids` comes from a query of its own, in the list's
@@ -11,11 +11,11 @@ nonisolated struct CheckInHistory {
     /// One card: a month's check-ins, newest first.
     struct Month: Equatable, Identifiable {
         /// The month's first day.
-        let start: Date
+        let first: Day
         /// Its check-ins' places in the history.
         let range: Range<Int>
 
-        var id: Date { start }
+        var id: Day { first }
         var count: Int { range.count }
     }
 
@@ -40,29 +40,27 @@ nonisolated struct CheckInHistory {
 /// What All Check-Ins and Delete Check-Ins say.
 nonisolated enum HistoryWords {
     /// A month's heading: "December 2026".
-    static func month(_ start: Date, calendar: Calendar, locale: Locale) -> String {
-        start.formatted(style(calendar, locale).month(.wide).year())
+    static func month(_ first: Day, calendar: Calendar, locale: Locale) -> String {
+        first.start(in: calendar).formatted(style(calendar, locale).month(.wide).year())
     }
 
     /// A check-in's day: "Today", "Yesterday", or "Sat, Dec 12". Its month's heading has the year.
-    static func day(_ date: Date, today: Date, calendar: Calendar, locale: Locale) -> String {
-        if calendar.isDate(date, inSameDayAs: today) {
+    static func day(_ day: Day, today: Date, calendar: Calendar, locale: Locale) -> String {
+        let thisDay = Day(today, calendar: calendar)
+        if day == thisDay {
             return "Today"
         }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: today),
-            calendar.isDate(date, inSameDayAs: yesterday)
-        {
+        if day == thisDay.adding(days: -1) {
             return "Yesterday"
         }
-        return date.formatted(style(calendar, locale).weekday(.abbreviated).month(.abbreviated).day())
+        return day.start(in: calendar).formatted(
+            style(calendar, locale).weekday(.abbreviated).month(.abbreviated).day())
     }
 
     /// What was recorded and when it was added: "Done, 7:05 AM", or "Done, added 2 days later at 9:12 PM".
-    static func detail(name: String, day: Date, addedAt: Date, calendar: Calendar, locale: Locale) -> String {
+    static func detail(name: String, day: Day, addedAt: Date, calendar: Calendar, locale: Locale) -> String {
         let time = addedAt.formatted(style(calendar, locale).hour().minute())
-        let daysLater =
-            calendar.dateComponents([.day], from: calendar.startOfDay(for: day), to: calendar.startOfDay(for: addedAt))
-            .day ?? 0
+        let daysLater = day.days(to: Day(addedAt, calendar: calendar))
         guard daysLater > 0 else {
             return "\(name), \(time)"
         }
@@ -82,7 +80,8 @@ nonisolated enum HistoryWords {
         guard let lastDay = deletion.lastDay else {
             return "Every check-in, \(deletion.deleting) in all. None stay."
         }
-        let through = "Everything through \(date(lastDay, today: today, calendar: calendar, locale: locale))"
+        let through =
+            "Everything through \(date(lastDay.start(in: calendar), today: today, calendar: calendar, locale: locale))"
         switch deletion.staying {
         case 0: return "\(through), that day included, which is all of them."
         case 1: return "\(through), that day included. The 1 after it stays."
@@ -109,7 +108,7 @@ nonisolated enum HistoryWords {
         guard let lastDay = deletion.lastDay, deletion.staying > 0 else {
             return "None stay. \(undone)"
         }
-        let after = date(lastDay, today: today, calendar: calendar, locale: locale)
+        let after = date(lastDay.start(in: calendar), today: today, calendar: calendar, locale: locale)
         return deletion.staying == 1
             ? "The 1 after \(after) stays. \(undone)" : "The \(deletion.staying) after \(after) stay. \(undone)"
     }
@@ -128,22 +127,24 @@ nonisolated enum HistoryWords {
 /// calendar day from the history's days (`CheckIn.days(of:context:)`), as `Habit.removeCheckIns` deletes.
 nonisolated struct CheckInDeletion: Equatable {
     /// The last day deleted, or nil for every check-in.
-    let lastDay: Date?
+    let lastDay: Day?
     let deleting: Int
     let staying: Int
 
-    init(days: [Date], through lastDay: Date?, calendar: Calendar) {
-        self.lastDay = lastDay
-        deleting = lastDay.map { days.count(throughDay: $0, calendar: calendar) } ?? days.count
+    /// `lastDay` is the day the calendar chose, at its start.
+    init(days: [Day], through lastDay: Date?, calendar: Calendar) {
+        self.lastDay = lastDay.map { Day($0, calendar: calendar) }
+        deleting = self.lastDay.map { days.count(through: $0) } ?? days.count
         staying = days.count - deleting
     }
 
     /// The days the calendar offers, from `days`, which run newest first: from the first check-in's day through
     /// today, or through the newest check-in's day when that's later. The sheet starts on the first, which deletes
     /// the least.
-    static func choosableDays(_ days: [Date], today: Date, calendar: Calendar) -> ClosedRange<Date> {
-        let first = calendar.startOfDay(for: days.last ?? today)
-        let newest = calendar.startOfDay(for: max(days.first ?? today, today))
-        return min(first, newest)...newest
+    static func choosableDays(_ days: [Day], today: Date, calendar: Calendar) -> ClosedRange<Date> {
+        let thisDay = Day(today, calendar: calendar)
+        let first = days.last ?? thisDay
+        let newest = max(days.first ?? thisDay, thisDay)
+        return min(first, newest).start(in: calendar)...newest.start(in: calendar)
     }
 }

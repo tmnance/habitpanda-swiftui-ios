@@ -23,6 +23,21 @@ extension Calendar {
     }
 }
 
+extension Day {
+    /// A day written as a test reads it: `Day(2026, 3, 10)`.
+    init(_ year: Int, _ month: Int, _ day: Int) {
+        self.init(year: year, month: month, day: day)
+    }
+}
+
+extension ModelContainer {
+    /// Opens a store file as the app does, with the stage from version 5 reading each stored instant's day in
+    /// `calendar`, as on a phone there, so a test's days don't depend on the simulator's time zone.
+    static func habitPanda(url: URL, migratingIn calendar: Calendar) throws -> ModelContainer {
+        try HabitPandaMigrationPlan.$calendar.withValue(calendar) { try habitPanda(url: url) }
+    }
+}
+
 /// The app's schema on an in-memory SQLite store, one per test. Fetches run real SQL, so predicates meet SQL's NULL
 /// rules as they do on the phone.
 struct TestStore {
@@ -74,12 +89,15 @@ struct TestStore {
         return timeWindow
     }
 
+    /// A check-in on the day `date` falls on in `calendar`, added at `date`.
     @discardableResult
-    func makeCheckIn(for habit: Habit, on date: Date, type: CheckInType?, value: String?) -> CheckIn {
-        let checkIn = CheckIn(
-            checkInDate: date, createdAt: date, habit: habit, typeRaw: type?.rawValue, valueRaw: value)
+    func makeCheckIn(
+        for habit: Habit, on date: Date, type: CheckInType?, value: String?, calendar: Calendar = .newYork
+    ) -> CheckIn {
+        let day = Day(date, calendar: calendar)
+        let checkIn = CheckIn(day: day, createdAt: date, habit: habit, typeRaw: type?.rawValue, valueRaw: value)
         context.insert(checkIn)
-        habit.noteCheckIn(on: date)
+        habit.noteCheckIn(on: day)
         return checkIn
     }
 
@@ -88,7 +106,7 @@ struct TestStore {
     }
 
     /// The store's check-ins, in the given order; only the habit's, with a habit.
-    func checkIns(of habit: Habit? = nil, sortBy: [SortDescriptor<CheckIn>] = [SortDescriptor(\.checkInDate)]) throws
+    func checkIns(of habit: Habit? = nil, sortBy: [SortDescriptor<CheckIn>] = [SortDescriptor(\.dayRaw)]) throws
         -> [CheckIn]
     {
         guard let habitID = habit?.persistentModelID else {

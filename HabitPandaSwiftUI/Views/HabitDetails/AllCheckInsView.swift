@@ -108,7 +108,7 @@ struct AllCheckInsView: View {
 
     /// The month, and its count at the far end.
     private func monthHeader(_ month: CheckInHistory.Month) -> some View {
-        let name = HistoryWords.month(month.start, calendar: .current, locale: .current)
+        let name = HistoryWords.month(month.first, calendar: .current, locale: .current)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(name)
                 .font(.headline)
@@ -127,7 +127,7 @@ struct AllCheckInsView: View {
 
     private func load() {
         do {
-            history = try CheckIn.history(of: habit, calendar: .current, context: modelContext)
+            history = try CheckIn.history(of: habit, context: modelContext)
             if deletable != nil {
                 // Saved while Delete Check-Ins is open, which counts what's there now.
                 deletable = try readDeletable()
@@ -153,7 +153,7 @@ struct AllCheckInsView: View {
     /// A swipe removes one at once, with Undo in the toast.
     private func remove(_ checkIn: CheckIn) {
         // Read before the delete, which leaves the row behind.
-        let day = checkIn.checkInDate
+        let day = checkIn.day.start(in: .current)
         let deleted: Habit.Deleted
         do {
             deleted = try habit.deleteCheckIns([checkIn], context: modelContext)
@@ -183,7 +183,7 @@ struct AllCheckInsView: View {
         confirmedDeletion = nil
         let count: Int
         do {
-            count = try habit.removeCheckIns(throughDate: deletion.lastDay, context: modelContext)
+            count = try habit.removeCheckIns(through: deletion.lastDay, context: modelContext)
         } catch {
             toast = .couldNotSave(error)
             return
@@ -197,7 +197,7 @@ struct AllCheckInsView: View {
 /// it's open keeps it open.
 private struct DeletableDays: Identifiable {
     let id: PersistentIdentifier
-    let days: [Date]
+    let days: [Day]
 }
 
 /// Closes Delete Check-Ins when a notification opens a habit or the tab changes, which would leave it over another
@@ -224,9 +224,9 @@ private struct CheckInRow: View {
 
     var body: some View {
         let calendar = Calendar.current
-        let day = HistoryWords.day(checkIn.checkInDate, today: today, calendar: calendar, locale: .current)
+        let day = HistoryWords.day(checkIn.day, today: today, calendar: calendar, locale: .current)
         let detail = HistoryWords.detail(
-            name: checkIn.habit.name(of: checkIn.type, value: checkIn.value), day: checkIn.checkInDate,
+            name: checkIn.habit.name(of: checkIn.type, value: checkIn.value), day: checkIn.day,
             addedAt: checkIn.createdAt,
             calendar: calendar, locale: .current)
         let isStacked = dynamicTypeSize.isAccessibilitySize
@@ -261,7 +261,7 @@ struct DeleteCheckInsSheet: View {
 
     let habitName: String
     /// The history's days, newest first.
-    let days: [Date]
+    let days: [Day]
     let today: Date
     /// Called with what to delete once the question is answered, just before the sheet closes.
     let onDelete: (CheckInDeletion) -> Void
@@ -275,7 +275,7 @@ struct DeleteCheckInsSheet: View {
     @State private var isQuestionPresented = false
     @State private var height: CGFloat = 0
 
-    init(habitName: String, days: [Date], today: Date, onDelete: @escaping (CheckInDeletion) -> Void) {
+    init(habitName: String, days: [Day], today: Date, onDelete: @escaping (CheckInDeletion) -> Void) {
         self.habitName = habitName
         self.days = days
         self.today = today
@@ -398,7 +398,7 @@ struct DeleteCheckInsSheet: View {
 }
 
 #Preview("Delete Check-Ins") {
-    let days = (0..<40).map { Calendar.current.date(byAdding: .day, value: -$0 * 2, to: .today) ?? .today }
+    let days = (0..<40).map { Day(.today, calendar: .current).adding(days: -$0 * 2) }
     Color.page
         .sheet(isPresented: .constant(true)) {
             DeleteCheckInsSheet(habitName: "Meditate", days: days, today: .today) { _ in }

@@ -45,12 +45,13 @@ enum ReminderNotificationService {
 
     static func schedule(context: ModelContext, now: Date, calendar: Calendar) throws -> ReminderSchedule {
         let reminders = try Reminder.getAll(context: context)
-        let priorities = try Habit.getAll(context: context).filter { $0.isPriority(on: now, calendar: calendar) }
+        let today = Day(now, calendar: calendar)
+        let priorities = try Habit.getAll(context: context).filter { $0.isPriority(on: today) }
         return ReminderSchedule(
             reminders: reminders,
             priorities: priorities,
             todaysCheckIns: reminders.isEmpty && priorities.isEmpty
-                ? [] : try CheckIn.onDay(now, calendar: calendar, context: context),
+                ? [] : try CheckIn.onDay(today, context: context),
             now: now,
             calendar: calendar)
     }

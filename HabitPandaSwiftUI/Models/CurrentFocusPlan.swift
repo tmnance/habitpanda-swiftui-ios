@@ -51,7 +51,8 @@ struct CurrentFocusPlan {
         canUndo = finishedToday != nil
 
         // A check-in today, from the grid or a reminder, says yesterday is over as much as finishing a window does.
-        let hasCheckInToday = checkIns.contains { calendar.isDate($0.checkInDate, inSameDayAs: today) }
+        let todayDay = Day(today, calendar: calendar)
+        let hasCheckInToday = checkIns.contains { $0.day == todayDay }
         if !anythingFinishedToday, !hasCheckInToday {
             let finishedYesterday = lastFinished.flatMap {
                 calendar.isDate($0.day, inSameDayAs: yesterday) ? $0.window : nil
@@ -172,14 +173,15 @@ struct CurrentFocusPlan {
         _ habits: [Habit], in windows: [TimeWindow], on day: Date, checkIns: [CheckIn], calendar: Calendar
     ) -> [Habit] {
         guard !windows.isEmpty else { return [] }
+        let thisDay = Day(day, calendar: calendar)
         var checkedInOnDay: Set<PersistentIdentifier> = []
-        var lastBeforeDay: [PersistentIdentifier: Date] = [:]
+        var lastBeforeDay: [PersistentIdentifier: Day] = [:]
         for checkIn in checkIns {
             let habitID = checkIn.habit.persistentModelID
-            let checkInDay = calendar.startOfDay(for: checkIn.checkInDate)
-            if checkInDay == day {
+            let checkInDay = checkIn.day
+            if checkInDay == thisDay {
                 checkedInOnDay.insert(habitID)
-            } else if checkInDay < day, checkIn.type != .dayOff {
+            } else if checkInDay < thisDay, checkIn.type != .dayOff {
                 // A cooldown runs from the latest check-in that isn't a day off, as on the grid.
                 lastBeforeDay[habitID] = max(checkInDay, lastBeforeDay[habitID] ?? checkInDay)
             }
@@ -192,8 +194,7 @@ struct CurrentFocusPlan {
             guard habit.isActiveOnDay(dayIndex), !checkedInOnDay.contains(habit.persistentModelID) else { return false }
             let cooldownDays = Int(habit.checkInCooldownDays ?? 0)
             if cooldownDays > 0, let last = lastBeforeDay[habit.persistentModelID],
-                let daysSince = calendar.dateComponents([.day], from: last, to: day).day,
-                daysSince <= cooldownDays
+                last.days(to: thisDay) <= cooldownDays
             {
                 return false
             }

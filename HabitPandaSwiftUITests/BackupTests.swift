@@ -32,7 +32,7 @@ import Testing
                     amount: 7.5, amountRule: "orFewer",
                     applicableDaysOfWeekBitmask: 65, checkInCooldownDays: 2, checkInTypeRaw: "letterGrade",
                     createdAt: added, frequencyPerWeek: 3, lowestCounting: "B", name: "Read \"slowly\", daily",
-                    order: 0, priorityDays: [calendar.adding(days: -1, to: day), day], quickAmounts: [10, 2.5],
+                    order: 0, priorityDaysRaw: ["2026-03-07", "2026-03-08"], quickAmounts: [10, 2.5],
                     unit: "pages, \"short\"", uuid: ids[1],
                     valueMeanings: ["A": "A chapter, \"slowly\"", "😄": "Any, with tea"],
                     timeWindows: [0, 1],
@@ -46,13 +46,14 @@ import Testing
                     ],
                     checkIns: [
                         .init(
-                            checkInDate: calendar.adding(days: -1, to: day), createdAt: added + 3600.5,
-                            typeRaw: "dayOff", uuid: nil, valueRaw: nil),
-                        .init(checkInDate: day, createdAt: added, typeRaw: "letterGrade", uuid: ids[3], valueRaw: "B"),
-                        .init(checkInDate: day, createdAt: added + 1, typeRaw: nil, uuid: ids[4], valueRaw: ""),
+                            dayRaw: "2026-03-07", createdAt: added + 3600.5, typeRaw: "dayOff", uuid: nil,
+                            valueRaw: nil),
                         .init(
-                            checkInDate: calendar.adding(days: 1, to: day), createdAt: added + 2, typeRaw: "number",
-                            uuid: nil, valueRaw: "1234.5"),
+                            dayRaw: "2026-03-08", createdAt: added, typeRaw: "letterGrade", uuid: ids[3], valueRaw: "B"),
+                        .init(dayRaw: "2026-03-08", createdAt: added + 1, typeRaw: nil, uuid: ids[4], valueRaw: ""),
+                        .init(
+                            dayRaw: "2026-03-09", createdAt: added + 2, typeRaw: "number", uuid: nil,
+                            valueRaw: "1234.5"),
                     ]),
             ])
     }()
@@ -67,7 +68,7 @@ import Testing
             "TimeWindow": Self.sample.timeWindows[0],
         ]
         // Set again from the habit's check-ins on the way in.
-        let leftOut: [String: Set<String>] = ["Habit": ["firstCheckInDate"]]
+        let leftOut: [String: Set<String>] = ["Habit": ["firstCheckInDayRaw"]]
         // Held by where the row sits in the file: under its habit, or in the habit's list of time windows.
         let byPlace: [String: Set<String>] = ["CheckIn": ["habit"], "Reminder": ["habit"], "TimeWindow": ["habits"]]
         let entities = TestStore().container.schema.entities
@@ -109,8 +110,8 @@ import Testing
         #expect(try again.fetchCount(FetchDescriptor<Reminder>()) == 2)
         #expect(try again.fetchCount(FetchDescriptor<TimeWindow>()) == 2)
         // Each habit's days on the grid start at its earliest check-in again.
-        let firstDays = try Habit.getAll(sortBy: [SortDescriptor(\.name)], context: again).map(\.firstCheckInDate)
-        #expect(firstDays == [Self.calendar.adding(days: -1, to: Self.day), nil])
+        let firstDays = try Habit.getAll(sortBy: [SortDescriptor(\.name)], context: again).map(\.firstCheckInDay)
+        #expect(firstDays == [Day(2026, 3, 7), nil])
     }
 
     /// A file from before a column was added has no value for it, not even null.
@@ -118,8 +119,9 @@ import Testing
         let file = try JSONEncoder().encode(Self.sample)
         var json = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
         var habits = try #require(json["habits"] as? [[String: Any]])
-        for name in ["amount", "amountRule", "lowestCounting", "priorityDays", "quickAmounts", "unit", "valueMeanings"]
-        {
+        for name in [
+            "amount", "amountRule", "lowestCounting", "priorityDaysRaw", "quickAmounts", "unit", "valueMeanings",
+        ] {
             #expect(habits[1].removeValue(forKey: name) != nil, "\(name) is in the file")
         }
         json["habits"] = habits
@@ -130,13 +132,66 @@ import Testing
         expected.habits[1].amount = nil
         expected.habits[1].amountRule = nil
         expected.habits[1].lowestCounting = nil
-        expected.habits[1].priorityDays = nil
+        expected.habits[1].priorityDaysRaw = nil
         expected.habits[1].quickAmounts = nil
         expected.habits[1].unit = nil
         expected.habits[1].valueMeanings = nil
         #expect(read.habits[1] == expected.habits[1])
-        #expect(read.habits[1].priorityDays == nil)
+        #expect(read.habits[1].priorityDaysRaw == nil)
         #expect(read.habits.map(\.checkIns.count) == expected.habits.map(\.checkIns.count))
+    }
+
+    // MARK: - A backup from before days were kept as text
+
+    /// The sample as a version 1 file wrote it: each day as the instant it started where the phone was, here New York,
+    /// and `oneAM` for the first check-in, saved at another hour, as an older build could.
+    static func versionOneFile(oneAM: Bool = false) throws -> Data {
+        var json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(sample)) as? [String: Any])
+        json["version"] = 1
+        var habits = try #require(json["habits"] as? [[String: Any]])
+        func instant(_ text: Any?) throws -> Double {
+            let day = try #require((text as? String).flatMap { Day(stored: $0) })
+            return day.start(in: calendar).timeIntervalSinceReferenceDate
+        }
+        habits[1]["priorityDays"] = try (habits[1].removeValue(forKey: "priorityDaysRaw") as? [String] ?? []).map(
+            instant)
+        var checkIns = try #require(habits[1]["checkIns"] as? [[String: Any]])
+        for index in checkIns.indices {
+            checkIns[index]["checkInDate"] = try instant(checkIns[index].removeValue(forKey: "dayRaw"))
+        }
+        if oneAM {
+            checkIns[0]["checkInDate"] = try #require(checkIns[0]["checkInDate"] as? Double) + 3600
+        }
+        habits[1]["checkIns"] = checkIns
+        json["habits"] = habits
+        return try JSONSerialization.data(withJSONObject: json)
+    }
+
+    /// Read on a phone at home, or on one to the west or east of it, each day is the one it was recorded on.
+    @Test(arguments: ["America/New_York", "America/Los_Angeles", "Pacific/Honolulu", "Europe/London"])
+    func aBackupFromBeforeRestoresEachDayAsTheMigrationReadsIt(_ zone: String) throws {
+        var phone = Calendar(identifier: .gregorian)
+        phone.timeZone = try #require(TimeZone(identifier: zone))
+
+        let read = try Backup.decode(Self.versionOneFile(), calendar: phone)
+
+        #expect(read.version == 1)
+        #expect(read.habits == Self.sample.habits)
+        let store = TestStore()
+        try read.restore(into: store.context)
+        var expected = Self.sample
+        expected.writtenAt = read.writtenAt
+        #expect(try Backup.make(context: store.context, now: read.writtenAt) == expected)
+        let habit = try #require(try Habit.getAll(context: store.context).first { $0.name.hasPrefix("Read") })
+        #expect(habit.firstCheckInDay == Day(2026, 3, 7))
+        #expect(habit.priorityDays == [Day(2026, 3, 7), Day(2026, 3, 8)])
+    }
+
+    /// An instant that isn't a day's start, as an older build could save, is the day it falls on, as it showed.
+    @Test func aDaySavedAtAnotherHourIsTheDayItFallsOn() throws {
+        let read = try Backup.decode(Self.versionOneFile(oneAM: true), calendar: Self.calendar)
+
+        #expect(read.habits[1].checkIns.map(\.dayRaw) == ["2026-03-07", "2026-03-08", "2026-03-08", "2026-03-09"])
     }
 
     @Test func restoringKeepsWhatWasThereAsAFile() async throws {
@@ -206,16 +261,22 @@ import Testing
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data("not json".utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"days":[]}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":1}"#.utf8)) }
-        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":2}"#.utf8)) }
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":2}"#.utf8)) }
+        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":3}"#.utf8)) }
         // A habit in a time window the file doesn't have.
         var broken = Self.sample
         broken.habits[1].timeWindows = [2]
-        let data = try JSONEncoder().encode(broken)
-        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(data) }
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONEncoder().encode(broken)) }
+        // A check-in with no day, or one that isn't a day.
+        for day in [nil, "March 8"] {
+            var broken = Self.sample
+            broken.habits[1].checkIns[0].dayRaw = day
+            #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONEncoder().encode(broken)) }
+        }
     }
 
     @Test func theCSVHasALineACheckInWithItsFieldsQuoted() throws {
-        let lines = Self.sample.csv(calendar: Self.calendar).components(separatedBy: "\r\n")
+        let lines = Self.sample.csv().components(separatedBy: "\r\n")
 
         #expect(lines.count == 6 && lines[5].isEmpty)
         #expect(lines[0] == "Date,Habit,Type,Value,Added")

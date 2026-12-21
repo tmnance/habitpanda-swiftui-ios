@@ -1,27 +1,17 @@
 import Foundation
 import SwiftData
 
-/// A day as a notification's identifier holds it, "2026-12-20", and the same read back. It's always Gregorian: an iPhone's
-/// calendar can change between a notification and its answer, and the year 2026 is another year in most others.
+/// A day as a notification's identifier holds it, "2026-12-20", and the same read back: as the store keeps a day
+/// (`Day.stored`), always Gregorian, since an iPhone's calendar can change between a notification and its answer, and
+/// the year 2026 is another year in most others.
 enum NotificationDay {
     static func text(_ date: Date, calendar: Calendar) -> String {
-        let parts = gregorian(in: calendar).dateComponents([.year, .month, .day], from: calendar.startOfDay(for: date))
-        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        Day(date, calendar: calendar).stored
     }
 
     /// The start of the day, or nil when the text isn't one.
     static func date(_ text: Substring, calendar: Calendar) -> Date? {
-        let parts = text.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return nil }
-        return gregorian(in: calendar)
-            .date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-            .map(calendar.startOfDay(for:))
-    }
-
-    private static func gregorian(in calendar: Calendar) -> Calendar {
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = calendar.timeZone
-        return gregorian
+        Day(stored: text)?.start(in: calendar)
     }
 }
 
@@ -119,7 +109,7 @@ enum ReminderAnswer: String, CaseIterable {
             guard let amount = typed.flatMap({ Amount.typed($0) }) else { throw NotAnAmount() }
             value = Amount.stored(amount)
         }
-        try habit.addCheckIn(forDate: day, value: value, calendar: calendar, context: context)
+        try habit.addCheckIn(on: Day(day, calendar: calendar), value: value, context: context)
     }
 }
 

@@ -50,8 +50,7 @@ import Testing
         try store.save()
 
         #expect(
-            try store.context.fetch(CheckIn.startOfChart(of: habit)).map(\.checkInDate)
-                == [Calendar.newYork.day(2026, 12, 2)])
+            try store.context.fetch(CheckIn.startOfChart(of: habit)).map(\.day) == [Day(2026, 12, 2)])
 
         store.makeCheckIn(for: habit, on: Calendar.newYork.day(2026, 12, 5), type: .letterGrade, value: "A")
         try store.save()

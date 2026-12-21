@@ -99,20 +99,27 @@ extension CheckIn {
     var value: String? {
         return valueRaw == "" ? nil : valueRaw
     }
+    /// The check-in's day, the same wherever the phone is. A day the store can't read is the earliest day, so it
+    /// shows on no screen's days.
+    var day: Day {
+        get { Day(stored: dayRaw) ?? Day(year: 1, month: 1, day: 1) }
+        set { dayRaw = newValue.stored }
+    }
 
     /// The habit's check-ins from `start` through `end` that count toward its target, by the rule of
     /// `WhatCounts.counts(_:value:)`: not day-off overrides, not "Missed ❌" success/failure check-ins, and not a grade
     /// or mood too low to count. The nil checks are spelled out: without them, `!=` becomes SQL's `<>`, which drops
     /// check-ins with no type or no value.
     static func countingTowardTarget(
-        habitID: PersistentIdentifier, whatCounts: WhatCounts, from start: Date = .distantPast,
-        through end: Date = .distantFuture
+        habitID: PersistentIdentifier, whatCounts: WhatCounts, from first: Day? = nil, through last: Day? = nil
     ) -> Predicate<CheckIn> {
         let dayOff = CheckInType.dayOff.rawValue
         let successOrFailure = CheckInType.successOrFailure.rawValue
         let miss = "❌"
+        let start = first?.stored ?? Day.beforeAll
+        let end = last?.stored ?? Day.afterAll
         let inRange = #Predicate<CheckIn> {
-            $0.habit.persistentModelID == habitID && $0.checkInDate >= start && $0.checkInDate <= end
+            $0.habit.persistentModelID == habitID && $0.dayRaw >= start && $0.dayRaw <= end
         }
         let notDayOff = #Predicate<CheckIn> { $0.typeRaw == nil || $0.typeRaw != dayOff }
         let notMiss = #Predicate<CheckIn> {
@@ -148,17 +155,18 @@ extension CheckIn {
         var descriptor = FetchDescriptor<CheckIn>(
             predicate: countingTowardTarget(
                 habitID: habit.persistentModelID, whatCounts: WhatCounts(type: habit.checkInType)),
-            sortBy: [SortDescriptor(\.checkInDate)])
+            sortBy: [SortDescriptor(\.dayRaw)])
         descriptor.fetchLimit = 1
         return descriptor
     }
 
     /// The grid's check-ins: every habit's, from the first day shown on, newest first. Current Focus reads these too,
     /// from the earlier of a week ago and yesterday less the longest cooldown.
-    static func forGrid(from startDate: Date, context: ModelContext) throws -> [CheckIn] {
+    static func forGrid(from first: Day, context: ModelContext) throws -> [CheckIn] {
+        let start = first.stored
         let descriptor = FetchDescriptor<CheckIn>(
-            predicate: #Predicate { $0.checkInDate >= startDate },
-            sortBy: [SortDescriptor(\.checkInDate, order: .reverse)])
+            predicate: #Predicate { $0.dayRaw >= start },
+            sortBy: [SortDescriptor(\.dayRaw, order: .reverse)])
         do {
             return try context.fetch(descriptor)
         } catch {
@@ -169,12 +177,13 @@ extension CheckIn {
 
     /// One habit's check-ins from the first day shown on, newest first: for its details page, whose recent days are
     /// the grid's.
-    static func forGrid(from startDate: Date, of habitID: PersistentIdentifier, context: ModelContext) throws
+    static func forGrid(from first: Day, of habitID: PersistentIdentifier, context: ModelContext) throws
         -> [CheckIn]
     {
+        let start = first.stored
         let descriptor = FetchDescriptor<CheckIn>(
-            predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.checkInDate >= startDate },
-            sortBy: [SortDescriptor(\.checkInDate, order: .reverse)])
+            predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.dayRaw >= start },
+            sortBy: [SortDescriptor(\.dayRaw, order: .reverse)])
         do {
             return try context.fetch(descriptor)
         } catch {
@@ -186,14 +195,14 @@ extension CheckIn {
     /// All Check-Ins' history: the habit's whole history, newest first, in months, with the rows read in batches of
     /// 50 as they're drawn. What it needs of every check-in, its ID and its month's count, the store gives without
     /// building one, which is the slow part of a read. Load it after saving: it leaves out unsaved changes.
-    static func history(of habit: Habit, calendar: Calendar, context: ModelContext) throws -> CheckInHistory {
+    static func history(of habit: Habit, context: ModelContext) throws -> CheckInHistory {
         let descriptor = newestFirst(of: habit)
         do {
             let ids = try context.fetchIdentifiers(descriptor)
             return CheckInHistory(
                 ids: ids,
                 checkIns: try context.fetch(descriptor, batchSize: 50),
-                months: try months(of: habit, holding: ids.count, calendar: calendar, context: context))
+                months: try months(of: habit, holding: ids.count, context: context))
         } catch {
             Logger.persistence.failure("Couldn't fetch the habit's history", error)
             throw error
@@ -202,11 +211,11 @@ extension CheckIn {
 
     /// The day of every check-in in the habit's history, in its order, for Delete Check-Ins to count. This builds
     /// each one to read its day, so it's read when Delete Check-Ins opens, not with the history.
-    static func days(of habit: Habit, context: ModelContext) throws -> [Date] {
+    static func days(of habit: Habit, context: ModelContext) throws -> [Day] {
         var descriptor = newestFirst(of: habit)
-        descriptor.propertiesToFetch = [\.checkInDate]
+        descriptor.propertiesToFetch = [\.dayRaw]
         do {
-            return try context.fetch(descriptor).map(\.checkInDate)
+            return try context.fetch(descriptor).map(\.day)
         } catch {
             Logger.persistence.failure("Couldn't fetch the days of the habit's history", error)
             throw error
@@ -217,7 +226,7 @@ extension CheckIn {
     private static func newestFirst(of habit: Habit) -> FetchDescriptor<CheckIn> {
         var descriptor = all(of: habit)
         descriptor.sortBy = [
-            SortDescriptor(\.checkInDate, order: .reverse), SortDescriptor(\.createdAt, order: .reverse),
+            SortDescriptor(\.dayRaw, order: .reverse), SortDescriptor(\.createdAt, order: .reverse),
         ]
         descriptor.includePendingChanges = false
         return descriptor
@@ -225,43 +234,41 @@ extension CheckIn {
 
     /// The months of a history of `total` check-ins, newest first, each counted by the store. After an empty month,
     /// the newest check-in before it says which month is next, so a gap of any length is one step.
-    private static func months(of habit: Habit, holding total: Int, calendar: Calendar, context: ModelContext) throws
+    private static func months(of habit: Habit, holding total: Int, context: ModelContext) throws
         -> [CheckInHistory.Month]
     {
         let habitID = habit.persistentModelID
-        func count(from start: Date, before end: Date) throws -> Int {
+        func count(from first: Day, before next: String) throws -> Int {
+            let start = first.stored
             var descriptor = FetchDescriptor<CheckIn>(
                 predicate: #Predicate {
-                    $0.habit.persistentModelID == habitID && $0.checkInDate >= start && $0.checkInDate < end
+                    $0.habit.persistentModelID == habitID && $0.dayRaw >= start && $0.dayRaw < next
                 })
             descriptor.includePendingChanges = false
             return try context.checkedCount(descriptor)
         }
-        func newestDay(before end: Date) throws -> Date? {
+        func newestDay(before next: String) throws -> Day? {
             var descriptor = FetchDescriptor<CheckIn>(
-                predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.checkInDate < end },
-                sortBy: [SortDescriptor(\.checkInDate, order: .reverse)])
+                predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.dayRaw < next },
+                sortBy: [SortDescriptor(\.dayRaw, order: .reverse)])
             descriptor.includePendingChanges = false
             descriptor.fetchLimit = 1
-            return try context.fetch(descriptor).first?.checkInDate
-        }
-        func monthStart(_ date: Date) -> Date {
-            calendar.dateInterval(of: .month, for: date)?.start ?? calendar.startOfDay(for: date)
+            return try context.fetch(descriptor).first?.day
         }
 
         var months: [CheckInHistory.Month] = []
         var counted = 0
         while counted < total {
-            let end = months.last?.start ?? .distantFuture
+            let end = months.last?.first.stored ?? Day.afterAll
             // The month before the last one found, or with none found yet or none in it, the next check-in's.
-            var start = months.isEmpty ? end : monthStart(end.addingTimeInterval(-1))
-            var inMonth = months.isEmpty ? 0 : try count(from: start, before: end)
+            var first = months.last?.first.adding(days: -1).firstOfMonth ?? Day(year: 1, month: 1, day: 1)
+            var inMonth = months.isEmpty ? 0 : try count(from: first, before: end)
             if inMonth == 0 {
                 guard let next = try newestDay(before: end) else { break }
-                start = monthStart(next)
-                inMonth = try count(from: start, before: end)
+                first = next.firstOfMonth
+                inMonth = try count(from: first, before: end)
             }
-            months.append(CheckInHistory.Month(start: start, range: counted..<counted + inMonth))
+            months.append(CheckInHistory.Month(first: first, range: counted..<counted + inMonth))
             counted += inMonth
         }
         // The months share out the history's IDs, so a store that counts them differently can't be read.
@@ -270,24 +277,19 @@ extension CheckIn {
     }
 
     /// One day of a habit, for the day's options on the grid: in the order they were added.
-    static func onDay(_ day: Date, of habit: Habit, calendar: Calendar) -> FetchDescriptor<CheckIn> {
+    static func onDay(_ day: Day, of habit: Habit) -> FetchDescriptor<CheckIn> {
         let habitID = habit.persistentModelID
-        let start = calendar.startOfDay(for: day)
-        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        let stored = day.stored
         return FetchDescriptor<CheckIn>(
-            predicate: #Predicate {
-                $0.habit.persistentModelID == habitID && $0.checkInDate >= start && $0.checkInDate < end
-            },
+            predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.dayRaw == stored },
             sortBy: [SortDescriptor(\.createdAt)])
     }
 
     /// One day's check-ins of every habit: for the reminders still to come that day, and for a feedback note.
-    static func onDay(_ day: Date, calendar: Calendar, context: ModelContext) throws -> [CheckIn] {
-        let start = calendar.startOfDay(for: day)
-        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+    static func onDay(_ day: Day, context: ModelContext) throws -> [CheckIn] {
+        let stored = day.stored
         do {
-            return try context.fetch(
-                FetchDescriptor<CheckIn>(predicate: #Predicate { $0.checkInDate >= start && $0.checkInDate < end }))
+            return try context.fetch(FetchDescriptor<CheckIn>(predicate: #Predicate { $0.dayRaw == stored }))
         } catch {
             Logger.persistence.failure("Couldn't fetch the day's check-ins", error)
             throw error
@@ -295,13 +297,10 @@ extension CheckIn {
     }
 }
 
-/// Counts by calendar day, for Delete Check-Ins, from `CheckIn.days(of:context:)`. Nonisolated, as `CheckInDeletion` is.
-nonisolated extension Sequence where Element == Date {
-    /// How many fall on the given day or before it: before the next day starts, as `Habit.removeCheckIns` deletes,
-    /// compared as instants so the calendar is asked once, not once a date.
-    func count(throughDay day: Date, calendar: Calendar) -> Int {
-        let start = calendar.startOfDay(for: day)
-        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
-        return count { $0 < end }
+/// Counts days, for Delete Check-Ins, from `CheckIn.days(of:context:)`. Nonisolated, as `CheckInDeletion` is.
+nonisolated extension Sequence where Element == Day {
+    /// How many fall on the given day or before it, as `Habit.removeCheckIns` deletes.
+    func count(through day: Day) -> Int {
+        count { $0 <= day }
     }
 }

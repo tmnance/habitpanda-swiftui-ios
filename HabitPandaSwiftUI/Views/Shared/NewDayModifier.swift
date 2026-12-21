@@ -10,7 +10,8 @@ import SwiftUI
 
 extension View {
     /// Runs `action` once for each new day the view sees: at midnight with the app open, or else when the app or the
-    /// view comes back. A time zone change that moves the date counts too.
+    /// view comes back. A time zone change counts too, with the app open across a flight: the day's start moves even
+    /// when the date doesn't, and the screen's days are made again in the new one.
     ///
     /// Update what depends on the day in place. Giving the view a new `id` instead would close any form open from it
     /// and lose what was typed.
@@ -48,6 +49,13 @@ private struct NewDayModifier: ViewModifier {
             // Midnight with the app open. UIKit posts it on the main thread.
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) {
                 _ in checkIfNewDay()
+            }
+            // A new time zone, which Foundation posts on whatever thread noticed it.
+            .onReceive(
+                NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange).receive(on: DispatchQueue.main)
+            ) { _ in
+                NSTimeZone.resetSystemTimeZone()
+                checkIfNewDay()
             }
     }
 

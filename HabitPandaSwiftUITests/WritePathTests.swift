@@ -12,14 +12,29 @@ import Testing
     let day = Calendar.newYork.day(2026, 3, 10)
 
     struct Row: Equatable {
-        let day: Date
+        let day: Day
         let type: String?
+
+        init(day: Day, type: String?) {
+            self.day = day
+            self.type = type
+        }
+
+        /// On the day `date` falls on in New York.
+        init(day date: Date, type: String?) {
+            self.init(day: Day(date, calendar: .newYork), type: type)
+        }
     }
 
     /// The habit's check-ins as the store holds them, by day.
     func rows(of habit: Habit) throws -> [Row] {
-        try store.checkIns(of: habit, sortBy: [SortDescriptor(\.checkInDate), SortDescriptor(\.typeRaw)])
-            .map { Row(day: $0.checkInDate, type: $0.typeRaw) }
+        try store.checkIns(of: habit, sortBy: [SortDescriptor(\.dayRaw), SortDescriptor(\.typeRaw)])
+            .map { Row(day: $0.day, type: $0.typeRaw) }
+    }
+
+    /// The day `date` falls on, as the store keeps it.
+    func on(_ date: Date) -> Day {
+        Day(date, calendar: calendar)
     }
 
     func morning(of day: Date) -> Date {
@@ -34,7 +49,7 @@ import Testing
         try store.save()
 
         let saves = try store.saveCount {
-            try habit.addCheckIn(forDate: morning(of: day), calendar: calendar, context: store.context)
+            try habit.addCheckIn(on: on(day), context: store.context)
         }
 
         #expect(saves == 1)
@@ -44,11 +59,11 @@ import Testing
 
     @Test func checkingInEndsADayOffSavedAtAnotherHourThatDay() throws {
         let habit = store.makeHabit()
-        // A day off saved while in another time zone starts at that zone's midnight.
+        // A day off from a store that kept a day's start, saved at another hour that day, as one could be.
         store.makeCheckIn(for: habit, on: calendar.date(byAdding: .hour, value: 1, to: day)!, type: .dayOff, value: nil)
         try store.save()
 
-        try habit.addCheckIn(forDate: morning(of: day), calendar: calendar, context: store.context)
+        try habit.addCheckIn(on: on(day), context: store.context)
 
         #expect(try rows(of: habit) == [Row(day: day, type: "success")])
     }
@@ -59,7 +74,7 @@ import Testing
         try store.save()
 
         let saves = try store.saveCount {
-            try habit.addDayOffCheckIn(forDate: morning(of: day), calendar: calendar, context: store.context)
+            try habit.addDayOffCheckIn(on: on(day), context: store.context)
         }
 
         #expect(saves == 1)
@@ -72,7 +87,7 @@ import Testing
         snoozed.createdAt = morning(of: day)
         let uuid = snoozed.uuid
         try store.save()
-        let added = try habit.addCheckIn(forDate: day, calendar: calendar, context: store.context)
+        let added = try habit.addCheckIn(on: on(day), context: store.context)
 
         let saves = try store.saveCount { try habit.undo(added, context: store.context) }
 
@@ -81,7 +96,7 @@ import Testing
         let restored = try #require(try store.checkIns(of: habit).first)
         #expect(restored.createdAt == morning(of: day))
         #expect(restored.uuid == uuid)
-        #expect(habit.firstCheckInDate == day)
+        #expect(habit.firstCheckInDay == on(day))
     }
 
     @Test func undoingMovesTheFirstDateBack() throws {
@@ -89,12 +104,12 @@ import Testing
         store.makeCheckIn(for: habit, on: day, type: .success, value: nil)
         try store.save()
         let earlier = calendar.adding(days: -3, to: day)
-        let added = try habit.addDayOffCheckIn(forDate: earlier, calendar: calendar, context: store.context)
-        #expect(habit.firstCheckInDate == earlier)
+        let added = try habit.addDayOffCheckIn(on: on(earlier), context: store.context)
+        #expect(habit.firstCheckInDay == on(earlier))
 
         try habit.undo(added, context: store.context)
 
-        #expect(habit.firstCheckInDate == day)
+        #expect(habit.firstCheckInDay == on(day))
         #expect(try rows(of: habit) == [Row(day: day, type: "success")])
     }
 
@@ -112,14 +127,14 @@ import Testing
         let createdAt = [missed.createdAt, graded.createdAt]
 
         let deleted = try habit.deleteCheckIns([missed, graded], context: store.context)
-        #expect(habit.firstCheckInDate == calendar.adding(days: -1, to: day))
+        #expect(habit.firstCheckInDay == on(calendar.adding(days: -1, to: day)))
         let saves = try store.saveCount { try habit.restore(deleted, context: store.context) }
 
         #expect(saves == 1)
         let after = try store.checkIns(of: habit)
         #expect(after.map { [$0.uuid?.uuidString, $0.typeRaw, $0.valueRaw] } == before)
         #expect(Set(after.map(\.createdAt)).isSuperset(of: createdAt))
-        #expect(habit.firstCheckInDate == earliest)
+        #expect(habit.firstCheckInDay == on(earliest))
     }
 
     @Test func restoringCheckInsOfADeletedHabitDoesNothing() throws {
@@ -175,7 +190,7 @@ import Testing
     @Test(arguments: [true, false]) func undoingWhatIsGoneDoesNothing(habitToo: Bool) throws {
         let habit = store.makeHabit()
         try store.save()
-        let added = try habit.addCheckIn(forDate: day, calendar: calendar, context: store.context)
+        let added = try habit.addCheckIn(on: on(day), context: store.context)
         if habitToo {
             try Habit.delete(habit, context: store.context)
         } else {
@@ -198,7 +213,7 @@ import Testing
         try store.save()
 
         let saves = try store.saveCount {
-            try habit.removeCheckIns(throughDate: morning(of: day), calendar: calendar, context: store.context)
+            try habit.removeCheckIns(through: on(day), context: store.context)
         }
 
         #expect(saves == 1)
@@ -283,18 +298,17 @@ import Testing
             store.makeCheckIn(for: habit, on: day, type: .success, value: nil)
         }
         try makeTheNextSaveFail()
-        let history = try CheckIn.history(of: habit, calendar: calendar, context: store.context)
+        let history = try CheckIn.history(of: habit, context: store.context)
 
         #expect(throws: (any Error).self) {
-            try habit.removeCheckIns(
-                throughDate: throughADay ? days[1] : nil, calendar: calendar, context: store.context)
+            try habit.removeCheckIns(through: throughADay ? on(days[1]) : nil, context: store.context)
         }
 
         #expect(!store.context.hasChanges)
-        #expect(habit.firstCheckInDate == days[0])
-        try #require(try rows(of: habit).map(\.day) == days)
+        #expect(habit.firstCheckInDay == on(days[0]))
+        try #require(try rows(of: habit).map(\.day) == days.map(on))
         // Nothing saved, so All Check-Ins keeps the history it has. Reading a row whose check-in is gone crashes.
-        #expect(history.checkIns.map(\.checkInDate) == days.reversed())
+        #expect(history.checkIns.map(\.day) == days.reversed().map(on))
     }
 
     @Test func aFailedHabitDeleteKeepsTheHabitAndItsCheckIns() throws {

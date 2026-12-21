@@ -5,7 +5,7 @@ import SwiftData
 /// Built from rows already loaded (the habits, and the check-ins from the first shown day on); it doesn't fetch.
 struct GridReport {
     /// One day's check-in values by type. Days off include the habit's inactive weekdays and its cooldown days.
-    typealias Day = [CheckInType: [String?]]
+    typealias DayValues = [CheckInType: [String?]]
 
     /// What one day's cell shows.
     enum Cell: Equatable {
@@ -95,7 +95,7 @@ struct GridReport {
 
     struct Row: Equatable {
         /// Each shown day, the first shown day first.
-        var days: [Day]
+        var days: [DayValues]
         /// The shown day of the habit's first check-in: negative when it falls before the first day shown, nil when
         /// the habit has none.
         var firstCheckInOffset: Int?
@@ -127,7 +127,7 @@ struct GridReport {
             counted(days[offsets.clamped(to: 0...max(days.count - 1, 0))])
         }
 
-        private func counted(_ days: ArraySlice<Day>) -> Double {
+        private func counted(_ days: ArraySlice<DayValues>) -> Double {
             days.reduce(0) { total, day in
                 total
                     + day.reduce(0) { sum, entry in
@@ -149,7 +149,7 @@ struct GridReport {
             offset != days.count - 1 && cell(offset) == .beforeStart && priority(offset) == nil
         }
 
-        func day(_ offset: Int) -> Day {
+        func day(_ offset: Int) -> DayValues {
             days.indices.contains(offset) ? days[offset] : [:]
         }
 
@@ -236,11 +236,11 @@ struct GridReport {
     /// - Parameters:
     ///   - checkIns: the check-ins from `startDate` on. Each day's values keep the order given; the grid fetches them
     ///     newest first.
-    ///   - startDate: the first day shown, at the start of the day.
-    init(habits: [Habit], checkIns: [CheckIn], startDate: Date, dayCount: Int, calendar: Calendar) {
+    ///   - firstDay: the first day shown.
+    init(habits: [Habit], checkIns: [CheckIn], firstDay: Day, dayCount: Int) {
         self.dayCount = dayCount
-        func offset(of date: Date) -> Int {
-            calendar.dateComponents([.day], from: startDate, to: calendar.startOfDay(for: date)).day ?? 0
+        func offset(of day: Day) -> Int {
+            firstDay.days(to: day)
         }
 
         var rows: [PersistentIdentifier: Row] = [:]
@@ -248,16 +248,16 @@ struct GridReport {
         for habit in habits {
             rows[habit.persistentModelID] = Row(
                 days: Array(repeating: [:], count: dayCount),
-                firstCheckInOffset: habit.firstCheckInDate.map(offset(of:)),
+                firstCheckInOffset: habit.firstCheckInDay.map(offset(of:)),
                 whatCounts: habit.whatCounts,
-                priorities: Set((habit.priorityDays ?? []).map(offset(of:)).filter((0..<dayCount).contains))
+                priorities: Set(habit.priorityDays.map(offset(of:)).filter((0..<dayCount).contains))
             )
         }
 
         for checkIn in checkIns {
             let habitID = checkIn.habit.persistentModelID
             guard rows[habitID] != nil else { continue }
-            let dayOffset = offset(of: checkIn.checkInDate)
+            let dayOffset = offset(of: checkIn.day)
             if checkIn.type != .dayOff {
                 lastCheckInOffsets[habitID] = max(lastCheckInOffsets[habitID] ?? dayOffset, dayOffset)
             }
@@ -269,7 +269,7 @@ struct GridReport {
             }
         }
 
-        let startWeekday = DayOfWeek.convertWeekdayToOffset(calendar.component(.weekday, from: startDate))
+        let startWeekday = DayOfWeek.convertWeekdayToOffset(firstDay.weekday)
         let today = dayCount - 1
         for habit in habits {
             guard var row = rows[habit.persistentModelID] else { continue }

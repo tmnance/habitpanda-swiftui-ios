@@ -62,7 +62,7 @@ struct ReminderSchedule {
 
     /// The same for a day whose check-ins aren't loaded.
     static func isSettled(_ habit: Habit, on day: Date, calendar: Calendar, context: ModelContext) throws -> Bool {
-        isSettled(habit, by: try context.fetch(CheckIn.onDay(day, of: habit, calendar: calendar)))
+        isSettled(habit, by: try context.fetch(CheckIn.onDay(Day(day, calendar: calendar), of: habit)))
     }
 
     /// How many check-ins a day the habit's target asks for: one, up to 7 a week, and always for a habit whose day

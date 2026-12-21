@@ -70,7 +70,7 @@ struct HabitDetailsMonth: View {
                 Button("Previous Month", systemImage: "chevron.left") {
                     show(month.earlier(calendar: calendar))
                 }
-                .disabled(!month.canGoEarlier(firstCheckIn: habit.firstCheckInDate))
+                .disabled(!month.canGoEarlier(firstCheckIn: habit.firstCheckInDay?.start(in: calendar)))
                 Button("Next Month", systemImage: "chevron.right") {
                     show(month.later(calendar: calendar))
                 }

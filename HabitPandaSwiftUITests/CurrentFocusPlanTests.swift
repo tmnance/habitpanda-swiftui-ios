@@ -42,7 +42,7 @@ import Testing
         return CurrentFocusPlan(
             timeWindows: windows,
             habits: habits,
-            checkIns: try CheckIn.forGrid(from: start, context: store.context),
+            checkIns: try CheckIn.forGrid(from: Day(start, calendar: calendar), context: store.context),
             mostRecent: lastFinished,
             today: today,
             calendar: calendar

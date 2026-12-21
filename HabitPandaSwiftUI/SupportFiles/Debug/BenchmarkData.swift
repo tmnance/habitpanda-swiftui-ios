@@ -35,7 +35,7 @@
             var lowestCounting: String?
             var valueMeanings: [String: String]?
             /// The days it was a priority, today among them.
-            let priorityDays: [Date]
+            let priorityDays: [Day]
             let createdAt: Date
             var checkIns: [CheckInSpec]
             var reminders: [ReminderSpec]
@@ -43,7 +43,7 @@
 
         struct CheckInSpec: Equatable {
             let uuid: UUID
-            let checkInDate: Date
+            let day: Day
             let createdAt: Date
             let typeRaw: String
             let valueRaw: String?
@@ -142,7 +142,8 @@
                     lowestCounting: template.lowestCounting,
                     valueMeanings: template.valueMeanings,
                     priorityDays: template.priorityEvery.map { every in
-                        (days + [today]).enumerated().filter { (days.count - $0.offset) % every == 0 }.map(\.element)
+                        (days + [today]).enumerated().filter { (days.count - $0.offset) % every == 0 }
+                            .map { Day($0.element, calendar: calendar) }
                     } ?? [],
                     createdAt: calendar.date(byAdding: .hour, value: 8, to: start) ?? start,
                     checkIns: [],
@@ -196,7 +197,7 @@
             let minutes = random.unit() < 0.1 ? 33 * 60 : 7 * 60 + Int(random.next() % (14 * 60))
             return CheckInSpec(
                 uuid: random.uuid(),
-                checkInDate: day,
+                day: Day(day, calendar: calendar),
                 createdAt: calendar.date(byAdding: .minute, value: minutes, to: day) ?? day,
                 typeRaw: type.rawValue,
                 valueRaw: value
@@ -269,14 +270,14 @@
                     habit.checkInTypeRaw = spec.type.rawValue
                     habit.lowestCounting = spec.lowestCounting
                     habit.valueMeanings = spec.valueMeanings
-                    habit.priorityDays = spec.priorityDays.isEmpty ? nil : spec.priorityDays
+                    habit.priorityDaysRaw = spec.priorityDays.isEmpty ? nil : spec.priorityDays.map(\.stored)
                     habit.timeWindows = spec.timeWindowOrders.compactMap { timeWindowsByOrder[$0] }
                     for checkInSpec in spec.checkIns {
                         context.insert(
                             CheckIn(
-                                checkInDate: checkInSpec.checkInDate, createdAt: checkInSpec.createdAt, habit: habit,
+                                day: checkInSpec.day, createdAt: checkInSpec.createdAt, habit: habit,
                                 typeRaw: checkInSpec.typeRaw, valueRaw: checkInSpec.valueRaw, uuid: checkInSpec.uuid))
-                        habit.noteCheckIn(on: checkInSpec.checkInDate)
+                        habit.noteCheckIn(on: checkInSpec.day)
                     }
                     for reminderSpec in spec.reminders {
                         let reminder = Reminder(habit: habit, createdAt: spec.createdAt, uuid: reminderSpec.uuid)

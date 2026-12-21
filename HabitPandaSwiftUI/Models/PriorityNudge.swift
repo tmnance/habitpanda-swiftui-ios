@@ -85,7 +85,7 @@ struct PriorityNudge: Equatable {
         /// answered with its buttons, if it has any.
         func isStillOpen(category: String, calendar: Calendar, context: ModelContext) throws -> Bool {
             try habits(context: context).contains { habit in
-                guard habit.isPriority(on: day, calendar: calendar),
+                guard habit.isPriority(on: Day(day, calendar: calendar)),
                     category.isEmpty || category == ReminderAnswer.category(for: habit.checkInType)
                 else { return false }
                 return try Self.isUnanswered(habit, on: day, calendar: calendar, context: context)
@@ -95,7 +95,7 @@ struct PriorityNudge: Equatable {
         fileprivate static func isUnanswered(
             _ habit: Habit, on day: Date, calendar: Calendar, context: ModelContext
         ) throws -> Bool {
-            try context.checkedCount(CheckIn.onDay(day, of: habit, calendar: calendar)) == 0
+            try context.checkedCount(CheckIn.onDay(Day(day, calendar: calendar), of: habit)) == 0
         }
     }
 }

@@ -49,7 +49,7 @@ import Testing
         #expect(grid.openDay == nil)
         #expect(cell(habit, today) == .done(1))
         let checkIn = try #require(try store.checkIns(of: habit).first)
-        #expect(checkIn.checkInDate == today.date)
+        #expect(checkIn.day == today.day)
         #expect(checkIn.typeRaw == type.rawValue)
         #expect(checkIn.valueRaw == value)
     }
@@ -204,7 +204,7 @@ import Testing
         undo()
 
         #expect(try store.checkIns().isEmpty)
-        #expect(habit.firstCheckInDate == nil)
+        #expect(habit.firstCheckInDay == nil)
         #expect(cell(habit, today) == .beforeStart)
     }
 
@@ -242,7 +242,7 @@ import Testing
         #expect(grid.openDay?.day.date == today.date)
         #expect(cell(habit, nextDays[5]) == .done(1))
         grid.tap(habit, on: nextDays[6], context: store.context)
-        #expect(try store.checkIns(of: habit).map(\.checkInDate) == [today.date, tomorrow])
+        #expect(try store.checkIns(of: habit).map(\.day) == [today.day, Day(tomorrow, calendar: calendar)])
     }
 
     @Test func aDateNoLongerShownCloses() throws {
@@ -302,7 +302,7 @@ import Testing
         store.makeCheckIn(for: store.makeHabit(name: "Other"), on: yesterday.date, type: .success, value: nil)
         try store.save()
 
-        let listed = try store.context.fetch(CheckIn.onDay(yesterday.date, of: habit, calendar: calendar))
+        let listed = try store.context.fetch(CheckIn.onDay(yesterday.day, of: habit))
 
         #expect(listed == [first, second])
     }

@@ -43,34 +43,37 @@ import UserNotifications
         let habit = try makeHabit()
         let noon = try #require(calendar.date(bySettingHour: 12, minute: 0, second: 0, of: today.date))
         let saves = try store.saveCount {
-            try habit.setPriority(true, on: noon, calendar: calendar, context: store.context)
+            try habit.setPriority(true, on: Day(noon, calendar: calendar), context: store.context)
         }
         #expect(saves == 1)
-        #expect(habit.priorityDays == [today.date], "at the start of its day")
-        try habit.setPriority(true, on: yesterday.date, calendar: calendar, context: store.context)
-        #expect(habit.priorityDays == [yesterday.date, today.date])
+        #expect(habit.priorityDays == [today.day])
+        #expect(habit.priorityDaysRaw == ["2026-03-10"], "as its day, wherever it was set")
+        try habit.setPriority(true, on: yesterday.day, context: store.context)
+        #expect(habit.priorityDays == [yesterday.day, today.day])
 
         // So already.
         #expect(
-            try store.saveCount { try habit.setPriority(true, on: noon, calendar: calendar, context: store.context) }
+            try store.saveCount {
+                try habit.setPriority(true, on: Day(noon, calendar: calendar), context: store.context)
+            }
                 == 0)
-        #expect(habit.priorityDays?.count == 2)
+        #expect(habit.priorityDays.count == 2)
     }
 
     @Test func takingItOffADayLeavesTheOthers() throws {
         let habit = try makeHabit()
         for day in days.suffix(3) {
-            try habit.setPriority(true, on: day.date, calendar: calendar, context: store.context)
+            try habit.setPriority(true, on: day.day, context: store.context)
         }
-        try habit.setPriority(false, on: today.date, calendar: calendar, context: store.context)
-        #expect(habit.priorityDays == days[4...5].map(\.date))
-        #expect(!habit.isPriority(on: today.date, calendar: calendar))
-        #expect(habit.isPriority(on: yesterday.date, calendar: calendar))
+        try habit.setPriority(false, on: today.day, context: store.context)
+        #expect(habit.priorityDays == days[4...5].map(\.day))
+        #expect(!habit.isPriority(on: today.day))
+        #expect(habit.isPriority(on: yesterday.day))
 
         for day in days[4...5] {
-            try habit.setPriority(false, on: day.date, calendar: calendar, context: store.context)
+            try habit.setPriority(false, on: day.day, context: store.context)
         }
-        #expect(habit.priorityDays == nil)
+        #expect(habit.priorityDaysRaw == nil)
     }
 
     // MARK: - The stars each day shows
@@ -103,7 +106,7 @@ import UserNotifications
     @Test func aPastDayKeepsAStar() throws {
         let habit = try makeHabit()
         for day in [days[1], days[3], yesterday, today] {
-            try habit.setPriority(true, on: day.date, calendar: calendar, context: store.context)
+            try habit.setPriority(true, on: day.day, context: store.context)
         }
         store.makeCheckIn(for: habit, on: days[3].date, type: .success, value: nil)
         try store.save()
@@ -132,10 +135,10 @@ import UserNotifications
         #expect(refreshes == 1, "the evening's notification follows")
         #expect(grid.openDay == nil)
         #expect(grid.toast == nil)
-        #expect(habit.priorityDays == [today.date])
+        #expect(habit.priorityDays == [today.day])
         grid.setPriority(false, for: habit, context: store.context)
         #expect(refreshes == 2)
-        #expect(habit.priorityDays == nil)
+        #expect(habit.priorityDaysRaw == nil)
     }
 
     @Test func aFailedSaveSaysSoAndPlaysNothing() throws {
@@ -151,7 +154,7 @@ import UserNotifications
 
         #expect(grid.openDay == nil)
         #expect(grid.toast?.title == "Couldn't Save")
-        #expect(habit.priorityDays == nil)
+        #expect(habit.priorityDaysRaw == nil)
         #expect(grid.effect(on: habit) == nil)
     }
 
@@ -210,8 +213,8 @@ import UserNotifications
 
     @Test func aMissADayOffAPastDayAndTakingItOffPlayNothing() throws {
         let habit = try makeHabit(.successOrFailure)
-        try habit.setPriority(true, on: yesterday.date, calendar: calendar, context: store.context)
-        try habit.setPriority(true, on: today.date, calendar: calendar, context: store.context)
+        try habit.setPriority(true, on: yesterday.day, context: store.context)
+        try habit.setPriority(true, on: today.day, context: store.context)
         load()
         grid.checkIn(habit, on: yesterday, value: "✅", context: store.context)
         grid.checkIn(habit, on: today, value: "❌", context: store.context)
@@ -278,7 +281,7 @@ import UserNotifications
         let habit = store.makeHabit(name: name)
         habit.order = Int32(order)
         habit.checkInTypeRaw = type.rawValue
-        try habit.setPriority(true, on: day ?? today, calendar: calendar, context: store.context)
+        try habit.setPriority(true, on: Day(day ?? today, calendar: calendar), context: store.context)
         return habit
     }
 
@@ -388,7 +391,7 @@ import UserNotifications
         #expect(saves == 1)
         #expect(try !answer.record(for: nudge, calendar: calendar, context: store.context))
         let checkIns = try store.checkIns(of: habit)
-        #expect(checkIns.map(\.checkInDate) == [today])
+        #expect(checkIns.map(\.day) == [Day(2026, 3, 10)])
         #expect(checkIns.map(\.valueRaw) == [value])
     }
 
@@ -419,7 +422,7 @@ import UserNotifications
         #expect(try !leaves(request))
         store.makeCheckIn(for: first, on: today, type: .success, value: nil)
         #expect(try !leaves(request))
-        try second.setPriority(false, on: today, calendar: calendar, context: store.context)
+        try second.setPriority(false, on: Day(today, calendar: calendar), context: store.context)
         #expect(try leaves(request))
     }
 

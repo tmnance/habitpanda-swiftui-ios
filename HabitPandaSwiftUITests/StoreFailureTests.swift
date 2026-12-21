@@ -60,9 +60,11 @@ import Testing
         #expect(throws: (any Error).self) { try TimeWindow.getAll(context: context) }
         #expect(throws: (any Error).self) { try Reminder.getAll(context: context) }
         #expect(throws: (any Error).self) { try Reminder.get(withUUID: UUID(), context: context) }
-        #expect(throws: (any Error).self) { try CheckIn.forGrid(from: today, context: context) }
-        #expect(throws: (any Error).self) { try CheckIn.onDay(today, calendar: calendar, context: context) }
-        #expect(throws: (any Error).self) { try CheckIn.history(of: habit, calendar: calendar, context: context) }
+        #expect(throws: (any Error).self) {
+            try CheckIn.forGrid(from: Day(today, calendar: calendar), context: context)
+        }
+        #expect(throws: (any Error).self) { try CheckIn.onDay(Day(today, calendar: calendar), context: context) }
+        #expect(throws: (any Error).self) { try CheckIn.history(of: habit, context: context) }
         #expect(throws: (any Error).self) { try CheckIn.days(of: habit, context: context) }
     }
 

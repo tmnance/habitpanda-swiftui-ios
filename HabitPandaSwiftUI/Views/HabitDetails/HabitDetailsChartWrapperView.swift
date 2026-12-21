@@ -25,7 +25,7 @@ struct HabitDetailsChartWrapperView: View {
 
     @Query private var earliestCheckIn: [CheckIn]
     private var earliestCheckInDate: Date? {
-        earliestCheckIn.first?.checkInDate.stripTime()
+        earliestCheckIn.first?.day.start(in: .current)
     }
 
     /// `progress` is the habit's count in the last 7 days, today included, and `weekBefore` its count in the 7 days

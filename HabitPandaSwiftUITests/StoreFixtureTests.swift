@@ -6,8 +6,9 @@ import Testing
 @testable import HabitPandaSwiftUI
 
 /// `Fixtures/store-v1.sqlite` is a store file written by the last Core Data build, standing in for what the
-/// phone holds. These tests open a copy as the app does, through the V1 to V2 migration, and check that every row
-/// comes through, that both check-in indexes exist, and that the store still records history and takes writes.
+/// phone holds. These tests open a copy as the app does, through every stage of the migration, on a phone in New York
+/// where it was written, and check that every row comes through with its day, that both check-in indexes exist, and
+/// that the store still records history and takes writes.
 ///
 /// Its data is synthetic and covers the awkward rows:
 /// - every check-in type, a miss, a day off, a check-in with no type and no value, one with an empty value, one saved
@@ -44,7 +45,7 @@ import Testing
     }
 
     @Test func everyRowComesThrough() throws {
-        let container = try ModelContainer.habitPanda(url: url)
+        let container = try ModelContainer.habitPanda(url: url, migratingIn: Self.calendar)
         let context = container.mainContext
 
         let windows = try TimeWindow.getAll(context: context).map {
@@ -62,46 +63,46 @@ import Testing
                 "\(number(habit.uuid)) \(habit.name)", "order \(habit.order ?? 0)", habit.checkInTypeRaw ?? "nil",
                 "\(habit.frequencyPerWeek)x/wk", "days \(habit.applicableDayIndexes)",
                 "cooldown \(habit.checkInCooldownDays ?? 0)", "windows \(habit.orderedTimeWindows.map(\.displayName))",
-                "created \(text(habit.createdAt))", "first \(text(habit.firstCheckInDate))",
+                "created \(text(habit.createdAt))", "first \(habit.firstCheckInDayRaw ?? "nil")",
             ].joined(separator: " | ")
         }
         #expect(
             habits == [
-                "101 Make the bed | order 0 | success | 7x/wk | days [0, 1, 2, 3, 4, 5, 6] | cooldown 0 | windows [\"Morning\"] | created 2026-03-01 08:01 | first 2026-03-02 00:00",
-                "102 Run | order 1 | successOrFailure | 3x/wk | days [1, 3, 5] | cooldown 1 | windows [\"Morning\", \"Evening\"] | created 2026-03-01 08:02 | first 2026-03-02 00:00",
-                "103 Journal | order 2 | sentimentEmoji | 7x/wk | days [0, 1, 2, 3, 4, 5, 6] | cooldown 0 | windows [] | created 2026-03-01 08:03 | first 2026-03-02 00:00",
-                "104 Deep work | order 3 | letterGrade | 10x/wk | days [1, 2, 3, 4, 5] | cooldown 0 | windows [\"Afternoon\"] | created 2026-03-01 08:04 | first 2026-03-02 00:00",
-                "105 Old habit | order 4 | success | 1x/wk | days [0, 1, 2, 3, 4, 5, 6] | cooldown 0 | windows [] | created 2026-03-01 08:05 | first 2026-03-02 00:00",
+                "101 Make the bed | order 0 | success | 7x/wk | days [0, 1, 2, 3, 4, 5, 6] | cooldown 0 | windows [\"Morning\"] | created 2026-03-01 08:01 | first 2026-03-02",
+                "102 Run | order 1 | successOrFailure | 3x/wk | days [1, 3, 5] | cooldown 1 | windows [\"Morning\", \"Evening\"] | created 2026-03-01 08:02 | first 2026-03-02",
+                "103 Journal | order 2 | sentimentEmoji | 7x/wk | days [0, 1, 2, 3, 4, 5, 6] | cooldown 0 | windows [] | created 2026-03-01 08:03 | first 2026-03-02",
+                "104 Deep work | order 3 | letterGrade | 10x/wk | days [1, 2, 3, 4, 5] | cooldown 0 | windows [\"Afternoon\"] | created 2026-03-01 08:04 | first 2026-03-02",
+                "105 Old habit | order 4 | success | 1x/wk | days [0, 1, 2, 3, 4, 5, 6] | cooldown 0 | windows [] | created 2026-03-01 08:05 | first 2026-03-02",
                 "106 Never checked in | order 5 | letterGrade | 2x/wk | days [0, 6] | cooldown 0 | windows [] | created 2026-03-01 08:06 | first nil",
             ])
 
         let checkIns = try context.fetch(FetchDescriptor<CheckIn>()).sorted { number($0.uuid) < number($1.uuid) }.map {
             checkIn in
             [
-                number(checkIn.uuid), checkIn.habit.name, text(checkIn.checkInDate),
+                number(checkIn.uuid), checkIn.habit.name, checkIn.dayRaw,
                 checkIn.typeRaw ?? "nil", checkIn.valueRaw.map { "\"\($0)\"" } ?? "nil",
                 "created \(text(checkIn.createdAt))",
             ].joined(separator: " | ")
         }
         #expect(
             checkIns == [
-                "401 | Make the bed | 2026-03-02 00:00 | success | nil | created 2026-03-02 21:00",
-                "402 | Make the bed | 2026-03-03 00:00 | success | nil | created 2026-03-05 21:00",
-                "403 | Make the bed | 2026-03-04 00:00 | success | nil | created 2026-03-04 21:00",
-                "404 | Make the bed | 2026-03-05 00:00 | dayOff | nil | created 2026-03-05 21:00",
-                "405 | Make the bed | 2026-03-08 00:00 | success | nil | created 2026-03-08 21:00",
-                "406 | Run | 2026-03-02 00:00 | successOrFailure | \"✅\" | created 2026-03-02 21:00",
-                "407 | Run | 2026-03-04 00:00 | successOrFailure | \"❌\" | created 2026-03-04 21:00",
-                "408 | Run | 2026-03-06 00:00 | successOrFailure | \"✅\" | created 2026-03-06 21:00",
-                "409 | Journal | 2026-03-02 00:00 | sentimentEmoji | \"😄\" | created 2026-03-02 21:00",
-                "410 | Journal | 2026-03-03 00:00 | sentimentEmoji | \"😢\" | created 2026-03-03 21:00",
-                "411 | Journal | 2026-03-05 01:00 | sentimentEmoji | \"🙂\" | created 2026-03-05 21:00",
-                "412 | Deep work | 2026-03-02 00:00 | letterGrade | \"A\" | created 2026-03-02 21:00",
-                "413 | Deep work | 2026-03-03 00:00 | letterGrade | \"F\" | created 2026-03-03 21:00",
-                "414 | Deep work | 2026-03-04 00:00 | letterGrade | \"B\" | created 2026-03-04 21:00",
-                "415 | Deep work | 2026-03-04 00:00 | letterGrade | \"C\" | created 2026-03-04 21:00",
-                "416 | Old habit | 2026-03-02 00:00 | nil | nil | created 2026-03-02 21:00",
-                "417 | Old habit | 2026-03-03 00:00 | successOrFailure | \"\" | created 2026-03-03 21:00",
+                "401 | Make the bed | 2026-03-02 | success | nil | created 2026-03-02 21:00",
+                "402 | Make the bed | 2026-03-03 | success | nil | created 2026-03-05 21:00",
+                "403 | Make the bed | 2026-03-04 | success | nil | created 2026-03-04 21:00",
+                "404 | Make the bed | 2026-03-05 | dayOff | nil | created 2026-03-05 21:00",
+                "405 | Make the bed | 2026-03-08 | success | nil | created 2026-03-08 21:00",
+                "406 | Run | 2026-03-02 | successOrFailure | \"✅\" | created 2026-03-02 21:00",
+                "407 | Run | 2026-03-04 | successOrFailure | \"❌\" | created 2026-03-04 21:00",
+                "408 | Run | 2026-03-06 | successOrFailure | \"✅\" | created 2026-03-06 21:00",
+                "409 | Journal | 2026-03-02 | sentimentEmoji | \"😄\" | created 2026-03-02 21:00",
+                "410 | Journal | 2026-03-03 | sentimentEmoji | \"😢\" | created 2026-03-03 21:00",
+                "411 | Journal | 2026-03-05 | sentimentEmoji | \"🙂\" | created 2026-03-05 21:00",
+                "412 | Deep work | 2026-03-02 | letterGrade | \"A\" | created 2026-03-02 21:00",
+                "413 | Deep work | 2026-03-03 | letterGrade | \"F\" | created 2026-03-03 21:00",
+                "414 | Deep work | 2026-03-04 | letterGrade | \"B\" | created 2026-03-04 21:00",
+                "415 | Deep work | 2026-03-04 | letterGrade | \"C\" | created 2026-03-04 21:00",
+                "416 | Old habit | 2026-03-02 | nil | nil | created 2026-03-02 21:00",
+                "417 | Old habit | 2026-03-03 | successOrFailure | \"\" | created 2026-03-03 21:00",
             ])
 
         let reminders = try Reminder.getAll(context: context).sorted { number($0.uuid) < number($1.uuid) }.map {
@@ -116,27 +117,28 @@ import Testing
             ])
     }
 
-    /// Both indexes V2 adds, which the grid's and All Check-Ins' fetches use, as their columns in the file.
+    /// Both indexes, which the grid's and All Check-Ins' fetches use, as their columns in the file: on the day since
+    /// version 7, where version 2 put them on the instant.
     @Test func checkInsGetBothIndexes() throws {
-        _ = try ModelContainer.habitPanda(url: url)
+        _ = try ModelContainer.habitPanda(url: url, migratingIn: Self.calendar)
 
         let indexes = try checkInIndexColumns()
 
-        #expect(indexes.contains(["ZHABIT", "ZCHECKINDATE"]))
-        #expect(indexes.contains(["ZCHECKINDATE"]))
+        #expect(indexes.contains(["ZHABIT", "ZDAYRAW"]))
+        #expect(indexes.contains(["ZDAYRAW"]))
+        #expect(!indexes.contains { $0.contains("ZCHECKINDATE") })
     }
 
     /// History from the Core Data build is kept, and saves go on adding to it: a Core Data build opens a store that
     /// holds history read-only unless it tracks history too, as the last one does.
     @Test func historyIsKeptAndRecorded() throws {
-        let container = try ModelContainer.habitPanda(url: url)
+        let container = try ModelContainer.habitPanda(url: url, migratingIn: Self.calendar)
         let context = container.mainContext
         let before = try context.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).count
         #expect(before > 0)
 
         let habit = try #require(try Habit.getAll(context: context).first)
-        try habit.addCheckIn(
-            forDate: Self.calendar.day(2026, 3, 9), calendar: Self.calendar, context: context)
+        try habit.addCheckIn(on: Day(Self.calendar.day(2026, 3, 9), calendar: Self.calendar), context: context)
 
         #expect(try context.fetchHistory(HistoryDescriptor<DefaultHistoryTransaction>()).count > before)
     }
@@ -144,22 +146,22 @@ import Testing
     /// A write after the migration is there when the store is opened again, and the second open migrates nothing.
     @Test func writesLastAcrossAReopen() throws {
         do {
-            let container = try ModelContainer.habitPanda(url: url)
+            let container = try ModelContainer.habitPanda(url: url, migratingIn: Self.calendar)
             let habit = try #require(try Habit.getAll(context: container.mainContext).first)
             try habit.addCheckIn(
-                forDate: Self.calendar.day(2026, 3, 9), calendar: Self.calendar, context: container.mainContext)
+                on: Day(Self.calendar.day(2026, 3, 9), calendar: Self.calendar), context: container.mainContext)
         }
 
-        let container = try ModelContainer.habitPanda(url: url)
+        let container = try ModelContainer.habitPanda(url: url, migratingIn: Self.calendar)
         let habit = try #require(try Habit.getAll(context: container.mainContext).first)
         let checkIns = try container.mainContext.fetch(FetchDescriptor<CheckIn>()).filter { $0.habit == habit }
         #expect(checkIns.count == 6)
-        #expect(checkIns.contains { $0.checkInDate == Self.calendar.day(2026, 3, 9) })
+        #expect(checkIns.contains { $0.day == Day(2026, 3, 9) })
     }
 
     /// Every awkward row goes through a backup and back unchanged.
     @Test func aBackupOfEveryRowRestoresAsItWas() throws {
-        let container = try ModelContainer.habitPanda(url: url)
+        let container = try ModelContainer.habitPanda(url: url, migratingIn: Self.calendar)
         let now = Self.calendar.day(2026, 3, 20)
         let backup = try Backup.make(context: container.mainContext, now: now)
         let data = try JSONEncoder().encode(backup)

@@ -4,6 +4,8 @@ import SwiftUI
 struct GridDay: Equatable, Identifiable {
     /// Its place from the first day shown, which is how `GridReport` finds it.
     let offset: Int
+    /// The day, which is what its check-ins are on, and its start, in the calendar its days were made with.
+    let day: Day
     let date: Date
     let isToday: Bool
     /// Above the day's number over its column: the weekday, "Today", or the month where one starts.
@@ -66,6 +68,7 @@ struct GridDay: Equatable, Identifiable {
             let namesMonth = !isToday && (dayOfMonth == 1 || date == firstOfStrip ?? start)
             return GridDay(
                 offset: offset,
+                day: Day(date, calendar: calendar),
                 date: date,
                 isToday: isToday,
                 heading: isToday

@@ -44,8 +44,8 @@ struct HabitDetailsChartView: View {
     init(habit: Habit, range: ChartRange, today: Date, earliestCheckInDate: Date?, summary: String) {
         // The fetch includes the rolling window on both sides of the range.
         let window = ChartWords.windowDayCount
-        let lookbackStart = Calendar.current.date(byAdding: .day, value: -window, to: range.start) ?? range.start
-        let lookaheadEnd = Calendar.current.date(byAdding: .day, value: window, to: range.end) ?? range.end
+        let lookbackStart = Day(range.start, calendar: .current).adding(days: -window)
+        let lookaheadEnd = Day(range.end, calendar: .current).adding(days: window)
         self.habit = habit
         self.range = range
         self.today = today
@@ -55,7 +55,7 @@ struct HabitDetailsChartView: View {
             filter: CheckIn.countingTowardTarget(
                 habitID: habit.persistentModelID, whatCounts: habit.whatCounts, from: lookbackStart,
                 through: lookaheadEnd),
-            sort: [SortDescriptor(\.checkInDate)]
+            sort: [SortDescriptor(\.dayRaw)]
         )
     }
 
@@ -203,7 +203,7 @@ struct HabitDetailsChartView: View {
         let target = target
         let checkIns = checkInsForRangeIncludingWindow.map {
             HabitDetailsChartViewModel.CountedCheckIn(
-                day: $0.checkInDate.stripTime(), amount: target.whatCounts.contribution($0.type, value: $0.value))
+                day: $0.day.start(in: calendar), amount: target.whatCounts.contribution($0.type, value: $0.value))
         }
         let checkInDates = checkIns.map(\.day)
         let hasCheckInsBeforeRange: Bool = {
@@ -277,7 +277,7 @@ private func previewCard(_ habit: Habit, endingDaysAgo daysAgo: Int = 0) -> some
         habit: habit,
         range: .ending(end, calendar: .current),
         today: today,
-        earliestCheckInDate: habit.firstCheckInDate,
+        earliestCheckInDate: habit.firstCheckInDay?.start(in: .current),
         summary: ChartWords.summary(progress: 4, target: habit.target, weekBefore: 2)
     )
     .padding(16)

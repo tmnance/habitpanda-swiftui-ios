@@ -19,7 +19,7 @@ extension ModelContainer {
         let context = container.mainContext
         do {
             try TimeWindow.insertDefaultsIfNone(context: context)
-            try Habit.fillMissingFirstCheckInDates(context: context)
+            try Habit.fillMissingFirstCheckInDays(context: context)
         } catch {
             Logger.persistence.failure("Couldn't prepare the store", error)
         }
@@ -110,10 +110,9 @@ extension ModelContainer {
             calendar.date(byAdding: .day, value: offset, to: today)!
         }
         func checkIn(_ habit: Habit, on checkInDay: Date, added: Date? = nil) {
-            context.insert(
-                CheckIn(
-                    checkInDate: checkInDay, createdAt: added ?? checkInDay, habit: habit, typeRaw: nil, valueRaw: nil))
-            habit.noteCheckIn(on: checkInDay)
+            let day = Day(checkInDay, calendar: calendar)
+            context.insert(CheckIn(day: day, createdAt: added ?? checkInDay, habit: habit, typeRaw: nil, valueRaw: nil))
+            habit.noteCheckIn(on: day)
         }
 
         let timeWindows = (try? TimeWindow.getAll(context: context)) ?? []

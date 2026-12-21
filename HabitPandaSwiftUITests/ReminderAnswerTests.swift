@@ -127,17 +127,17 @@ import UserNotifications
         #expect(recorded)
         #expect(saves == 1)
         let checkIn = try #require(try store.checkIns(of: reminder.habit).first)
-        #expect(checkIn.checkInDate == today)
+        #expect(checkIn.day == Day(today, calendar: calendar))
         #expect(checkIn.type == type)
         #expect(checkIn.valueRaw == value)
-        #expect(reminder.habit.firstCheckInDate == today)
+        #expect(reminder.habit.firstCheckInDay == Day(today, calendar: calendar))
     }
 
     /// A reminder at 9 in the evening, answered after midnight or the next morning.
     @Test func anAnswerGoesToTheDayOfItsReminder() throws {
         let reminder = try remind()
         try ReminderAnswer.checkIn.record(for: id(reminder, on: yesterday), calendar: calendar, context: store.context)
-        #expect(try store.checkIns(of: reminder.habit).map(\.checkInDate) == [yesterday])
+        #expect(try store.checkIns(of: reminder.habit).map(\.day) == [Day(yesterday, calendar: calendar)])
     }
 
     /// Two reminders for one habit, or one answered after a check-in in the app. A miss is an answer too, and a day off

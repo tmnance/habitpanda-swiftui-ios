@@ -83,7 +83,7 @@ struct HabitDetailsView: View {
                             habit: habit, row: row, days: days.suffix(Self.recentDayCount),
                             openDayOffset: grid.openDay?.day.offset, effect: grid.effect(on: habit), grid: grid)
                     }
-                    if habit.firstCheckInDate != nil {
+                    if habit.firstCheckInDay != nil {
                         heading("By Month")
                         card(padded: false) {
                             HabitDetailsMonth(

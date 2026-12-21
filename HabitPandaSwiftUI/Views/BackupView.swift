@@ -188,7 +188,7 @@ private nonisolated struct CheckInsExport: Transferable {
         FileRepresentation(exportedContentType: .commaSeparatedText) { export in
             let backup = try await MainActor.run { try Backup.make(context: export.container.mainContext) }
             let file = URL.temporaryDirectory.appending(path: "HabitPanda check-ins.csv")
-            try backup.csv(calendar: .current).write(to: file, atomically: true, encoding: .utf8)
+            try backup.csv().write(to: file, atomically: true, encoding: .utf8)
             return SentTransferredFile(file)
         }
     }

@@ -302,7 +302,7 @@ import UserNotifications
         let checkIn = try #require(try store.checkIns(of: habit).first)
         #expect(checkIn.type == .number)
         #expect(checkIn.valueRaw == "7.5")
-        #expect(checkIn.checkInDate == today.date)
+        #expect(checkIn.day == today.day)
         // The day is settled: another answer records nothing.
         #expect(try !ReminderAnswer.amount.record(for: id, typed: "9", calendar: calendar, context: store.context))
     }

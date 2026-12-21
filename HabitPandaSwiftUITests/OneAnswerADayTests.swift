@@ -12,8 +12,18 @@ import Testing
     let day = Calendar.newYork.day(2026, 3, 10)
 
     struct Row: Equatable {
-        let day: Date
+        let day: Day
         let value: String?
+
+        init(day: Day, value: String?) {
+            self.day = day
+            self.value = value
+        }
+
+        /// On the day `date` falls on in New York.
+        init(day date: Date, value: String?) {
+            self.init(day: Day(date, calendar: .newYork), value: value)
+        }
     }
 
     func makeHabit(_ type: CheckInType, name: String = "Habit") -> Habit {
@@ -24,8 +34,8 @@ import Testing
 
     /// The habit's check-ins as the store holds them, by day, then in the order they were added.
     func rows(of habit: Habit) throws -> [Row] {
-        try store.checkIns(of: habit, sortBy: [SortDescriptor(\.checkInDate), SortDescriptor(\.createdAt)])
-            .map { Row(day: $0.checkInDate, value: $0.typeRaw == "dayOff" ? "day off" : $0.value) }
+        try store.checkIns(of: habit, sortBy: [SortDescriptor(\.dayRaw), SortDescriptor(\.createdAt)])
+            .map { Row(day: $0.day, value: $0.typeRaw == "dayOff" ? "day off" : $0.value) }
     }
 
     func morning(of day: Date) -> Date {
@@ -48,7 +58,7 @@ import Testing
         try store.save()
 
         let saves = try store.saveCount {
-            try habit.addCheckIn(forDate: morning(of: day), value: new, calendar: calendar, context: store.context)
+            try habit.addCheckIn(on: Day(day, calendar: calendar), value: new, context: store.context)
         }
 
         #expect(saves == 1)
@@ -64,7 +74,7 @@ import Testing
         replaced.createdAt = morning(of: day)
         let uuid = replaced.uuid
         try store.save()
-        let added = try habit.addCheckIn(forDate: day, value: new, calendar: calendar, context: store.context)
+        let added = try habit.addCheckIn(on: Day(day, calendar: calendar), value: new, context: store.context)
         #expect(added.replacedAny)
 
         let saves = try store.saveCount { try habit.undo(added, context: store.context) }
@@ -90,7 +100,7 @@ import Testing
         let before = try rows(of: habit)
         #expect(before.map(\.value) == ["day off", "C", "B"])
 
-        let added = try habit.addCheckIn(forDate: day, value: "A", calendar: calendar, context: store.context)
+        let added = try habit.addCheckIn(on: Day(day, calendar: calendar), value: "A", context: store.context)
         #expect(try rows(of: habit) == [Row(day: day, value: "A")])
 
         try habit.undo(added, context: store.context)
@@ -101,27 +111,29 @@ import Testing
         let habit = makeHabit(.success)
         try store.save()
 
-        try habit.addCheckIn(forDate: day, calendar: calendar, context: store.context)
-        let added = try habit.addCheckIn(forDate: morning(of: day), calendar: calendar, context: store.context)
+        try habit.addCheckIn(on: Day(day, calendar: calendar), context: store.context)
+        let added = try habit.addCheckIn(on: Day(day, calendar: calendar), context: store.context)
 
         #expect(!added.replacedAny)
         #expect(try rows(of: habit) == [Row(day: day, value: nil), Row(day: day, value: nil)])
     }
 
-    /// The replaced answer, saved at another hour of the day (in another time zone), was the habit's first.
-    @Test func theFirstCheckInDateStaysRight() throws {
+    /// The replaced answer was the habit's first, so the new one is.
+    @Test func theFirstCheckInDayStaysRight() throws {
         let habit = makeHabit(.letterGrade)
-        let oneAM = calendar.date(byAdding: .hour, value: 1, to: day)!
-        store.makeCheckIn(for: habit, on: oneAM, type: .letterGrade, value: "C")
+        store.makeCheckIn(for: habit, on: day, type: .letterGrade, value: "C")
         store.makeCheckIn(for: habit, on: calendar.adding(days: 2, to: day), type: .letterGrade, value: "A")
         try store.save()
-        #expect(habit.firstCheckInDate == oneAM)
+        let first = Day(day, calendar: calendar)
+        #expect(habit.firstCheckInDay == first)
 
-        let added = try habit.addCheckIn(forDate: day, value: "B", calendar: calendar, context: store.context)
-        #expect(habit.firstCheckInDate == day)
+        let added = try habit.addCheckIn(on: first, value: "B", context: store.context)
+        #expect(habit.firstCheckInDay == first)
+        #expect(try store.checkIns(of: habit).map(\.value) == ["B", "A"])
 
         try habit.undo(added, context: store.context)
-        #expect(habit.firstCheckInDate == oneAM)
+        #expect(habit.firstCheckInDay == first)
+        #expect(try store.checkIns(of: habit).map(\.value) == ["C", "A"])
     }
 
     // MARK: - The type's rules

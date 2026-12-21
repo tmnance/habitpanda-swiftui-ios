@@ -30,8 +30,9 @@ import Testing
     /// Today as the page reads it: its own fetch of the habit's recent check-ins.
     func status(_ habit: Habit) throws -> TodayStatus {
         try store.save()
-        let checkIns = try CheckIn.forGrid(from: start, of: habit.persistentModelID, context: store.context)
-        let report = GridReport(habits: [habit], checkIns: checkIns, startDate: start, dayCount: 7, calendar: calendar)
+        let first = Day(start, calendar: calendar)
+        let checkIns = try CheckIn.forGrid(from: first, of: habit.persistentModelID, context: store.context)
+        let report = GridReport(habits: [habit], checkIns: checkIns, firstDay: first, dayCount: 7)
         return TodayStatus(habit: habit, row: report.row(for: habit), today: today, calendar: calendar)
     }
 

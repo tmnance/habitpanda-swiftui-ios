@@ -22,11 +22,10 @@ import Testing
     /// The habit's row from `start` through today.
     private func row(of habit: Habit, from start: Date) throws -> GridReport.Row {
         try store.save()
-        let checkIns = try CheckIn.forGrid(from: start, of: habit.persistentModelID, context: store.context)
+        let first = Day(start, calendar: calendar)
+        let checkIns = try CheckIn.forGrid(from: first, of: habit.persistentModelID, context: store.context)
         let dayCount = try #require(calendar.dateComponents([.day], from: start, to: today).day) + 1
-        return GridReport(
-            habits: [habit], checkIns: checkIns, startDate: start, dayCount: dayCount, calendar: calendar
-        ).row(for: habit)
+        return GridReport(habits: [habit], checkIns: checkIns, firstDay: first, dayCount: dayCount).row(for: habit)
     }
 
     private func weeks(_ month: HabitMonth, of habit: Habit, calendar: Calendar) throws -> [HabitMonth.Week] {

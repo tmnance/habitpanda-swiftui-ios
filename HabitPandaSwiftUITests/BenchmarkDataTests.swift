@@ -21,9 +21,8 @@
         @Test func checkInsFallOnActiveDaysBeforeToday() {
             for habit in make(years: 1).habits {
                 for checkIn in habit.checkIns {
-                    let dayOffset = DayOfWeek.convertWeekdayToOffset(
-                        calendar.component(.weekday, from: checkIn.checkInDate))
-                    #expect(checkIn.checkInDate < today)
+                    let dayOffset = DayOfWeek.convertWeekdayToOffset(checkIn.day.weekday)
+                    #expect(checkIn.day < Day(today, calendar: calendar))
                     #expect(habit.activeDays.contains(dayOffset))
                 }
             }

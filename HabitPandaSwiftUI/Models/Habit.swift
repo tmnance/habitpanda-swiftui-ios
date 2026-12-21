@@ -60,60 +60,72 @@ extension Habit {
 
     // MARK: - Priority
 
+    /// The days the habit was one of that day's priorities, oldest first. Change them through `setPriority`.
+    var priorityDays: [Day] {
+        priorityDaysRaw?.compactMap { Day(stored: $0) } ?? []
+    }
+
     /// Whether the habit is, or was, one of `day`'s priorities.
-    func isPriority(on day: Date, calendar: Calendar) -> Bool {
-        priorityDays?.contains { calendar.isDate($0, inSameDayAs: day) } ?? false
+    func isPriority(on day: Day) -> Bool {
+        priorityDays.contains(day)
     }
 
     /// Makes the habit one of `day`'s priorities, or takes it off them, in one save. The days before it stay as they
     /// are. Nothing is saved when it's so already.
-    func setPriority(_ isPriority: Bool, on day: Date, calendar: Calendar, context: ModelContext) throws {
-        guard isPriority != self.isPriority(on: day, calendar: calendar) else { return }
-        var days = priorityDays ?? []
+    func setPriority(_ isPriority: Bool, on day: Day, context: ModelContext) throws {
+        guard isPriority != self.isPriority(on: day) else { return }
+        var days = priorityDays
         if isPriority {
-            days.append(calendar.startOfDay(for: day))
+            days.append(day)
             days.sort()
         } else {
-            days.removeAll { calendar.isDate($0, inSameDayAs: day) }
+            days.removeAll { $0 == day }
         }
-        priorityDays = days.isEmpty ? nil : days
+        priorityDaysRaw = days.isEmpty ? nil : days.map(\.stored)
         try context.saveAction()
     }
 
-    // MARK: - First check-in date
-    // `firstCheckInDate` is the stored day of the habit's earliest check-in, of any type, so the grid knows where the
+    // MARK: - First check-in day
+    // `firstCheckInDay` is the stored day of the habit's earliest check-in, of any type, so the grid knows where the
     // habit starts without a query. Check-ins are only ever added or deleted, and only through the writes below,
     // which keep it right; code that inserts check-ins another way (Admin, the seeders) calls `noteCheckIn(on:)`.
 
-    /// Keeps `firstCheckInDate` the earliest day: call it for each check-in inserted.
-    func noteCheckIn(on day: Date) {
-        if firstCheckInDate.map({ day < $0 }) ?? true {
-            firstCheckInDate = day
+    /// The day of the habit's earliest check-in, or nil when it has none.
+    var firstCheckInDay: Day? {
+        get { firstCheckInDayRaw.flatMap { Day(stored: $0) } }
+        set { firstCheckInDayRaw = newValue?.stored }
+    }
+
+    /// Keeps `firstCheckInDay` the earliest day: call it for each check-in inserted.
+    func noteCheckIn(on day: Day) {
+        if firstCheckInDay.map({ day < $0 }) ?? true {
+            firstCheckInDay = day
         }
     }
 
     /// The day of the habit's earliest check-in from `day` on (from any day, with none), leaving out `deleted`: the
     /// check-ins this action is about to delete.
     private func earliestCheckInDay(
-        from day: Date? = nil, leavingOut deleted: Set<PersistentIdentifier> = [], context: ModelContext
-    ) throws -> Date? {
+        from day: Day? = nil, leavingOut deleted: Set<PersistentIdentifier> = [], context: ModelContext
+    ) throws -> Day? {
         let habitID = persistentModelID
-        let start = day ?? .distantPast
+        let start = day?.stored ?? Day.beforeAll
         var descriptor = FetchDescriptor<CheckIn>(
-            predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.checkInDate >= start },
-            sortBy: [SortDescriptor(\.checkInDate)])
+            predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.dayRaw >= start },
+            sortBy: [SortDescriptor(\.dayRaw)])
         descriptor.fetchLimit = deleted.count + 1
-        return try context.fetch(descriptor).first { !deleted.contains($0.persistentModelID) }?.checkInDate
+        return try context.fetch(descriptor).first { !deleted.contains($0.persistentModelID) }?.day
     }
 
-    /// Fills in the first check-in date of each habit that has none, from its check-ins: once for a store from
-    /// before the date was stored, and then only for habits never checked in. Run at launch; saves if it changed any.
-    static func fillMissingFirstCheckInDates(context: ModelContext) throws {
-        let habits = try context.fetch(FetchDescriptor<Habit>(predicate: #Predicate { $0.firstCheckInDate == nil }))
+    /// Fills in the first check-in day of each habit that has none, from its check-ins: once for a store from before
+    /// the day was stored, and then only for habits never checked in. Run at launch; saves if it changed any.
+    static func fillMissingFirstCheckInDays(context: ModelContext) throws {
+        let habits = try context.fetch(
+            FetchDescriptor<Habit>(predicate: #Predicate { $0.firstCheckInDayRaw == nil }))
         var changed = false
         for habit in habits {
             if let first = try habit.earliestCheckInDay(context: context) {
-                habit.firstCheckInDate = first
+                habit.firstCheckInDay = first
                 changed = true
             }
         }
@@ -131,32 +143,21 @@ extension Habit {
     // `ModelContext.delete(model:where:)` deletes the rows from the store at once, where a failed save can't roll
     // them back.
 
-    /// Deletes the habit's check-ins through the given day, or all of them with no day, and returns how many. Through
-    /// a day means before the next one starts, so a check-in saved at another hour of that day goes too, as Delete
-    /// Check-Ins counts it.
+    /// Deletes the habit's check-ins through the given day, that day included, or all of them with no day, and returns
+    /// how many, as Delete Check-Ins counts them.
     @discardableResult
-    func removeCheckIns(
-        throughDate: Date? = nil,
-        calendar: Calendar = .current,
-        context: ModelContext
-    ) throws -> Int {
+    func removeCheckIns(through lastDay: Day? = nil, context: ModelContext) throws -> Int {
         let habitID = persistentModelID
-        let end: Date
-        if let throughDate {
-            let day = calendar.startOfDay(for: throughDate)
-            end = calendar.date(byAdding: .day, value: 1, to: day) ?? day
-        } else {
-            end = .distantFuture
-        }
+        let last = lastDay?.stored ?? Day.afterAll
         let checkIns = try context.fetch(
             FetchDescriptor<CheckIn>(
-                predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.checkInDate < end }))
-        let firstLeft = try earliestCheckInDay(from: end, context: context)
+                predicate: #Predicate { $0.habit.persistentModelID == habitID && $0.dayRaw <= last }))
+        let firstLeft = try lastDay.flatMap { try earliestCheckInDay(from: $0.adding(days: 1), context: context) }
         for checkIn in checkIns {
             context.delete(checkIn)
         }
-        if firstCheckInDate != firstLeft {
-            firstCheckInDate = firstLeft
+        if firstCheckInDay != firstLeft {
+            firstCheckInDay = firstLeft
         }
         try context.saveAction()
         return checkIns.count
@@ -179,29 +180,29 @@ extension Habit {
     }
 
     private func deleteUnsaved(_ checkIns: [CheckIn], context: ModelContext) throws {
-        var firstLeft = firstCheckInDate
-        if let first = firstCheckInDate, checkIns.contains(where: { $0.checkInDate <= first }) {
+        var firstLeft = firstCheckInDay
+        if let first = firstCheckInDay, checkIns.contains(where: { $0.day <= first }) {
             firstLeft = try earliestCheckInDay(
                 leavingOut: Set(checkIns.map(\.persistentModelID)), context: context)
         }
         for checkIn in checkIns {
             context.delete(checkIn)
         }
-        if firstCheckInDate != firstLeft {
-            firstCheckInDate = firstLeft
+        if firstCheckInDay != firstLeft {
+            firstCheckInDay = firstLeft
         }
     }
 
     /// A deleted check-in's values, to bring it back as it was.
     fileprivate struct DeletedCheckIn {
-        let day: Date
+        let day: Day
         let createdAt: Date
         let typeRaw: String?
         let valueRaw: String?
         let uuid: UUID?
 
         init(_ checkIn: CheckIn) {
-            day = checkIn.checkInDate
+            day = checkIn.day
             createdAt = checkIn.createdAt
             typeRaw = checkIn.typeRaw
             valueRaw = checkIn.valueRaw
@@ -228,7 +229,7 @@ extension Habit {
         for checkIn in checkIns {
             context.insert(
                 CheckIn(
-                    checkInDate: checkIn.day, createdAt: checkIn.createdAt, habit: self, typeRaw: checkIn.typeRaw,
+                    day: checkIn.day, createdAt: checkIn.createdAt, habit: self, typeRaw: checkIn.typeRaw,
                     valueRaw: checkIn.valueRaw, uuid: checkIn.uuid))
             noteCheckIn(on: checkIn.day)
         }
@@ -247,18 +248,11 @@ extension Habit {
     /// day holds one answer (a grade, a sentiment, or a pass or a miss) gets a new one: everything the day has goes,
     /// several check-ins too on a day from before a day held one. A plain habit's check-ins add up.
     @discardableResult
-    func addCheckIn(
-        forDate date: Date,
-        value: String? = nil,
-        calendar: Calendar = .current,
-        context: ModelContext
-    ) throws -> Added {
-        let day = calendar.startOfDay(for: date)
+    func addCheckIn(on day: Day, value: String? = nil, context: ModelContext) throws -> Added {
         let type = checkInType
-        let replacing = try context.fetch(CheckIn.onDay(day, of: self, calendar: calendar))
+        let replacing = try context.fetch(CheckIn.onDay(day, of: self))
             .filter { type != .dayOff && (type.holdsOneAnswerADay || $0.type == .dayOff) }
-        // The first check-in date needs no work: the new check-in is at the start of the day, so it comes no later
-        // than any it replaces.
+        // The first check-in day needs no work: the new check-in is on the same day as any it replaces.
         for checkIn in replacing {
             context.delete(checkIn)
         }
@@ -269,19 +263,14 @@ extension Habit {
 
     /// Snoozes the habit for the day.
     @discardableResult
-    func addDayOffCheckIn(
-        forDate date: Date,
-        calendar: Calendar = .current,
-        context: ModelContext
-    ) throws -> Added {
-        let checkIn = insertCheckIn(
-            on: calendar.startOfDay(for: date), type: .dayOff, value: nil, context: context)
+    func addDayOffCheckIn(on day: Day, context: ModelContext) throws -> Added {
+        let checkIn = insertCheckIn(on: day, type: .dayOff, value: nil, context: context)
         try context.saveAction()
         return Added(checkIn: checkIn)
     }
 
-    private func insertCheckIn(on day: Date, type: CheckInType, value: String?, context: ModelContext) -> CheckIn {
-        let checkIn = CheckIn(checkInDate: day, habit: self, typeRaw: type.rawValue, valueRaw: value)
+    private func insertCheckIn(on day: Day, type: CheckInType, value: String?, context: ModelContext) -> CheckIn {
+        let checkIn = CheckIn(day: day, habit: self, typeRaw: type.rawValue, valueRaw: value)
         context.insert(checkIn)
         noteCheckIn(on: day)
         return checkIn

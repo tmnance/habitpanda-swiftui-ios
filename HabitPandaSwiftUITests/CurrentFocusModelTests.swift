@@ -65,7 +65,7 @@ import Testing
 
         model.tap(read, context: store.context)
 
-        #expect(try store.checkIns(of: read).map(\.checkInDate) == [yesterday])
+        #expect(try store.checkIns(of: read).map(\.day) == [Day(yesterday, calendar: .newYork)])
         #expect(model.grid.toast?.message == "Read, yesterday")
     }
 

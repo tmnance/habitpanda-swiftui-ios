@@ -17,8 +17,9 @@ import Testing
     func report(_ habits: [Habit], days: Int = 7, from start: Date? = nil) -> GridReport {
         let start = start ?? self.start
         // The grid's fetch: from the first shown day on, newest first.
-        let checkIns = try! CheckIn.forGrid(from: start, context: store.context)
-        return GridReport(habits: habits, checkIns: checkIns, startDate: start, dayCount: days, calendar: calendar)
+        let first = Day(start, calendar: calendar)
+        let checkIns = try! CheckIn.forGrid(from: first, context: store.context)
+        return GridReport(habits: habits, checkIns: checkIns, firstDay: first, dayCount: days)
     }
 
     @Test func checkInsLandOnTheirDayByTypeAndValue() {
@@ -39,7 +40,7 @@ import Testing
         let startsInside = store.makeHabit(name: "Starts inside")
         store.makeCheckIn(for: startsInside, on: day(2), type: .success, value: nil)
         let startsBefore = store.makeHabit(name: "Starts before")
-        startsBefore.firstCheckInDate = day(-10)
+        startsBefore.firstCheckInDay = Day(day(-10), calendar: calendar)
         let neverCheckedIn = store.makeHabit(name: "Never checked in")
 
         let report = report([startsInside, startsBefore, neverCheckedIn])
@@ -63,7 +64,7 @@ import Testing
         let startsInside = store.makeHabit(name: "Starts Tuesday", activeDays: weekdays)
         store.makeCheckIn(for: startsInside, on: day(2), type: .success, value: nil)
         let startsBefore = store.makeHabit(name: "Starts before", activeDays: weekdays)
-        startsBefore.firstCheckInDate = day(-10)
+        startsBefore.firstCheckInDay = Day(day(-10), calendar: calendar)
 
         let report = report([startsInside, startsBefore], days: 14)
         func daysOff(_ habit: Habit) -> [Int] {
@@ -134,7 +135,7 @@ import Testing
     }
 
     @Test func aCellShowsOneThing() {
-        func cell(_ day: GridReport.Day, first: Int? = 0) -> GridReport.Cell {
+        func cell(_ day: GridReport.DayValues, first: Int? = 0) -> GridReport.Cell {
             GridReport.Row(days: [[:], day], firstCheckInOffset: first).cell(1)
         }
         #expect(cell([.success: [nil, nil]]) == .done(2))
@@ -210,7 +211,7 @@ import Testing
     /// The stripes go on every past day before the first check-in, and on every past day of a habit never checked in,
     /// but not on today, which keeps its ring, nor under a past priority's star.
     @Test func theStripesAreOnThePastDaysBeforeTheFirstCheckIn() {
-        let empty = [GridReport.Day](repeating: [:], count: 7)
+        let empty = [GridReport.DayValues](repeating: [:], count: 7)
         let startsOnDay4 = GridReport.Row(days: empty, firstCheckInOffset: 4)
         #expect((0..<7).filter(startsOnDay4.isNotStarted) == [0, 1, 2, 3])
 

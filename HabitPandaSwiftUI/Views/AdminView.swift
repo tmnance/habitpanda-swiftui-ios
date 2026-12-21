@@ -413,15 +413,15 @@ extension AdminView {
         uuid: UUID? = nil,
         habit: Habit,
         createdAt: Date,
-        checkInDate: Date? = nil,
+        day: Day? = nil,
         typeRaw: String? = nil,
         valueRaw: String? = nil
     ) -> CheckIn {
         let checkInToSave = CheckIn(
-            checkInDate: checkInDate ?? createdAt.stripTime(), createdAt: createdAt, habit: habit, typeRaw: typeRaw,
+            day: day ?? Day(createdAt, calendar: .current), createdAt: createdAt, habit: habit, typeRaw: typeRaw,
             valueRaw: valueRaw, uuid: uuid ?? UUID())
         modelContext.insert(checkInToSave)
-        habit.noteCheckIn(on: checkInToSave.checkInDate)
+        habit.noteCheckIn(on: checkInToSave.day)
 
         return checkInToSave
     }

@@ -8,6 +8,7 @@ enum FeedbackAppState {
         context: ModelContext, mostRecent: MostRecentTimeWindowStore.Entry?, now: Date, calendar: Calendar
     ) -> String {
         let today = calendar.startOfDay(for: now)
+        let todayDay = Day(today, calendar: calendar)
         let habits: [Habit]
         let timeWindows: [TimeWindow]
         let reminders: [Reminder]
@@ -18,7 +19,7 @@ enum FeedbackAppState {
             timeWindows = try TimeWindow.getAll(context: context)
             reminders = try Reminder.getAll(context: context)
             checkInCount = try context.checkedCount(FetchDescriptor<CheckIn>())
-            todays = try CheckIn.onDay(today, calendar: calendar, context: context)
+            todays = try CheckIn.onDay(todayDay, context: context)
         } catch {
             // Its domain and code, without the row a store error can hold.
             let error = error as NSError
@@ -47,11 +48,8 @@ enum FeedbackAppState {
 
         lines += ["", "## Habits, today \(day(today))"]
         for (index, habit) in habits.enumerated() {
-            let checkedIn = todays.filter {
-                $0.habit.persistentModelID == habit.persistentModelID
-                    && calendar.isDate($0.checkInDate, inSameDayAs: today)
-            }
-            .map { [$0.typeRaw ?? "no type", $0.valueRaw ?? ""].filter { !$0.isEmpty }.joined(separator: " ") }
+            let checkedIn = todays.filter { $0.habit.persistentModelID == habit.persistentModelID }
+                .map { [$0.typeRaw ?? "no type", $0.valueRaw ?? ""].filter { !$0.isEmpty }.joined(separator: " ") }
             let windows = habit.orderedTimeWindows.map(\.displayName)
             let cooldown = Int(habit.checkInCooldownDays ?? 0)
             lines.append(
@@ -62,9 +60,9 @@ enum FeedbackAppState {
                         days(habit.applicableDayIndexes),
                         windows.isEmpty ? "no window" : "windows " + windows.joined(separator: ", "),
                         "cooldown " + count(cooldown, "day"), "added \(day(habit.createdAt))",
-                        "first check-in " + (habit.firstCheckInDate.map(day) ?? "none"),
+                        "first check-in " + (habit.firstCheckInDay.map { day($0.start(in: calendar)) } ?? "none"),
                     ].joined(separator: ", ")
-                    + ". Today: " + (habit.isPriority(on: today, calendar: calendar) ? "a priority, " : "")
+                    + ". Today: " + (habit.isPriority(on: todayDay) ? "a priority, " : "")
                     + (checkedIn.isEmpty ? "none" : checkedIn.joined(separator: ", ")))
         }
 

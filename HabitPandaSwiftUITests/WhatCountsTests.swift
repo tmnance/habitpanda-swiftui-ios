@@ -79,7 +79,7 @@ import Testing
                 for: habit, on: calendar.adding(days: offset, to: start), type: .letterGrade, value: grade)
         }
         let row = GridReport(
-            habits: [habit], checkIns: try store.checkIns(), startDate: start, dayCount: 10, calendar: calendar
+            habits: [habit], checkIns: try store.checkIns(), firstDay: Day(start, calendar: calendar), dayCount: 10
         ).row(for: habit)
 
         // B F D B | A C A B, with F on day 3 the first of the last 7 days.
@@ -99,7 +99,8 @@ import Testing
         store.makeCheckIn(for: habit, on: start, type: .sentimentEmoji, value: "😢")
         let checkIns = try store.checkIns()
 
-        let report = GridReport(habits: [habit], checkIns: checkIns, startDate: start, dayCount: 1, calendar: calendar)
+        let report = GridReport(
+            habits: [habit], checkIns: checkIns, firstDay: Day(start, calendar: calendar), dayCount: 1)
         #expect(report.leftToday == 0)
         #expect(report.row(for: habit).progress == 0)
         let plan = CurrentFocusPlan(

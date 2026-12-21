@@ -25,7 +25,7 @@ struct DaySheet: View {
         habit = openDay.habit
         day = openDay.day
         self.grid = grid
-        _checkIns = Query(CheckIn.onDay(openDay.day.date, of: openDay.habit, calendar: .current))
+        _checkIns = Query(CheckIn.onDay(openDay.day.day, of: openDay.habit))
         _entersAmount = State(initialValue: openDay.entersAmount || openDay.habit.quickAmountList.isEmpty)
     }
 
@@ -468,7 +468,7 @@ private func previewSheet(
     let days = GridDay.days(from: .yesterday, through: .today, calendar: .current)
     let day = days[isToday ? 1 : 0]
     for value in values {
-        _ = try? habit.addCheckIn(forDate: day.date, value: value, calendar: .current, context: context)
+        _ = try? habit.addCheckIn(on: day.day, value: value, context: context)
     }
     let grid = HabitGridModel(refreshReminders: {})
     grid.load(habits: [habit], days: days, context: context)

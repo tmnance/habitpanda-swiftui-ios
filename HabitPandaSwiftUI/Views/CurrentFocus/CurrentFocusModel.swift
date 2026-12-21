@@ -30,8 +30,9 @@ final class CurrentFocusModel {
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let leaveAfter: Duration
 
+    /// `calendar` follows the phone to another time zone, as the grid's does.
     init(
-        calendar: Calendar = .current,
+        calendar: Calendar = .autoupdatingCurrent,
         store: MostRecentTimeWindowStore = .shared,
         leaveAfter: Duration = .seconds(1),
         refreshReminders: @escaping () -> Void = { ReminderNotificationService.refreshNotificationsForAllReminders() }

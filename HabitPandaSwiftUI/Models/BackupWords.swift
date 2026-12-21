@@ -25,10 +25,10 @@ enum BackupWords {
     /// What a restore asks: what the copy holds, what's lost, and what's kept.
     static func restoreQuestion(_ backup: Backup, calendar: Calendar, locale: Locale) -> String {
         var holds = "It holds \(holdings(backup, locale: locale))"
-        if let last = backup.habits.flatMap(\.checkIns).map(\.checkInDate).max() {
+        if let last = backup.habits.flatMap(\.checkIns).compactMap(\.day).max() {
             let style = Date.FormatStyle(
                 date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
-            holds += ", the last on \(last.formatted(style))"
+            holds += ", the last on \(last.start(in: calendar).formatted(style))"
         }
         return "\(holds). Everything in the app now is replaced. What's here now is kept first, as "
             + "\(Backup.beforeRestore)."

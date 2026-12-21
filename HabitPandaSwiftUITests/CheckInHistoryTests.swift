@@ -21,18 +21,23 @@ import Testing
         calendar.day(year, month, day)
     }
 
+    /// The day `date` falls on in New York, as the store keeps it.
+    func on(_ date: Date) -> Day {
+        Day(date, calendar: calendar)
+    }
+
     /// The habit's history; it leaves out unsaved changes, so save first.
-    func history(of habit: Habit, calendar: Calendar = .newYork) throws -> CheckInHistory {
+    func history(of habit: Habit) throws -> CheckInHistory {
         try store.save()
-        let history = try CheckIn.history(of: habit, calendar: calendar, context: store.context)
+        let history = try CheckIn.history(of: habit, context: store.context)
         // The list tells its rows apart by these, so they must be the check-ins' own, in the same order.
         #expect(history.ids == history.checkIns.map(\.persistentModelID))
-        #expect(try CheckIn.days(of: habit, context: store.context) == history.checkIns.map(\.checkInDate))
+        #expect(try CheckIn.days(of: habit, context: store.context) == history.checkIns.map(\.day))
         // Each row is under its own month, and every row is under one.
         #expect(history.months.flatMap { Array($0.range) } == Array(history.ids.indices))
         for month in history.months {
             for checkIn in history.checkIns[month.range] {
-                #expect(calendar.dateInterval(of: .month, for: checkIn.checkInDate)?.start == month.start)
+                #expect(checkIn.day.firstOfMonth == month.first)
             }
         }
         return history
@@ -58,7 +63,7 @@ import Testing
 
         // Newest day first, and the one added later first within a day.
         #expect(Array(history.checkIns) == [newest, second, first, older])
-        #expect(history.months.map(\.start) == [day(12, 1), day(11, 1)])
+        #expect(history.months.map(\.first) == [Day(2026, 12, 1), Day(2026, 11, 1)])
         #expect(history.rows(in: history.months[0]).map(\.index) == [0, 1, 2])
         #expect(history.rows(in: history.months[1]).map(\.id) == [older.persistentModelID])
     }
@@ -73,13 +78,13 @@ import Testing
         #expect(history.months.isEmpty)
     }
 
-    /// The months of a habit with a check-in at each of `dates`.
+    /// The months of a habit with a check-in at each of `dates`, on the day each falls on in `calendar`.
     func months(of dates: [Date], calendar: Calendar = .newYork) throws -> [CheckInHistory.Month] {
         let habit = store.makeHabit()
         for date in dates {
-            store.makeCheckIn(for: habit, on: date, type: .success, value: nil)
+            store.makeCheckIn(for: habit, on: date, type: .success, value: nil, calendar: calendar)
         }
-        return try history(of: habit, calendar: calendar).months
+        return try history(of: habit).months
     }
 
     @Test func monthsSplitAtEachMonthAndYear() throws {
@@ -89,7 +94,7 @@ import Testing
             day(11, 30, 2025),
         ])
 
-        #expect(months.map(\.start) == [day(1, 1, 2027), day(12, 1), day(12, 1, 2025), day(11, 1, 2025)])
+        #expect(months.map(\.first) == [Day(2027, 1, 1), Day(2026, 12, 1), Day(2025, 12, 1), Day(2025, 11, 1)])
         #expect(months.map(\.range) == [0..<2, 2..<5, 5..<6, 6..<7])
         #expect(months.map(\.count) == [2, 3, 1, 1])
     }
@@ -98,13 +103,13 @@ import Testing
         // A break of one month, and one of 25 years.
         let months = try months(of: [day(12, 19), day(10, 2), day(10, 1), day(9, 30), day(5, 5, 2001)])
 
-        #expect(months.map(\.start) == [day(12, 1), day(10, 1), day(9, 1), day(5, 1, 2001)])
+        #expect(months.map(\.first) == [Day(2026, 12, 1), Day(2026, 10, 1), Day(2026, 9, 1), Day(2001, 5, 1)])
         #expect(months.map(\.count) == [1, 2, 1, 1])
     }
 
-    @Test func monthsGoByTheCalendarsTimeZone() throws {
-        // 11 PM on October 31 in New York is November 1 in UTC.
-        #expect(try months(of: [at(23, on: day(10, 31))]).map(\.start) == [day(10, 1)])
+    @Test func monthsGoByTheDayRecorded() throws {
+        // 11 PM on October 31 in New York is November 1 in UTC, and the check-in is October's.
+        #expect(try months(of: [at(23, on: day(10, 31))]).map(\.first) == [Day(2026, 10, 1)])
     }
 
     @Test func aMonthThatStartsAtOneInTheMorningDoesntMoveTheOneBeforeIt() throws {
@@ -118,7 +123,7 @@ import Testing
         let months = try months(
             of: [october, paraguay.day(2017, 9, 10), september, paraguay.day(2017, 8, 31)], calendar: paraguay)
 
-        #expect(months.map(\.start) == [october, september, paraguay.day(2017, 8, 1)])
+        #expect(months.map(\.first) == [Day(2017, 10, 1), Day(2017, 9, 1), Day(2017, 8, 1)])
         #expect(months.map(\.count) == [1, 2, 1])
     }
 
@@ -129,11 +134,11 @@ import Testing
         store.makeCheckIn(for: habit, on: day(12, 13), type: .success, value: nil)
         store.makeCheckIn(for: habit, on: day(11, 13), type: .success, value: nil)
 
-        let history = try CheckIn.history(of: habit, calendar: calendar, context: store.context)
+        let history = try CheckIn.history(of: habit, context: store.context)
 
         #expect(history.ids.count == 1)
         #expect(history.months.map(\.count) == [1])
-        #expect(try CheckIn.days(of: habit, context: store.context) == [day(12, 12)])
+        #expect(try CheckIn.days(of: habit, context: store.context) == [Day(2026, 12, 12)])
     }
 
     // MARK: - What it says
@@ -151,19 +156,19 @@ import Testing
 
     @Test func daysAreNamedFromToday() {
         func words(_ date: Date) -> String {
-            HistoryWords.day(date, today: today, calendar: calendar, locale: locale)
+            HistoryWords.day(on(date), today: today, calendar: calendar, locale: locale)
         }
 
         #expect(words(today) == "Today")
         #expect(words(at(23, on: today)) == "Today")
         #expect(words(at(23, on: day(12, 18))) == "Yesterday")
         #expect(words(day(12, 12)) == "Sat, Dec 12")
-        #expect(HistoryWords.month(day(12, 1), calendar: calendar, locale: locale) == "December 2026")
+        #expect(HistoryWords.month(Day(2026, 12, 1), calendar: calendar, locale: locale) == "December 2026")
     }
 
     @Test func aCheckInSaysWhenItWasAdded() {
         func words(_ name: String, on day: Date, addedAt: Date) -> String {
-            plain(HistoryWords.detail(name: name, day: day, addedAt: addedAt, calendar: calendar, locale: locale))
+            plain(HistoryWords.detail(name: name, day: on(day), addedAt: addedAt, calendar: calendar, locale: locale))
         }
 
         #expect(words("Done", on: day(12, 12), addedAt: at(7, 5, on: day(12, 12))) == "Done, 7:05 AM")
@@ -188,7 +193,8 @@ import Testing
 
     /// `deleting` check-ins on or before November 14, and `staying` after it.
     func deletion(_ deleting: Int, _ staying: Int, all: Bool = false) -> CheckInDeletion {
-        let days = Array(repeating: day(11, 20), count: staying) + Array(repeating: day(11, 1), count: deleting)
+        let days =
+            Array(repeating: Day(2026, 11, 20), count: staying) + Array(repeating: Day(2026, 11, 1), count: deleting)
         return CheckInDeletion(days: days, through: all ? nil : day(11, 14), calendar: calendar)
     }
 
@@ -231,8 +237,7 @@ import Testing
     @Test func deleteCountsByCalendarDay() {
         let theDay = day(3, 10)
         let dayBefore = calendar.adding(days: -1, to: theDay)
-        // Saved at another hour, as when checking in from another time zone: still on its day.
-        let days = [calendar.adding(days: 1, to: theDay), at(1, on: theDay), theDay, at(1, on: dayBefore)]
+        let days = [calendar.adding(days: 1, to: theDay), at(1, on: theDay), theDay, at(1, on: dayBefore)].map(on)
 
         #expect(CheckInDeletion(days: days, through: dayBefore, calendar: calendar).deleting == 1)
         #expect(CheckInDeletion(days: days, through: theDay, calendar: calendar).deleting == 3)
@@ -244,7 +249,7 @@ import Testing
         let springForward = day(3, 8)  // 23 hours long in New York
         let nextDay = calendar.adding(days: 1, to: springForward)
         // The next day's midnight is 23 hours on: 24 would take it in.
-        let days = [nextDay, at(22, on: springForward)]
+        let days = [nextDay, at(22, on: springForward)].map(on)
 
         #expect(CheckInDeletion(days: days, through: springForward, calendar: calendar).deleting == 1)
         #expect(CheckInDeletion(days: days, through: nextDay, calendar: calendar).deleting == 2)
@@ -254,12 +259,12 @@ import Testing
     }
 
     @Test func theCalendarOffersTheFirstDayThroughToday() {
-        let days = [at(10, on: day(12, 18)), at(9, on: day(11, 2))]
+        let days = [at(10, on: day(12, 18)), at(9, on: day(11, 2))].map(on)
 
         #expect(CheckInDeletion.choosableDays(days, today: today, calendar: calendar) == day(11, 2)...today)
         // A check-in dated after today, as from a clock set ahead, can still be chosen.
         #expect(
-            CheckInDeletion.choosableDays([day(12, 21)] + days, today: today, calendar: calendar)
+            CheckInDeletion.choosableDays([Day(2026, 12, 21)] + days, today: today, calendar: calendar)
                 == day(11, 2)...day(12, 21))
         #expect(CheckInDeletion.choosableDays([], today: today, calendar: calendar) == today...today)
     }
@@ -275,12 +280,12 @@ import Testing
         let counted = CheckInDeletion(
             days: try CheckIn.days(of: habit, context: store.context), through: theDay, calendar: calendar)
 
-        let deleted = try habit.removeCheckIns(throughDate: theDay, calendar: calendar, context: store.context)
+        let deleted = try habit.removeCheckIns(through: Day(theDay, calendar: calendar), context: store.context)
 
         #expect(counted.deleting == 3)
         #expect(counted.staying == 1)
         #expect(deleted == 3)
         #expect(Array(try history(of: habit).checkIns) == [later])
-        #expect(habit.firstCheckInDate == calendar.adding(days: 1, to: theDay))
+        #expect(habit.firstCheckInDay == on(calendar.adding(days: 1, to: theDay)))
     }
 }

@@ -33,8 +33,10 @@ final class HabitGridModel {
     /// The one habit whose check-ins it reads, for its details page, or nil for every habit's.
     @ObservationIgnored private let habitID: PersistentIdentifier?
 
+    /// `calendar` follows the phone to another time zone. Each day it's given keeps the `Day` it was made as, so a tap
+    /// before the screen gives it new days is on the day it shows.
     init(
-        calendar: Calendar = .current,
+        calendar: Calendar = .autoupdatingCurrent,
         only habit: Habit? = nil,
         refreshReminders: @escaping () -> Void = { ReminderNotificationService.refreshNotificationsForAllReminders() }
     ) {
@@ -51,16 +53,16 @@ final class HabitGridModel {
         self.habits = habits
         if self.days != days {
             self.days = days
-            keepOpenDayOnItsDate()
+            keepOpenDayOnItsDay()
         }
         return reload(context: context)
     }
 
     /// On a new day every date moves one column back. The options stay open on the same date, or close if it's no
     /// longer shown.
-    private func keepOpenDayOnItsDate() {
-        guard let date = openDay?.day.date else { return }
-        if let day = days.first(where: { $0.date == date }) {
+    private func keepOpenDayOnItsDay() {
+        guard let open = openDay?.day.day else { return }
+        if let day = days.first(where: { $0.day == open }) {
             openDay?.day = day
         } else {
             openDay = nil
@@ -70,7 +72,7 @@ final class HabitGridModel {
     /// When the check-ins can't be read, the grid keeps what it showed and says so, rather than show none.
     @discardableResult
     private func reload(context: ModelContext, afterAdding: Bool = false) -> Bool {
-        guard let start = days.first?.date else { return false }
+        guard let start = days.first?.day else { return false }
         let checkIns: [CheckIn]
         do {
             checkIns =
@@ -80,8 +82,7 @@ final class HabitGridModel {
             fail(.couldNotLoad(error))
             return false
         }
-        report = GridReport(
-            habits: habits, checkIns: checkIns, startDate: start, dayCount: days.count, calendar: calendar)
+        report = GridReport(habits: habits, checkIns: checkIns, firstDay: start, dayCount: days.count)
         didRead?(checkIns, afterAdding)
         return true
     }
@@ -125,20 +126,20 @@ final class HabitGridModel {
     /// For a habit whose day holds one answer, the new one replaces what the day has, and Undo brings that back.
     func checkIn(_ habit: Habit, on day: GridDay, value: String?, context: ModelContext) {
         add(habit.checkInType, value: value, to: habit, on: day, context: context) {
-            try habit.addCheckIn(forDate: day.date, value: value, calendar: calendar, context: context)
+            try habit.addCheckIn(on: day.day, value: value, context: context)
         }
     }
 
     func takeDayOff(_ habit: Habit, on day: GridDay, context: ModelContext) {
         add(.dayOff, value: nil, to: habit, on: day, context: context) {
-            try habit.addDayOffCheckIn(forDate: day.date, calendar: calendar, context: context)
+            try habit.addDayOffCheckIn(on: day.day, context: context)
         }
     }
 
     /// Removes one of the open day's check-ins, or a day off taken by hand.
     func remove(_ checkIn: CheckIn, from habit: Habit, context: ModelContext) {
         // Read before the delete, which leaves the row behind.
-        let day = checkIn.checkInDate
+        let day = checkIn.day.start(in: calendar)
         let deleted: Habit.Deleted
         do {
             deleted = try habit.deleteCheckIns([checkIn], context: context)
@@ -158,7 +159,7 @@ final class HabitGridModel {
     func takeBack(_ habit: Habit, on day: GridDay, context: ModelContext) {
         let checkIns: [CheckIn]
         do {
-            checkIns = try context.fetch(CheckIn.onDay(day.date, of: habit, calendar: calendar))
+            checkIns = try context.fetch(CheckIn.onDay(day.day, of: habit))
         } catch {
             fail(.couldNotLoad(error))
             return
@@ -181,7 +182,7 @@ final class HabitGridModel {
     /// takes it back, so it has no toast.
     func setPriority(_ isPriority: Bool, for habit: Habit, context: ModelContext) {
         do {
-            try habit.setPriority(isPriority, on: today, calendar: calendar, context: context)
+            try habit.setPriority(isPriority, on: days.last?.day ?? Day(.now, calendar: calendar), context: context)
         } catch {
             fail(.couldNotSave(error))
             return
