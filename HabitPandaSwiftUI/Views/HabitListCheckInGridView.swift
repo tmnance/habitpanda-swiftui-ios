@@ -79,7 +79,7 @@ struct HabitListCheckInGridView: View {
                                 GridColumnFills(days: days, metrics: metrics)
                                     .padding(.top, RoomAboveGrid.height)
                             }
-                            // Past the grid's sides too, so a pull past its first day or today shows no sky there.
+                            // Past the grid's sides too, so no sky shows there if the grid is ever moved past them.
                             .background {
                                 Rectangle()
                                     .fill(.grid)
@@ -87,8 +87,12 @@ struct HabitListCheckInGridView: View {
                                     .padding(.top, RoomAboveGrid.height)
                             }
                             .frame(minHeight: geometry.size.height, alignment: .top)
+                            // The first day, today, the room above the dates, and the last habit are where it ends.
+                            .stopsScrollAtEdges()
                             .id("checkInGrid")
                         }
+                        // The same for habits that all fit, in SwiftUI's own words: they don't move up or down at all.
+                        .scrollBounceBehavior(.basedOnSize, axes: [.horizontal, .vertical])
                         // Habits scrolled under the dates don't show in the sky above them. It never changes: an update
                         // to what holds a scroll view, while it settles, leaves the grid wherever it was.
                         .scrollEdgeEffectHidden(for: .top)

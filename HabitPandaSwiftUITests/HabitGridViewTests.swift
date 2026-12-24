@@ -64,20 +64,12 @@ import UIKit
         try store.save()
         let start = Calendar.newYork.day(2026, 3, 1)
         let end = Calendar.newYork.day(2026, 3, 30)
-        let host = UIHostingController(
-            rootView: HabitListCheckInGridView(startDate: start, endDate: end)
-                .modelContext(store.context)
-                .environment(Router())
-                .dynamicTypeSize(size))
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = host
-        window.isHidden = false
+        let window = try showGrid(from: start, through: end, at: size)
         defer { window.isHidden = true }
         // It scrolls itself to today as it opens.
         try await Task.sleep(for: .milliseconds(300))
         // As swipes do, on and on, until a swipe goes no further. The grid lays out what's come into view a moment later.
-        let scroll = try #require(Self.scrollView(in: host.view))
+        let scroll = try #require(Self.scrollView(in: window))
         var last = -CGFloat.infinity
         while scroll.contentOffset.y > last {
             last = scroll.contentOffset.y
@@ -101,6 +93,52 @@ import UIKit
                     at: size)
         }
         #expect(abs(scroll.contentSize.height - whole) <= 1, "\(scroll.contentSize.height), not \(whole)")
+    }
+
+    /// The grid stops at its edges, on all four sides, whether its habits are more than fill the screen or fewer. It
+    /// still does after habits come and go, and once it's back on screen, as after another tab.
+    @Test(arguments: [(5, 15), (15, 5)]) func theScrollStopsAtTheEdges(count: Int, later: Int) async throws {
+        var habits = (0..<count).map { store.makeHabit(name: "Habit \($0)") }
+        try store.save()
+        let window = try showGrid(
+            from: Calendar.newYork.day(2026, 3, 1), through: Calendar.newYork.day(2026, 3, 30), at: .large)
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        func expectStops(_ moment: Comment) throws {
+            let scroll = try #require(Self.scrollView(in: window))
+            // The grid's own scroll view, which is far wider than the screen.
+            #expect(scroll.contentSize.width > window.bounds.width * 2, moment)
+            #expect(!scroll.bouncesHorizontally, moment)
+            #expect(!scroll.bouncesVertically, moment)
+        }
+        try expectStops("as it opens")
+
+        while habits.count < later { habits.append(store.makeHabit(name: "Habit \(habits.count)")) }
+        while habits.count > later { store.context.delete(habits.removeLast()) }
+        try store.save()
+        try await Task.sleep(for: .milliseconds(300))
+        try expectStops("with \(later) habits")
+
+        let host = window.rootViewController
+        window.rootViewController = UIViewController()
+        try await Task.sleep(for: .milliseconds(100))
+        window.rootViewController = host
+        try await Task.sleep(for: .milliseconds(300))
+        try expectStops("back on screen")
+    }
+
+    /// The grid in a window of its own, as large as the screen. Hide the window when done.
+    private func showGrid(from start: Date, through end: Date, at size: DynamicTypeSize) throws -> UIWindow {
+        let host = UIHostingController(
+            rootView: HabitListCheckInGridView(startDate: start, endDate: end)
+                .modelContext(store.context)
+                .environment(Router())
+                .dynamicTypeSize(size))
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = host
+        window.isHidden = false
+        return window
     }
 
     private func height(of view: some View, at size: DynamicTypeSize) -> CGFloat {

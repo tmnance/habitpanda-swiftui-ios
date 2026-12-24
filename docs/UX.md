@@ -189,6 +189,7 @@ Its face is also beside the app's name on All Habits, and a mood's five marks ar
 * Habits are in the owner's order, with no sections.
 * How many are left today (Q17) shows under the title, in the top bar, so it takes no room from the rows and stays while they scroll: "7 left today", then "All done today" at none. With no habits it isn't there. The iPhone limits how large text in the bar gets, and that's accepted here, since the rings show the same at full size.
 * With few habits the grid ends at the last one, and the sky shows below it.
+* The grid stops at its edges, on all four sides: at the first day, at today, with the room above the dates open, and at the last habit. A pull or a flick past one doesn't move it and nothing springs back, so nothing past the grid ever shows. Habits that all fit on the screen don't move up or down at all.
 
 **Also holds:** the last 30 days, scrolling sideways; progress against the target (Q14); the habit's time windows; Reorder; Settings. Holding a habit's name opens its actions: Make Priority or Remove Priority, Day Off, Edit Habit, and Reminders.
 
