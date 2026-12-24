@@ -157,6 +157,33 @@ import Testing
         #expect(HabitForm.name(typing: "Make t", over: "Make ").name == "Make t")
     }
 
+    /// The field's text and the picture change together, by the rules `PictureFieldTests` holds.
+    @Test func aChangeOfTheNameTellsThePicture() {
+        var form = HabitForm()
+        /// Types over what the field holds, as the view does, and returns whether Return ended the typing.
+        func type(_ name: String) -> Bool {
+            let before = form.values.name
+            form.values.name = name
+            return form.nameChanged(from: before)
+        }
+        var isDone = type("Meditate ")
+        #expect(!isDone && form.picture.picture == "🧘")
+        // Return isn't a new name.
+        isDone = type("Meditate \n")
+        #expect(isDone && form.values.name == "Meditate " && form.picture.picture == "🧘")
+
+        // An emoji at the start goes to the picture. The field then changes to what's left, which is nothing new.
+        isDone = type("🎸Meditate ")
+        #expect(!isDone && form.values.name == "Meditate " && form.picture.picture == "🎸")
+        let picture = form.picture
+        isDone = form.nameChanged(from: "🎸Meditate ")
+        #expect(!isDone && form.values.name == "Meditate " && form.picture == picture)
+        #expect(form.missing == nil)
+        _ = type("")
+        _ = type("🎸")
+        #expect(form.missing == "Needs a name")
+    }
+
     // MARK: - The words
 
     @Test func timesOfDayAreSaidInTheirOrder() throws {
@@ -211,6 +238,88 @@ import Testing
         #expect(habit.applicableDayIndexes == [1, 5])
         #expect(habit.timeWindows == [morning])
         #expect(habit.checkInCooldownDays == 2)
+    }
+
+    @Test func thePictureIsSavedInTheSameSave() throws {
+        var form = HabitForm()
+        form.values.name = "Meditate"
+        _ = form.nameChanged(from: "")
+        // Save tapped straight from the field.
+        let saves = try store.saveCount { try form.save(context: store.context) }
+        #expect(saves == 1)
+        let habit = try #require(try Habit.getAll(context: store.context).first)
+        #expect(habit.picture == "🧘" && habit.name == "Meditate")
+
+        // Renaming leaves it.
+        var rename = HabitForm(habit: habit)
+        rename.values.name = "Go for a run"
+        _ = rename.nameChanged(from: "Meditate")
+        rename.picture.left()
+        try rename.save(context: store.context)
+        #expect(habit.picture == "🧘" && habit.name == "Go for a run")
+
+        // None is saved as none, and stays so.
+        var none = HabitForm(habit: habit)
+        none.picture.chooseNone()
+        #expect(habit.picture == "🧘")
+        try none.save(context: store.context)
+        #expect(habit.picture == nil)
+        try HabitForm(habit: habit).save(context: store.context)
+        #expect(habit.picture == nil)
+
+        var again = HabitForm(habit: habit)
+        again.picture.suggestAgain()
+        try again.save(context: store.context)
+        #expect(habit.picture == "🏃")
+    }
+
+    /// The save is right even when nothing told the form of the name's changes.
+    @Test func anEmojiAtTheStartIsSavedAsThePictureAndNotInTheName() throws {
+        var form = HabitForm()
+        form.values.name = "📖 Read"
+        #expect(form.missing == nil)
+        try form.save(context: store.context)
+        let habit = try #require(try Habit.getAll(context: store.context).first)
+        #expect(habit.name == "Read" && habit.picture == "📖")
+        #expect(habit.nameWithPicture == "📖 Read")
+
+        // Over a picture that was there.
+        var edit = HabitForm(habit: habit)
+        edit.values.name = "🎸Read more "
+        try edit.save(context: store.context)
+        #expect(habit.name == "Read more" && habit.picture == "🎸")
+        try HabitForm(habit: habit).save(context: store.context)
+        #expect(habit.name == "Read more" && habit.picture == "🎸")
+
+        // An emoji alone is a picture with no name, and a saved name that's one already stays.
+        var only = HabitForm()
+        only.values.name = " 📖 "
+        #expect(only.missing == "Needs a name")
+        habit.name = "📖"
+        habit.picture = nil
+        var saved = HabitForm(habit: habit)
+        saved.target = 3
+        #expect(saved.missing == nil)
+        try saved.save(context: store.context)
+        #expect(habit.name == "📖" && habit.picture == nil)
+    }
+
+    @Test func aNewPictureIsAChangeUntilItsPutBack() {
+        let habit = makeHabit()
+        habit.picture = "🧘"
+        var form = HabitForm(habit: habit)
+        form.picture.placeTapped()
+        #expect(!form.isChanged)
+        form.picture.choose("🪷")
+        #expect(form.isChanged)
+        form.picture.choose("🧘")
+        #expect(!form.isChanged)
+        form.picture.chooseNone()
+        #expect(form.isChanged)
+
+        var new = HabitForm()
+        new.picture.choose("🎸")
+        #expect(new.isChanged)
     }
 
     // MARK: - What counts, and what each value means

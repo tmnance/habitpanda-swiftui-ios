@@ -38,8 +38,11 @@ struct HabitForm {
     let habit: Habit?
     /// What the form opened with.
     private let original: Values
+    private let originalPicture: String?
     /// What it holds now. The target and the type have rules, so they change through the form's own properties.
     var values: Values
+    /// The picture beside the name, which follows the name in a new habit.
+    var picture: PictureField
     /// The target asked for, when it's more than the type allows.
     private(set) var targetBeforeLimit: Int?
     /// How a day's amount counts, kept while a weekly total is chosen, to go back to.
@@ -81,7 +84,9 @@ struct HabitForm {
         opened.target = opened.type.allowedTarget(stored)
         targetBeforeLimit = opened.target < stored ? stored : nil
         original = opened
+        originalPicture = habit?.picture
         values = opened
+        picture = habit.map { PictureField(name: $0.name, picture: $0.picture) } ?? PictureField()
     }
 
     // MARK: - The fields with rules
@@ -139,14 +144,24 @@ struct HabitForm {
         return (text.split(whereSeparator: \.isNewline).joined(separator: " "), false)
     }
 
+    /// The name's field changed from what it held before: takes out a line Return added, tells the picture, and moves an
+    /// emoji typed at the start to it. Returns whether Return ended the typing.
+    mutating func nameChanged(from before: String) -> Bool {
+        let (name, isDone) = Self.name(typing: values.name, over: before)
+        values.name = picture.nameChanged(to: name)
+        return isDone
+    }
+
     // MARK: - What it says
 
     var isNew: Bool { habit == nil }
     var title: String { isNew ? "Add Habit" : "Edit Habit" }
 
-    private var savedName: String { values.name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// The name and the picture as they're saved, from the same reading of the field, so an emoji typed at the start of
+    /// the name is the picture and never in both.
+    private var saved: (name: String, picture: String?) { picture.saved(as: values.name) }
 
-    var needsName: Bool { savedName.isEmpty }
+    var needsName: Bool { saved.name.isEmpty }
     var needsDay: Bool { values.days.isEmpty }
 
     /// A number habit's amount, read from its field.
@@ -166,7 +181,7 @@ struct HabitForm {
     }
 
     /// Whether closing the form would lose something.
-    var isChanged: Bool { values != original }
+    var isChanged: Bool { values != original || picture.picture != originalPicture }
 
     /// What follows the target's number.
     var targetUnit: String { target == 1 ? "time a week" : "times a week" }
@@ -252,17 +267,19 @@ struct HabitForm {
     /// save that fails leaves the form as it was, to try again.
     @discardableResult
     func save(context: ModelContext) throws -> Habit {
+        let (name, picture) = self.saved
         let saved: Habit
         if let habit {
             saved = habit
         } else {
             // Counted before it's inserted.
             let count = try Habit.getCount(context: context)
-            saved = Habit(name: savedName)
+            saved = Habit(name: name)
             saved.order = Int32(count)
             context.insert(saved)
         }
-        saved.name = savedName
+        saved.name = name
+        saved.picture = picture
         saved.frequencyPerWeek = Int32(target)
         saved.checkInTypeRaw = type.rawValue
         saved.lowestCounting = whatCounts.lowest

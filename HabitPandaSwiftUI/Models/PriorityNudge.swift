@@ -34,12 +34,12 @@ struct PriorityNudge: Equatable {
     private var onlyHabit: Habit? { habits.count == 1 ? habits[0] : nil }
 
     var title: String {
-        onlyHabit?.name ?? "\(habits.count) Priorities Are Still Open"
+        onlyHabit?.nameWithPicture ?? "\(habits.count) Priorities Are Still Open"
     }
 
     var body: String {
         guard onlyHabit != nil else {
-            return habits.map(\.name).formatted(.list(type: .and))
+            return habits.map(\.nameWithPicture).formatted(.list(type: .and))
         }
         return count == 1 ? "Today's priority is still open." : "One of today's priorities is still open."
     }

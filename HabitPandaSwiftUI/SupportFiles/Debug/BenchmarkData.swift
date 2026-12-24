@@ -26,6 +26,7 @@
         struct HabitSpec: Equatable {
             let uuid: UUID
             let name: String
+            let picture: String?
             let order: Int
             let frequencyPerWeek: Int
             let activeDays: [Int]
@@ -58,6 +59,7 @@
 
         private struct Template {
             let name: String
+            var picture: String?
             let type: CheckInType
             let frequencyPerWeek: Int
             let activeDays: [Int]
@@ -75,40 +77,48 @@
         private static let everyDay = Array(0...6)
         private static let weekdays = Array(1...5)
 
-        // Five Morning habits are due every day, so Current Focus always has check-ins to offer.
+        // Five Morning habits are due every day, so Current Focus always has check-ins to offer. One habit has no
+        // picture, so the screens show that its name still lines up with the others.
         private static let templates: [Template] = [
             Template(
-                name: "Make the bed", type: .success, frequencyPerWeek: 7, activeDays: everyDay, cooldownDays: 0,
+                name: "Make the bed", picture: "🛏️", type: .success, frequencyPerWeek: 7, activeDays: everyDay,
+                cooldownDays: 0,
                 timeWindowOrders: [0], rate: 0.9, reminderTimes: [(7, 30)]),
             Template(
-                name: "Take vitamins", type: .success, frequencyPerWeek: 7, activeDays: everyDay, cooldownDays: 0,
+                name: "Take vitamins", picture: "💊", type: .success, frequencyPerWeek: 7, activeDays: everyDay,
+                cooldownDays: 0,
                 timeWindowOrders: [0], rate: 0.85, reminderTimes: []),
             Template(
-                name: "Meditate", type: .success, frequencyPerWeek: 5, activeDays: everyDay, cooldownDays: 0,
+                name: "Meditate", picture: "🧘", type: .success, frequencyPerWeek: 5, activeDays: everyDay,
+                cooldownDays: 0,
                 timeWindowOrders: [0, 2], rate: 0.7, reminderTimes: [(7, 0), (21, 0)], priorityEvery: 3),
             Template(
-                name: "Stretch", type: .success, frequencyPerWeek: 4, activeDays: everyDay, cooldownDays: 0,
+                name: "Stretch", picture: "🤸", type: .success, frequencyPerWeek: 4, activeDays: everyDay,
+                cooldownDays: 0,
                 timeWindowOrders: [0], rate: 0.6, reminderTimes: []),
             Template(
-                name: "Journal", type: .sentimentEmoji, frequencyPerWeek: 7, activeDays: everyDay, cooldownDays: 0,
+                name: "Journal", picture: "📓", type: .sentimentEmoji, frequencyPerWeek: 7, activeDays: everyDay,
+                cooldownDays: 0,
                 timeWindowOrders: [0, 2], rate: 0.75, reminderTimes: []),
             Template(
-                name: "Run", type: .successOrFailure, frequencyPerWeek: 3, activeDays: [1, 3, 5], cooldownDays: 1,
+                name: "Run", picture: "🏃", type: .successOrFailure, frequencyPerWeek: 3, activeDays: [1, 3, 5],
+                cooldownDays: 1,
                 timeWindowOrders: [0], rate: 0.8, reminderTimes: [(6, 30)]),
             Template(
-                name: "Deep work block", type: .letterGrade, frequencyPerWeek: 5, activeDays: weekdays,
+                name: "Deep work block", picture: "🎯", type: .letterGrade, frequencyPerWeek: 5, activeDays: weekdays,
                 cooldownDays: 0, timeWindowOrders: [1], rate: 0.85, reminderTimes: [], lowestCounting: "B",
                 valueMeanings: [
                     "A": "Two hours, phone in the other room", "B": "Two hours, with a break", "C": "About an hour",
                 ], priorityEvery: 4),
             Template(
-                name: "Call family", type: .success, frequencyPerWeek: 1, activeDays: everyDay, cooldownDays: 3,
+                name: "Call family", picture: "📞", type: .success, frequencyPerWeek: 1, activeDays: everyDay,
+                cooldownDays: 3,
                 timeWindowOrders: [1], rate: 0.3, reminderTimes: []),
             Template(
                 name: "No-TV night", type: .successOrFailure, frequencyPerWeek: 2, activeDays: weekdays,
                 cooldownDays: 0, timeWindowOrders: [2], rate: 0.5, reminderTimes: []),
             Template(
-                name: "Read", type: .success, frequencyPerWeek: 6, activeDays: everyDay, cooldownDays: 0,
+                name: "Read", picture: "📖", type: .success, frequencyPerWeek: 6, activeDays: everyDay, cooldownDays: 0,
                 timeWindowOrders: [2], rate: 0.7, reminderTimes: [(21, 30)]),
         ]
 
@@ -133,6 +143,7 @@
                 var habit = HabitSpec(
                     uuid: random.uuid(),
                     name: template.name,
+                    picture: template.picture,
                     order: order,
                     frequencyPerWeek: template.frequencyPerWeek,
                     activeDays: template.activeDays,
@@ -263,6 +274,7 @@
                 for spec in dataset.habits {
                     let habit = Habit(name: spec.name, createdAt: spec.createdAt, uuid: spec.uuid)
                     context.insert(habit)
+                    habit.picture = spec.picture
                     habit.order = Int32(spec.order)
                     habit.frequencyPerWeek = Int32(spec.frequencyPerWeek)
                     habit.applicableDayIndexes = spec.activeDays

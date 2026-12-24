@@ -14,9 +14,13 @@ private typealias TimeWindowRow = TimeWindow
 /// Left out: a habit's first check-in day, which its check-ins set again on the way in, and Current Focus's finished
 /// window, which is only for the day.
 ///
-/// Version 2 keeps each day as the store does, "2026-12-21". A version 1 file kept instants instead, and isn't read.
+/// Version 3 holds each habit's picture. In a version 2 file, from before habits had one, an emoji at the start of a name
+/// is what the owner put there for a picture, so it's read as one (`HabitPicture.lifted(from:)`), as the store's was when
+/// it migrated. A version 1 file kept instants instead of days, and isn't read.
 nonisolated struct Backup: Codable, Sendable, Equatable {
-    static let currentVersion = 2
+    static let currentVersion = 3
+    private static let oldestVersion = 2
+    private static let firstWithPictures = 3
 
     var version = currentVersion
     var writtenAt: Date
@@ -42,6 +46,7 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
         var lowestCounting: String?
         var name: String
         var order: Int32?
+        var picture: String?
         var priorityDaysRaw: [String]?
         var quickAmounts: [Double]?
         var unit: String?
@@ -173,16 +178,28 @@ nonisolated extension Backup {
         let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: data) else { throw Failure.notABackup }
         guard header.version <= currentVersion else { throw Failure.newerVersion }
-        guard header.version == currentVersion else { throw Failure.olderVersion }
-        guard let backup = try? decoder.decode(Backup.self, from: data) else { throw Failure.notABackup }
+        guard header.version >= oldestVersion else { throw Failure.olderVersion }
+        guard var backup = try? decoder.decode(Backup.self, from: data) else { throw Failure.notABackup }
         let places = backup.timeWindows.indices
         guard backup.habits.allSatisfy({ $0.timeWindows.allSatisfy(places.contains) }) else { throw Failure.notABackup }
         for habit in backup.habits {
             guard habit.checkIns.allSatisfy({ $0.day != nil }),
-                habit.priorityDaysRaw?.allSatisfy({ Day(stored: $0) != nil }) ?? true
+                habit.priorityDaysRaw?.allSatisfy({ Day(stored: $0) != nil }) ?? true,
+                habit.picture.map({ HabitPicture.only(in: $0) == $0 }) ?? true
             else { throw Failure.notABackup }
         }
+        if backup.version < firstWithPictures { backup.liftPictures() }
+        backup.version = currentVersion
         return backup
+    }
+
+    /// For a file from before habits had pictures.
+    private mutating func liftPictures() {
+        for index in habits.indices {
+            guard let lifted = HabitPicture.lifted(from: habits[index].name) else { continue }
+            habits[index].picture = lifted.picture
+            habits[index].name = lifted.name
+        }
     }
 
     /// One line a check-in, oldest first, for a spreadsheet or another app. It isn't read back in: the JSON file is.
@@ -194,7 +211,7 @@ nonisolated extension Backup {
             }
         let lines = rows.map { row in
             let fields = [
-                row.checkIn.dayRaw, row.habit.name,
+                row.checkIn.dayRaw, HabitPicture.name(row.habit.name, with: row.habit.picture),
                 CheckInType.getFromRawValue(row.checkIn.typeRaw).rawValue, row.checkIn.valueRaw ?? "",
                 row.checkIn.createdAt.formatted(.iso8601),
             ]
@@ -294,7 +311,7 @@ nonisolated extension Backup.Habit {
             amount: row.amount, amountRule: row.amountRule,
             applicableDaysOfWeekBitmask: row.applicableDaysOfWeekBitmask, checkInCooldownDays: row.checkInCooldownDays,
             checkInTypeRaw: row.checkInTypeRaw, createdAt: row.createdAt, frequencyPerWeek: row.frequencyPerWeek,
-            lowestCounting: row.lowestCounting, name: row.name, order: row.order,
+            lowestCounting: row.lowestCounting, name: row.name, order: row.order, picture: row.picture,
             priorityDaysRaw: row.priorityDaysRaw, quickAmounts: row.quickAmounts, unit: row.unit, uuid: row.uuid,
             valueMeanings: row.valueMeanings, timeWindows: timeWindows, reminders: reminders, checkIns: checkIns)
     }
@@ -311,6 +328,7 @@ nonisolated extension Backup.Habit {
         row.frequencyPerWeek = frequencyPerWeek
         row.lowestCounting = lowestCounting
         row.order = order
+        row.picture = picture
         row.priorityDaysRaw = priorityDaysRaw
         row.quickAmounts = quickAmounts
         row.unit = unit

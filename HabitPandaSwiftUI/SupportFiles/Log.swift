@@ -5,6 +5,7 @@ import OSLog
 nonisolated extension Logger {
     static let persistence = Logger(subsystem: "nyc.tmn.HabitPandaSwiftUI", category: "persistence")
     static let reminders = Logger(subsystem: "nyc.tmn.HabitPandaSwiftUI", category: "reminders")
+    static let pictures = Logger(subsystem: "nyc.tmn.HabitPandaSwiftUI", category: "pictures")
 
     /// Logs a failed action. The error's kind and its message are readable in the log. Its full description is
     /// private, since a store error can describe the row it failed on, habit name included.

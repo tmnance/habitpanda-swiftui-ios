@@ -305,6 +305,8 @@ import UserNotifications
         #expect(request.identifier == "priorities.2026-03-10")
         #expect(request.content.title == "Meditate")
         #expect(request.content.body == "Today's priority is still open.")
+        habit.picture = "🧘"
+        #expect(try sent().request.content.title == "🧘 Meditate")
         #expect(request.content.categoryIdentifier == ReminderAnswer.category(for: .success))
         #expect(request.content.userInfo["habitUUIDs"] as? [String] == [habit.uuid.uuidString])
         let trigger = try #require(request.trigger as? UNCalendarNotificationTrigger)
@@ -341,11 +343,11 @@ import UserNotifications
     /// One notification, whatever the number. A button couldn't say which habit it's for, so there are none.
     @Test func severalAreNamedInOneInTheOwnersOrder() throws {
         _ = try makePriority("Floss", order: 2)
-        _ = try makePriority("Meditate", order: 0)
+        try makePriority("Meditate", order: 0).picture = "🧘"
         _ = try makePriority("Call family", order: 1)
         let content = try sent().request.content
         #expect(content.title == "3 Priorities Are Still Open")
-        #expect(content.body == ["Meditate", "Call family", "Floss"].formatted(.list(type: .and)))
+        #expect(content.body == ["🧘 Meditate", "Call family", "Floss"].formatted(.list(type: .and)))
         #expect(content.categoryIdentifier.isEmpty)
     }
 

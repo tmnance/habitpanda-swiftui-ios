@@ -77,6 +77,9 @@ import UserNotifications
         let reminder = try remind(target: 5)
         let content = try request(reminder, on: today).content
         #expect(content.title == reminder.habit.name)
+        // Its picture comes first, as nothing out there draws one beside the name.
+        reminder.habit.picture = "🧘"
+        #expect(try request(reminder, on: today).content.title == "🧘 \(reminder.habit.name)")
         #expect(content.body == "Time to check in. Your target is 5 times a week.")
 
         reminder.habit.frequencyPerWeek = 1

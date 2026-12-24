@@ -47,6 +47,12 @@ extension Habit {
         checkInType.asksForValue && checkInType.options.contains { meaning(of: $0) != nil }
     }
 
+    /// The habit as it's named outside the app, such as in a notification's title: its picture, if it has one, a space,
+    /// and its name. In the app the picture is drawn beside the name, never as part of its text.
+    var nameWithPicture: String {
+        HabitPicture.name(name, with: picture)
+    }
+
     /// The habit's time windows in their order.
     var orderedTimeWindows: [TimeWindow] {
         (timeWindows ?? []).sorted { ($0.order ?? 0) < ($1.order ?? 0) }

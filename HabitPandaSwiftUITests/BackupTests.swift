@@ -32,7 +32,7 @@ import Testing
                     amount: 7.5, amountRule: "orFewer",
                     applicableDaysOfWeekBitmask: 65, checkInCooldownDays: 2, checkInTypeRaw: "letterGrade",
                     createdAt: added, frequencyPerWeek: 3, lowestCounting: "B", name: "Read \"slowly\", daily",
-                    order: 0, priorityDaysRaw: ["2026-03-07", "2026-03-08"], quickAmounts: [10, 2.5],
+                    order: 0, picture: "📖", priorityDaysRaw: ["2026-03-07", "2026-03-08"], quickAmounts: [10, 2.5],
                     unit: "pages, \"short\"", uuid: ids[1],
                     valueMeanings: ["A": "A chapter, \"slowly\"", "😄": "Any, with tea"],
                     timeWindows: [0, 1],
@@ -120,7 +120,8 @@ import Testing
         var json = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
         var habits = try #require(json["habits"] as? [[String: Any]])
         for name in [
-            "amount", "amountRule", "lowestCounting", "priorityDaysRaw", "quickAmounts", "unit", "valueMeanings",
+            "amount", "amountRule", "lowestCounting", "picture", "priorityDaysRaw", "quickAmounts", "unit",
+            "valueMeanings",
         ] {
             #expect(habits[1].removeValue(forKey: name) != nil, "\(name) is in the file")
         }
@@ -132,6 +133,7 @@ import Testing
         expected.habits[1].amount = nil
         expected.habits[1].amountRule = nil
         expected.habits[1].lowestCounting = nil
+        expected.habits[1].picture = nil
         expected.habits[1].priorityDaysRaw = nil
         expected.habits[1].quickAmounts = nil
         expected.habits[1].unit = nil
@@ -139,6 +141,48 @@ import Testing
         #expect(read.habits[1] == expected.habits[1])
         #expect(read.habits[1].priorityDaysRaw == nil)
         #expect(read.habits.map(\.checkIns.count) == expected.habits.map(\.checkIns.count))
+    }
+
+    /// In a file from before habits had a picture, an emoji at the start of a name is the picture, as it is in a store
+    /// from then. The rest of the file is as it was.
+    @Test func aFileFromBeforePicturesTurnsLeadingEmojiIntoThem() throws {
+        for (before, picture, after) in StoreMigrationTests.names {
+            let read = try Backup.decode(file(version: 2, name: before, picture: nil))
+            #expect(read.version == Backup.currentVersion)
+            #expect(read.habits[1].picture == picture && read.habits[1].name == after)
+            var expected = Self.sample
+            expected.habits[1].picture = picture
+            expected.habits[1].name = after
+            #expect(read == expected)
+        }
+    }
+
+    /// Once a file holds pictures, a name is only a name.
+    @Test func aFileWithPicturesIsReadAsItIs() throws {
+        for picture in ["🎸", nil] {
+            let read = try Backup.decode(file(version: 3, name: "📖 Read", picture: picture))
+            #expect(read.habits[1].picture == picture && read.habits[1].name == "📖 Read")
+        }
+    }
+
+    /// One edited by hand, say. A picture is one emoji or none.
+    @Test(arguments: ["abc", "", "5", "❤", "📖📚", "📖 ", "📖 Read"])
+    func aPictureThatIsntOneEmojiIsRefused(_ picture: String) throws {
+        #expect(throws: Backup.Failure.notABackup) {
+            try Backup.decode(file(version: 3, name: "Read", picture: picture))
+        }
+    }
+
+    /// The sample as a file of a version, with its second habit's name and picture.
+    func file(version: Int, name: String, picture: String?) throws -> Data {
+        var backup = Self.sample
+        backup.version = version
+        backup.habits[1].name = name
+        backup.habits[1].picture = picture
+        let data = try JSONEncoder().encode(backup)
+        // No picture is no key at all, as a file from before there were any has it.
+        #expect(String(decoding: data, as: UTF8.self).contains("picture") == (picture != nil))
+        return data
     }
 
     /// A file from before days were kept as text holds instants this app doesn't read, so it's refused, and says so.
@@ -220,7 +264,8 @@ import Testing
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"days":[]}"#.utf8)) }
         #expect(throws: Backup.Failure.olderVersion) { try Backup.decode(Data(#"{"version":1}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":2}"#.utf8)) }
-        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":3}"#.utf8)) }
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":3}"#.utf8)) }
+        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":4}"#.utf8)) }
         // A habit in a time window the file doesn't have.
         var broken = Self.sample
         broken.habits[1].timeWindows = [2]
@@ -244,12 +289,12 @@ import Testing
 
         #expect(lines.count == 6 && lines[5].isEmpty)
         #expect(lines[0] == "Date,Habit,Type,Value,Added")
-        #expect(lines[1].hasPrefix(#"2026-03-07,"Read ""slowly"", daily",dayOff,,"#))
-        #expect(lines[2].hasPrefix(#"2026-03-08,"Read ""slowly"", daily",letterGrade,B,"#))
+        #expect(lines[1].hasPrefix(#"2026-03-07,"📖 Read ""slowly"", daily",dayOff,,"#))
+        #expect(lines[2].hasPrefix(#"2026-03-08,"📖 Read ""slowly"", daily",letterGrade,B,"#))
         // A check-in with no type has the default one.
-        #expect(lines[3].hasPrefix(#"2026-03-08,"Read ""slowly"", daily",success,,"#))
+        #expect(lines[3].hasPrefix(#"2026-03-08,"📖 Read ""slowly"", daily",success,,"#))
         // An amount as it's stored, with a period whatever the phone's language.
-        #expect(lines[4].hasPrefix(#"2026-03-09,"Read ""slowly"", daily",number,1234.5,"#))
+        #expect(lines[4].hasPrefix(#"2026-03-09,"📖 Read ""slowly"", daily",number,1234.5,"#))
     }
 
     /// The round trip on the owner's data: a duplicate of the newest copy of the phone's store is backed up, restored

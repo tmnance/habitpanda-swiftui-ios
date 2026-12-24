@@ -1,13 +1,12 @@
 import Foundation
-import SQLite3
 import SwiftData
 import Testing
 
 @testable import HabitPandaSwiftUI
 
 /// A store file as the app makes one, written by the test into a folder of its own: the indexes it gets and a write
-/// that lasts across a reopen. The next schema change tests its migration the same way, from a file the version before
-/// writes, so no store file is kept in the repo.
+/// that lasts across a reopen. `StoreMigrationTests` writes one at the version before the same way, so no store file is
+/// kept in the repo.
 @Suite struct StoreFileTests {
     let url = FileManager.default.temporaryDirectory.appending(
         path: "StoreFiles/\(UUID().uuidString)/HabitPandaSwiftUI.sqlite")
@@ -22,10 +21,19 @@ import Testing
             try habit.addCheckIn(on: Day(2026, 3, 10), context: context)
         }
 
-        let indexes = try checkInIndexColumns()
+        let indexes = try StoreFile(url: url).checkInIndexColumns()
 
         #expect(indexes.contains(["ZHABIT", "ZDAYRAW"]))
         #expect(indexes.contains(["ZDAYRAW"]))
+    }
+
+    /// The migration's test compares these, so none of a value may be left out.
+    @Test func aFilesValuesAreReadWhole() throws {
+        do { _ = try ModelContainer.habitPanda(url: url) }
+        let rows = try StoreFile(url: url).rows(
+            "SELECT x'41004200' AS blob, x'' AS empty, 0.1 + 0.2 AS number, 7 AS whole, 'a' AS text, NULL AS gone")
+        #expect(
+            rows == [["blob": "41004200", "empty": "", "number": "0.30000000000000004", "whole": "7", "text": "a"]])
     }
 
     /// What's saved is there when the store opens again, with its day.
@@ -37,6 +45,8 @@ import Testing
             context.insert(habit)
             try habit.addCheckIn(on: Day(2026, 3, 10), context: context)
             try habit.setPriority(true, on: Day(2026, 3, 10), context: context)
+            habit.picture = "📖"
+            try context.saveAction()
         }
 
         let container = try ModelContainer.habitPanda(url: url)
@@ -45,35 +55,6 @@ import Testing
         #expect(checkIns.map(\.day) == [Day(2026, 3, 10)])
         #expect(habit.firstCheckInDay == Day(2026, 3, 10))
         #expect(habit.priorityDays == [Day(2026, 3, 10)])
+        #expect(habit.picture == "📖")
     }
-
-    /// The columns of each index on the check-in table, read from the file with SQLite.
-    func checkInIndexColumns() throws -> Set<[String]> {
-        var database: OpaquePointer?
-        guard sqlite3_open_v2(url.path(percentEncoded: false), &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK
-        else {
-            throw SQLiteError(message: String(cString: sqlite3_errmsg(database)))
-        }
-        defer { sqlite3_close(database) }
-
-        func rows(_ sql: String) throws -> [String] {
-            var statement: OpaquePointer?
-            guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK else {
-                throw SQLiteError(message: String(cString: sqlite3_errmsg(database)))
-            }
-            defer { sqlite3_finalize(statement) }
-            var values: [String] = []
-            while sqlite3_step(statement) == SQLITE_ROW {
-                values.append(String(cString: sqlite3_column_text(statement, 0)))
-            }
-            return values
-        }
-
-        let names = try rows("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'ZCHECKIN'")
-        return Set(try names.map { try rows("SELECT name FROM pragma_index_info('\($0)') ORDER BY seqno") })
-    }
-}
-
-private struct SQLiteError: Error {
-    let message: String
 }

@@ -85,7 +85,7 @@ enum ReminderNotificationService {
     private static func content(for reminder: Reminder) -> UNNotificationContent {
         let habit = reminder.habit
         let content = UNMutableNotificationContent()
-        content.title = habit.name
+        content.title = habit.nameWithPicture
         content.body = ReminderWords.body(for: habit)
         // The buttons, for a type that has any.
         content.categoryIdentifier = ReminderAnswer.category(for: habit.checkInType) ?? ""

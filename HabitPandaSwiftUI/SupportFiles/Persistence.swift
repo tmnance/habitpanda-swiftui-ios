@@ -120,10 +120,12 @@ extension ModelContainer {
         let evening = timeWindows.first { $0.name == "Evening" }
 
         func habit(
-            _ name: String, order: Int, perWeek: Int, type: CheckInType? = nil, days: DayOfWeek.WeekSubset?,
+            _ name: String, picture: String? = nil, order: Int, perWeek: Int, type: CheckInType? = nil,
+            days: DayOfWeek.WeekSubset?,
             cooldown: Int = 0, windows: [TimeWindow?] = [], checkInDays: [Int]
         ) -> Habit {
             let habit = Habit(name: name)
+            habit.picture = picture
             habit.frequencyPerWeek = Int32(perWeek)
             habit.checkInTypeRaw = type?.rawValue
             habit.order = Int32(order)
@@ -138,7 +140,8 @@ extension ModelContainer {
         }
 
         let habit1 = habit(
-            "Test habit 1", order: 0, perWeek: 5, type: .letterGrade, days: .weekends, windows: [morning, afternoon],
+            "Test habit 1", picture: "📖", order: 0, perWeek: 5, type: .letterGrade, days: .weekends,
+            windows: [morning, afternoon],
             checkInDays: [-15, -14, -12, -8, -4, -4, 0])
         checkIn(habit1, on: day(-1), added: today)  // checked in today for yesterday
         for (hour, minute) in [(13, 15), (10, 45)] {
@@ -148,10 +151,12 @@ extension ModelContainer {
             reminder.frequencyDays = Array(1...5)
             context.insert(reminder)
         }
-        _ = habit("Test habit 2", order: 1, perWeek: 2, days: .weekdays, windows: [afternoon], checkInDays: [-16])
-        _ = habit("Test habit 3", order: 2, perWeek: 2, days: .weekends, checkInDays: [-16])
+        _ = habit(
+            "Test habit 2", picture: "🏃", order: 1, perWeek: 2, days: .weekdays, windows: [afternoon],
+            checkInDays: [-16])
+        _ = habit("Test habit 3", picture: "🪴", order: 2, perWeek: 2, days: .weekends, checkInDays: [-16])
         _ = habit("Test habit 4", order: 3, perWeek: 2, days: .all, windows: [morning, evening], checkInDays: [-16])
-        _ = habit("Test habit 5", order: 4, perWeek: 2, days: nil, cooldown: 1, checkInDays: [-2])
+        _ = habit("Test habit 5", picture: "🎸", order: 4, perWeek: 2, days: nil, cooldown: 1, checkInDays: [-2])
 
         do {
             try context.saveAction()
