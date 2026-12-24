@@ -86,13 +86,14 @@ struct FormFrame<Content: View>: View {
             content
                 .background(.page)
                 .toastView(toast: $toast)
-                // The navigation title names the sheet for VoiceOver; the title item draws it, in the app's rounded type.
+                // The navigation title names the sheet for VoiceOver; the title item draws it, in the app's title type.
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .title) {
                         Text(title)
-                            .font(.headline)
+                            .titleStyle(.bar)
+                            .foregroundStyle(.text)
                     }
                     if let missing {
                         ToolbarItem(placement: .subtitle) {

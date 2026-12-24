@@ -16,6 +16,7 @@ struct TimeWindowPicker: View {
                 .accessibilityLabel(timeWindow.displayName)
             }
         }
-        .padding(12)
+        .padding(.horizontal, FormRowMetrics.inset)
+        .padding(.vertical, 12)
     }
 }

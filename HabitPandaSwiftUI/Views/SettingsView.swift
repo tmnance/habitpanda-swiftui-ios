@@ -105,7 +105,7 @@ struct SettingsNote: View {
 }
 
 extension View {
-    /// The system's grouped list in the theme's colors, with its title in the app's rounded type. The navigation title
+    /// The system's grouped list in the theme's colors, with its title in the app's title type. The navigation title
     /// names the screen for VoiceOver and the back button.
     func settingsPage(_ title: String) -> some View {
         listStyle(.insetGrouped)
@@ -117,7 +117,8 @@ extension View {
             .toolbar {
                 ToolbarItem(placement: .title) {
                     Text(title)
-                        .font(.headline)
+                        .titleStyle(.bar)
+                        .foregroundStyle(.text)
                 }
             }
     }

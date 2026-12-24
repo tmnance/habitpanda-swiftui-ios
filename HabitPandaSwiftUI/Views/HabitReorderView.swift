@@ -43,8 +43,8 @@ struct HabitReorderView: View {
     }
 }
 
-/// A habit's name, with its times of day where the grid has them: at the end, or under the name at the accessibility
-/// text sizes. VoiceOver can't drag a handle easily, so it has Move Up and Move Down.
+/// A habit's picture and name, with its times of day where the grid has them: at the end, or under the name at the
+/// accessibility text sizes. VoiceOver can't drag a handle easily, so it has Move Up and Move Down.
 private struct ReorderRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let habit: Habit
@@ -56,15 +56,26 @@ private struct ReorderRow: View {
             dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 12))
         layout {
-            Text(habit.name)
-                .fontWeight(.medium)
-                .foregroundStyle(.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                if dynamicTypeSize.isAccessibilitySize {
+                    // In the name's first line, and as large as it, so the lines after start under it. Beside the name it
+                    // would leave too little room for a long word.
+                    Text(HabitPicture.name(habit.name, with: habit.picture))
+                } else {
+                    HabitPictureMark(picture: habit.picture, place: .reorder)
+                    Text(habit.name)
+                }
+            }
+            .fontWeight(.semibold)
+            .foregroundStyle(.text)
+            .frame(maxWidth: .infinity, alignment: .leading)
             if !timeWindows.isEmpty {
                 Text(timeWindows.map(\.displayEmoji).joined())
                     .fixedSize()
             }
         }
+        // From the picture's room, whether or not there's a picture in it.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(habit.name)
         .accessibilityValue(timeWindows.map(\.displayName).formatted(.list(type: .and)))

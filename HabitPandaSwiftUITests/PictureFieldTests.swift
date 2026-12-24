@@ -18,17 +18,18 @@ import Testing
     @Test func aNewHabitStartsEmptyAndFollowsTheName() {
         let field = PictureField()
         #expect(field.picture == nil && field.isSuggesting && field.ask == nil && field.choices == nil)
-        #expect(field.note == "A picture is suggested from the name.")
+        #expect(field.note?.words == "A picture is suggested from the name.")
         #expect(field.label == "Choose a picture")
-        #expect(!field.offersSuggestAgain && !field.isNoneChosen)
+        #expect(field.note?.offersSuggestAgain != true && !field.isNoneChosen)
     }
 
     /// A saved habit's picture, or its having none, was chosen, so a new name leaves it.
     @Test(arguments: ["📖", nil])
     func aSavedHabitKeepsItsPictureThroughANewName(_ picture: String?) {
         var field = PictureField(name: "Read", picture: picture)
-        #expect(!field.isSuggesting && field.offersSuggestAgain)
-        #expect(field.note == (picture == nil ? "No picture. Tap to choose one." : "Tap the picture to change it."))
+        #expect(!field.isSuggesting && field.note?.offersSuggestAgain == true)
+        #expect(
+            field.note?.words == (picture == nil ? "No picture. Tap to choose one." : "Tap the picture to change it."))
         #expect(field.isNoneChosen == (picture == nil))
 
         _ = field.nameChanged(to: "Go for a run ")
@@ -46,7 +47,7 @@ import Testing
         #expect(field.picture == nil && field.ask == nil)
         type(" ", into: &field, after: "Read")
         #expect(field.picture == "📖")
-        #expect(field.note == "Suggested from the name. Tap it to change.")
+        #expect(field.note?.words == "Suggested from the name. Tap it to change.")
         #expect(field.label == "Change the picture")
         // The words decided, so nothing is asked.
         #expect(field.ask == nil)
@@ -84,7 +85,7 @@ import Testing
         #expect(field.picture == "📖")
         _ = field.nameChanged(to: "")
         #expect(field.picture == nil)
-        #expect(field.note == "A picture is suggested from the name.")
+        #expect(field.note?.words == "A picture is suggested from the name.")
         // The same name again is looked for again.
         type("Read ", into: &field)
         #expect(field.picture == "📖")
@@ -98,11 +99,11 @@ import Testing
         let ask = try #require(field.ask)
         #expect(ask.name == "Zorp")
         #expect(field.picture == nil)
-        #expect(field.note == "A picture is suggested from the name.")
+        #expect(field.note?.words == "A picture is suggested from the name.")
 
         field.answered("🪀", to: ask)
         #expect(field.picture == "🪀" && field.ask == nil)
-        #expect(field.note == "Suggested from the name. Tap it to change.")
+        #expect(field.note?.words == "Suggested from the name. Tap it to change.")
 
         // The same name isn't asked about twice: not with another space, and not on leaving.
         type(" ", into: &field, after: "Zorp ")
@@ -120,12 +121,12 @@ import Testing
         type("Zorp ", into: &field)
         field.answered(nil, to: try #require(field.ask))
         #expect(field.picture == nil && field.ask == nil && field.isSuggesting)
-        #expect(field.note == "No picture matches this name. Tap to choose one.")
+        #expect(field.note?.words == "No picture matches this name. Tap to choose one.")
         #expect(field.saved(as: "Zorp").picture == nil)
         // It still follows the name.
         type("read ", into: &field, after: "Zorp ")
         #expect(field.picture == "📖")
-        #expect(field.note == "Suggested from the name. Tap it to change.")
+        #expect(field.note?.words == "Suggested from the name. Tap it to change.")
     }
 
     /// Two pictures fit, so with no answer the first of them is the one, in the place and in what's saved before there is
@@ -142,7 +143,7 @@ import Testing
 
         field.answered(nil, to: ask)
         #expect(field.picture == first && field.isSuggesting)
-        #expect(field.note == "Suggested from the name. Tap it to change.")
+        #expect(field.note?.words == "Suggested from the name. Tap it to change.")
         #expect(field.saved(as: name).picture == first)
 
         // The tie was that name's. Another that finds nothing gets nothing.
@@ -158,7 +159,7 @@ import Testing
         #expect(field.ask != nil)
         type("January ", into: &field, after: "Dry ")
         #expect(field.picture == nil && field.ask == nil && field.isSuggesting)
-        #expect(field.note == "No picture matches this name. Tap to choose one.")
+        #expect(field.note?.words == "No picture matches this name. Tap to choose one.")
 
         var wine = PictureField()
         type("Wine ", into: &wine)
@@ -225,7 +226,7 @@ import Testing
         type("Water the plants ", into: &field)
         field.placeTapped()
         #expect(field.choices == ["🪴", "💧", "🌿", "☀️"])
-        #expect(field.note == nil && !field.offersSuggestAgain)
+        #expect(field.note == nil)
         field.placeTapped()
         #expect(field.choices == nil)
         // Looking isn't choosing.
@@ -237,7 +238,7 @@ import Testing
         var field = PictureField(name: "Water the plants", picture: "🎸")
         field.placeTapped()
         #expect(field.choices == ["🎸", "🪴", "💧", "🌿"])
-        #expect(!field.offersSuggestAgain)
+        #expect(field.note?.offersSuggestAgain != true)
         // Typing makes them out of date.
         _ = field.nameChanged(to: "Water the plant")
         #expect(field.choices == nil)
@@ -264,7 +265,7 @@ import Testing
         if let choice { field.choose(choice) } else { field.chooseNone() }
         #expect(field.picture == choice && !field.isSuggesting)
         #expect(field.choices == nil && field.ask == nil)
-        #expect(field.offersSuggestAgain)
+        #expect(field.note?.offersSuggestAgain == true)
         #expect(field.isNoneChosen == (choice == nil))
 
         // Neither what was asked before nor a new name changes it.
@@ -292,7 +293,7 @@ import Testing
     @Test func suggestAgainFollowsTheNameAgain() throws {
         var field = PictureField(name: "Read", picture: "🎸")
         field.suggestAgain()
-        #expect(field.picture == "📖" && field.isSuggesting && !field.offersSuggestAgain)
+        #expect(field.picture == "📖" && field.isSuggesting && field.note?.offersSuggestAgain != true)
         type(" the news ", into: &field, after: "Read")
         #expect(field.picture == "📰")
 
@@ -311,7 +312,7 @@ import Testing
         empty.choose("🎸")
         empty.suggestAgain()
         #expect(empty.picture == nil && empty.ask == nil)
-        #expect(empty.note == "A picture is suggested from the name.")
+        #expect(empty.note?.words == "A picture is suggested from the name.")
     }
 
     // MARK: - An emoji at the start of the name
@@ -325,7 +326,7 @@ import Testing
         var field = PictureField()
         let first = names(typing: ["🎸", "R", "Re", "Read "], into: &field)
         #expect(first == ["", "R", "Re", "Read "])
-        #expect(field.picture == "🎸" && !field.isSuggesting && field.offersSuggestAgain)
+        #expect(field.picture == "🎸" && !field.isSuggesting && field.note?.offersSuggestAgain == true)
 
         // Before a name that's there already, in a saved habit too, and pasted with one.
         var saved = PictureField(name: "Read", picture: "📖")

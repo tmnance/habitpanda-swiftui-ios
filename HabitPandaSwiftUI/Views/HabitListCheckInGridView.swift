@@ -29,19 +29,17 @@ struct HabitListCheckInGridView: View {
     }
 
     var body: some View {
-        let metrics = GridMetrics(dynamicTypeSize)
-        ZStack(alignment: .topLeading) {
+        let drawn = GridMetrics(dynamicTypeSize)
+        Group {
             if habits.isEmpty {
                 NoHabitsYet { isAddHabitViewPresented = true }
             } else {
                 GeometryReader { geometry in
+                    let metrics = drawn.filling(geometry.size.width)
                     ScrollViewReader { proxy in
                         ScrollView([.horizontal, .vertical]) {
-                            LazyVStack(
-                                alignment: .leading,
-                                spacing: 0,
-                                pinnedViews: [.sectionHeaders]
-                            ) {
+                            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                                RoomAboveGrid(width: CGFloat(days.count) * metrics.cellWidth)
                                 Section {
                                     ForEach(habits) { habit in
                                         HabitGridRow(
@@ -50,6 +48,7 @@ struct HabitListCheckInGridView: View {
                                             days: days,
                                             openDayOffset: openDayOffset(of: habit),
                                             metrics: metrics,
+                                            isCloser: GridMetrics.isCloser(habitCount: habits.count),
                                             visibleWidth: geometry.size.width,
                                             effect: grid.effect(on: habit),
                                             grid: grid
@@ -57,17 +56,31 @@ struct HabitListCheckInGridView: View {
                                     }
                                 } header: {
                                     HabitGridHeader(
-                                        days: days, metrics: metrics, openDayOffset: grid.openDay?.day.offset)
+                                        days: days, metrics: metrics, openDayOffset: grid.openDay?.day.offset
+                                    )
+                                    .overlay(alignment: .top) { GridRowDivider() }
                                 }
                             }
-                            // Once, behind every row, so they run through each habit's line. They end with the
-                            // last habit, and the grid's own color is below it.
+                            // Once, behind every row, so they run through each habit's line. They end with the last
+                            // habit, and the sky's foot is below it.
                             .background(alignment: .topLeading) {
                                 GridColumnFills(days: days, metrics: metrics)
+                                    .padding(.top, RoomAboveGrid.height)
+                            }
+                            // Past the grid's sides too, so a pull past its first day or today shows no sky there.
+                            .background {
+                                Rectangle()
+                                    .fill(.grid)
+                                    .padding(.horizontal, -geometry.size.width)
+                                    .padding(.top, RoomAboveGrid.height)
                             }
                             .frame(minHeight: geometry.size.height, alignment: .top)
                             .id("checkInGrid")
                         }
+                        // Habits scrolled under the dates don't show in the sky above them. It never changes: an update
+                        // to what holds a scroll view, while it settles, leaves the grid wherever it was.
+                        .scrollEdgeEffectHidden(for: .top)
+                        .clipShape(BelowTheTopBar())
                         .onAppear {
                             // grid should initially appear scrolled all the way to the right to show the current date
                             if isFirstLoad {
@@ -104,30 +117,28 @@ struct HabitListCheckInGridView: View {
                 // A new day moves the columns along.
                 .onChange(of: days) { load() }
                 .onReminderAnswered(perform: load)
-
-                // mask out any content showing above the frozen header when scrolling
-                Rectangle()
-                    .foregroundStyle(.grid)
-                    .frame(height: 200)
-                    .frame(maxWidth: .infinity)
-                    .offset(x: 0, y: -200)
             }
         }
-        .scrollEdgeEffectStyle(.hard, for: .top)
         // Clear of today's column, so a check-in's toast doesn't cover the next one to tap.
-        .toastView(toast: $grid.toast, trailingClearance: metrics.cellWidth)
-        .background(.grid)
-        // The navigation title names the screen for VoiceOver; the title item draws it, in the app's rounded type.
-        .navigationTitle("HabitPanda 🐼")
+        .toastView(toast: $grid.toast, trailingClearance: drawn.cellWidth)
+        .skyBackground(.allHabits, isOpen: habits.isEmpty)
+        // The navigation title names the screen for VoiceOver; the title item draws it, with the panda's face.
+        .navigationTitle("HabitPanda")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .title) {
-                Text("HabitPanda 🐼")
-                    .font(.headline)
+                HStack(spacing: 5) {
+                    Text("HabitPanda")
+                        .titleStyle(.bar)
+                        .foregroundStyle(.text)
+                    Panda(.face, width: 22)
+                }
+                .padding(.leading, titleInset)
             }
             if !habits.isEmpty {
                 ToolbarItem(placement: .subtitle) {
                     LeftToday(report: grid.report)
+                        .padding(.leading, titleInset)
                 }
             }
             ToolbarItem(placement: .topBarLeading) {
@@ -165,6 +176,11 @@ struct HabitListCheckInGridView: View {
         }
     }
 
+    /// Room before the title and the words under it. The iPhone centers them in the top bar at the default text size, and
+    /// puts them beside Settings at a larger one, where the morning's sun and the evening's moon are: they start after
+    /// it, since light words can't be read across it in dark.
+    private var titleInset: CGFloat { dynamicTypeSize > .large ? 26 : 0 }
+
     private func load() {
         grid.load(habits: habits, days: days, context: modelContext)
     }
@@ -185,6 +201,39 @@ private struct DayCloser: ViewModifier {
     }
 }
 
+/// The room between the top bar and the grid, where the sky shows and the panda rests on today: on the grid's top edge, at
+/// its right, so it goes with today's column as the days scroll sideways. As the habits scroll, the dates rise over the
+/// panda, which stays where it is behind them, and the room has folded away once they reach the top bar.
+private struct RoomAboveGrid: View {
+    /// It doesn't grow with the text.
+    nonisolated static let height: CGFloat = 32
+
+    let width: CGFloat
+
+    var body: some View {
+        Color.clear
+            .frame(width: width, height: Self.height)
+            .overlay(alignment: .bottomTrailing) {
+                Panda(.resting, width: 68)
+                    // Its paws are behind the line along the grid's top, and its bird is clear of the top bar.
+                    .offset(y: 1)
+                    .visualEffect { content, proxy in
+                        // How far the top bar's edge is below the room's top, from the panda's own top.
+                        let rest = proxy.size.height - Self.height
+                        let scrolled = (proxy.bounds(of: .scrollView)?.minY ?? rest) - rest
+                        return content.offset(y: max(scrolled, 0))
+                    }
+            }
+    }
+}
+
+/// Everything from a view's top edge down, past the foot of the screen, and past its sides.
+nonisolated private struct BelowTheTopBar: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - 100, y: rect.minY, width: rect.width + 200, height: rect.height + 200))
+    }
+}
+
 /// How many habits are left today, under the title, until the grid has loaded.
 private struct LeftToday: View {
     let report: GridReport
@@ -192,9 +241,9 @@ private struct LeftToday: View {
     var body: some View {
         if report.dayCount > 0 {
             Text(report.leftToday == 0 ? "All done today" : "\(report.leftToday) left today")
-                .font(.caption)
+                .font(.footnote)
                 .monospacedDigit()
-                .foregroundStyle(.smallText)
+                .foregroundStyle(.skySmallText)
         }
     }
 }

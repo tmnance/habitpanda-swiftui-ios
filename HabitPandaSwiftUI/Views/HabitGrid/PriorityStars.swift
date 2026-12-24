@@ -21,9 +21,9 @@ nonisolated struct PriorityEffect: Equatable {
 }
 
 /// A day's mark, with its stars on a day the habit is or was one of its priorities: three in an arc over the shoulder of
-/// today's ring, hollow until the day has its answer, or one in gray on a past day. The grid, a habit's recent days,
-/// Current Focus, and today on details draw it. The stars take no room: they're drawn around the mark, in a box the size
-/// of a grid cell.
+/// today's ring, hollow until the day has its answer, or one in gray on a past day. The grid, a habit's recent days and
+/// its month, Current Focus, and today on details draw it. The stars take no room: they're drawn over the mark's edge, in
+/// a box the size of a grid cell.
 struct HabitDayMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -31,8 +31,12 @@ struct HabitDayMark: View {
     /// Drawn as today is, as in `HabitGridMark`.
     let asToday: Bool
     let priority: GridReport.Priority?
+    /// What today's ring says while the day is open: `GridReport.Row.ring(_:)`. Without it an open day's ring is empty.
+    let ring: TodayRing?
+    /// Whether the day's mood is too low to count, so its face is gray: `GridReport.Row.isLowMood(_:)`.
+    let isLowMood: Bool
     /// What the stars just did, if it's to play here.
-    var effect: PriorityEffect?
+    let effect: PriorityEffect?
     let metrics: GridMetrics
 
     var body: some View {
@@ -48,7 +52,7 @@ struct HabitDayMark: View {
         } else if priority != nil {
             mark(StarMotion(nil, at: StarMotion.length, reduceMotion: reduceMotion))
         } else {
-            HabitGridMark(cell: cell, asToday: false, metrics: metrics)
+            HabitGridMark(cell: cell, asToday: false, isLowMood: isLowMood, metrics: metrics)
         }
     }
 
@@ -57,7 +61,7 @@ struct HabitDayMark: View {
             // The stars have their place beside a mark that's nothing, as before the first check-in.
             Color.clear
                 .frame(width: metrics.disc, height: metrics.disc)
-            HabitGridMark(cell: cell, asToday: asToday, metrics: metrics)
+            HabitGridMark(cell: cell, asToday: asToday, ring: ring, isLowMood: isLowMood, metrics: metrics)
                 .scaleEffect(motion.markScale)
         }
         .overlay {
@@ -89,11 +93,11 @@ private struct PriorityStars: View {
         Group {
             switch priority {
             case .toDo:
-                stars.stroke(.priorityEdge, style: line(scale))
+                stars.stroke(.priorityEdge, style: line(1.4 * scale))
             case .answered:
-                stars.fill(.priority).stroke(.priorityEdge, style: line(0.75 * scale))
+                stars.fill(.priority).stroke(.priorityEdge, style: line(1.1 * scale))
             case .past:
-                stars.fill(.pastPriority).stroke(.pastPriority, style: line(0.9 * scale))
+                stars.fill(.pastPriority)
             }
         }
         .opacity(motion.starsOpacity)
@@ -102,7 +106,7 @@ private struct PriorityStars: View {
     }
 
     private var stars: Stars {
-        Stars(places: priority == .past ? [metrics.stars[1]] : metrics.stars, motion: motion)
+        Stars(places: priority == .past ? [metrics.pastStar] : metrics.stars, motion: motion)
     }
 
     private func line(_ width: CGFloat) -> StrokeStyle {
@@ -118,26 +122,29 @@ nonisolated struct StarPlace: Equatable {
 }
 
 extension GridMetrics {
-    /// The three, around the ring from its side to its top, as drawn in a cell 50 by 44 at the default text size. The
-    /// middle one is the largest, and is the one a past day keeps.
+    /// The three, from the ring's side to its top, over its line, as drawn around a ring 32 across in a cell 44 high. The
+    /// middle one is the largest.
     private static let drawnStars = [
-        StarPlace(x: -19.8, y: -1, radius: 3.5), StarPlace(x: -15.7, y: -11.6, radius: 4.5),
-        StarPlace(x: -6.8, y: -17.5, radius: 3.5),
+        StarPlace(x: -20.6, y: -2.9, radius: 4.3), StarPlace(x: -16, y: -13.3, radius: 5.9),
+        StarPlace(x: -5.4, y: -16.7, radius: 4.3),
     ]
 
-    /// How much larger than drawn a star is at this text size.
-    var starScale: CGFloat { min(cellWidth / 50, cellHeight / 44) }
+    /// How much larger than drawn today's stars are: they grow with the ring, and keep to their column, which in a month
+    /// doesn't grow with the text.
+    var starScale: CGFloat { min(disc / 32, cellWidth / 50) }
 
-    /// The stars at this text size, spread as the cell is. The ring grows faster than the cell's height, so a star that
-    /// would touch it moves sideways, clear of it.
+    /// Today's stars at this text size. The ring grows faster than its cell's height, which holds how high they reach.
     var stars: [StarPlace] {
         Self.drawnStars.map { star in
-            let radius = star.radius * starScale
-            let y = star.y * cellHeight / 44
-            let clear = disc / 2 + radius + starScale
-            let x = min(star.x * cellWidth / 50, -(max(clear * clear - y * y, 0)).squareRoot())
-            return StarPlace(x: x, y: y, radius: radius)
+            StarPlace(
+                x: star.x * starScale, y: star.y * min(starScale, cellHeight / 44), radius: star.radius * starScale)
         }
+    }
+
+    /// The one star a past day keeps, up and to the left of its mark. It grows with the cell.
+    var pastStar: StarPlace {
+        let scale = min(cellWidth / 50, cellHeight / 44)
+        return StarPlace(x: -16 * scale, y: -14 * scale, radius: 4.1 * scale)
     }
 }
 
@@ -272,13 +279,13 @@ nonisolated private struct Sparks: Shape {
 }
 
 nonisolated extension Path {
-    /// Five points, one of them up, with the inner corners half as far out.
+    /// Five points, one of them up, with the inner corners a little under half as far out.
     fileprivate mutating func addStar(at middle: CGPoint, radius: CGFloat, turn: Angle) {
         guard radius > 0 else { return }
         addLines(
             (0..<10).map { corner in
                 let angle = turn.radians - .pi / 2 + Double(corner) * .pi / 5
-                let reach = corner.isMultiple(of: 2) ? radius : radius / 2
+                let reach = corner.isMultiple(of: 2) ? radius : radius * 0.47
                 return CGPoint(x: middle.x + reach * cos(angle), y: middle.y + reach * sin(angle))
             })
         closeSubpath()
@@ -299,29 +306,62 @@ nonisolated extension Path {
     }
 }
 
-#Preview("A priority's stars") {
-    let cells: [(GridReport.Cell, GridReport.Priority)] = [
-        (.empty, .toDo), (.done(1), .answered), (.done(2), .answered), (.grade("B"), .answered),
-        (.mood("🙂"), .answered),
-        (.missed(1), .answered), (.dayOff, .answered),
+#Preview("The marks, and a priority's stars") {
+    MarksPreview()
+}
+
+#Preview("The same, in dark") {
+    MarksPreview()
+        .preferredColorScheme(.dark)
+}
+
+private struct MarksPreview: View {
+    private let today: [(tap: TapOnToday, cell: GridReport.Cell, priority: GridReport.Priority?)] = [
+        (.doneOrNot, .empty, .toDo), (.addsUp(share: 2), .empty, nil), (.addsUp(share: 2), .done(1), .answered),
+        (.addsUp(share: 2), .done(2), nil), (.grade, .empty, .toDo), (.grade, .grade("B"), .answered),
+        (.mood, .beforeStart, nil), (.mood, .mood("🙂"), .answered), (.passOrFail, .missed(1), nil),
+        (.number(unit: "minutes"), .empty, .toDo), (.number(unit: "pages"), .empty, nil),
+        (.number(unit: "pages"), .number(12000, unit: "pages"), .answered), (.doneOrNot, .dayOff, .toDo),
     ]
-    VStack(spacing: 20) {
-        ForEach([DynamicTypeSize.large, .xxxLarge, .accessibility5], id: \.self) { size in
-            let metrics = GridMetrics(size)
-            ScrollView(.horizontal) {
-                HStack(spacing: 0) {
-                    ForEach(cells.indices, id: \.self) { index in
-                        HabitDayMark(cell: cells[index].0, asToday: true, priority: cells[index].1, metrics: metrics)
-                            .frame(width: metrics.cellWidth, height: metrics.cellHeight)
-                            .background(.todayColumn)
+    private let past: [GridReport.Cell] = [
+        .done(1), .done(2), .missed(1), .grade("C"), .mood("😄"), .mood("🙂"), .mood("😐"), .mood("😟"), .mood("😢"),
+        .number(7.5, unit: nil), .dayOff, .empty,
+    ]
+
+    var body: some View {
+        ScrollView([.horizontal, .vertical]) {
+            VStack(alignment: .leading, spacing: 20) {
+                ForEach([DynamicTypeSize.large, .xxxLarge, .accessibility5], id: \.self) { size in
+                    let metrics = GridMetrics(size)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 0) {
+                            ForEach(today.indices, id: \.self) { index in
+                                let day = today[index]
+                                HabitDayMark(
+                                    cell: day.cell, asToday: true, priority: day.priority,
+                                    ring: TodayRing(day.tap, cell: day.cell), isLowMood: false, effect: nil,
+                                    metrics: metrics
+                                )
+                                .frame(width: metrics.cellWidth, height: metrics.cellHeight)
+                                .background(.todayColumn)
+                            }
+                        }
+                        HStack(spacing: 0) {
+                            ForEach(past.indices, id: \.self) { index in
+                                HabitDayMark(
+                                    cell: past[index], asToday: false, priority: index < 6 ? .past : nil, ring: nil,
+                                    isLowMood: past[index] == .mood("😟") || past[index] == .mood("😢"), effect: nil,
+                                    metrics: metrics
+                                )
+                                .frame(width: metrics.cellWidth, height: metrics.cellHeight)
+                            }
+                        }
                     }
-                    HabitDayMark(cell: .done(1), asToday: false, priority: .past, metrics: metrics)
-                        .frame(width: metrics.cellWidth, height: metrics.cellHeight)
+                    .dynamicTypeSize(size)
                 }
             }
-            .dynamicTypeSize(size)
         }
+        .background(.grid)
+        .fontDesign(.rounded)
     }
-    .background(.grid)
-    .fontDesign(.rounded)
 }

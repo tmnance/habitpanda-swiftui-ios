@@ -83,7 +83,7 @@ import Testing
         let graded = makeHabit(.letterGrade)
         #expect(try status(graded) == TodayStatus.expected("Nothing yet today", buttons: .values))
         store.makeCheckIn(for: graded, on: today.date, type: .letterGrade, value: "B")
-        #expect(try status(graded) == TodayStatus.expected("B today", answer: "B", buttons: .values))
+        #expect(try status(graded) == TodayStatus.expected("Graded B today", answer: "B", buttons: .values))
 
         let mood = makeHabit(.sentimentEmoji)
         store.makeCheckIn(for: mood, on: today.date, type: .sentimentEmoji, value: "🙂")
@@ -98,7 +98,8 @@ import Testing
         #expect(
             try status(graded)
                 == TodayStatus.expected(
-                    "C today", why: "Saved. B or better counts toward the target.", answer: "C", buttons: .values))
+                    "Graded C today", why: "Saved. B or better counts toward the target.", answer: "C", buttons: .values
+                ))
         today.valueRaw = "B"
         #expect(try status(graded).why == nil)
 

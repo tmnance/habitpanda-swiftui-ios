@@ -29,6 +29,8 @@ struct HabitDetailsRecentDays: View {
                         HabitGridCell(
                             cell: row.cell(day.offset), priority: row.priority(day.offset),
                             isNotStarted: row.isNotStarted(day.offset), day: day,
+                            ring: day.isToday ? row.ring(day.offset) : nil, isLowMood: row.isLowMood(day.offset),
+                            tapHint: day.isToday ? row.tapHint(day.offset) : nil,
                             isOpen: day.offset == openDayOffset, effect: day.isToday ? effect : nil,
                             metrics: metrics, habit: habit, habitName: name, grid: grid)
                     }

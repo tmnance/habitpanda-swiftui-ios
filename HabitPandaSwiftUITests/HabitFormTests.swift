@@ -38,6 +38,43 @@ import Testing
         #expect(form.missing == "Needs a day")
     }
 
+    // MARK: - When a new one starts
+
+    /// When a new habit starts, on a day of the week of Sunday, March 8, 2026.
+    func startWords(_ form: HabitForm, on day: DayOfWeek.Day) -> String? {
+        form.startWords(today: Calendar.newYork.day(2026, 3, 8 + day.rawValue), calendar: .newYork)
+    }
+
+    @Test func aNewHabitStartsTodayOrOnTheNextOfItsDays() {
+        var form = HabitForm()
+        #expect(startWords(form, on: .wed) == nil)
+        form.values.name = "Meditate"
+        #expect(startWords(form, on: .wed) == "Save it, and it starts today.")
+        form.values.days = [.mon, .fri]
+        #expect(startWords(form, on: .fri) == "Save it, and it starts today.")
+        #expect(startWords(form, on: .wed) == "Save it, and it starts Friday.")
+        // Over the end of the week.
+        #expect(startWords(form, on: .sat) == "Save it, and it starts Monday.")
+        form.values.days = []
+        #expect(startWords(form, on: .wed) == nil)
+    }
+
+    /// The weekday is the one where the phone is: late on a Wednesday in New York it's already Thursday in Tokyo.
+    @Test func todaysWeekdayIsTheCalendars() throws {
+        var form = HabitForm()
+        form.values.name = "Meditate"
+        form.values.days = [.wed]
+        let late = Calendar.newYork.day(2026, 3, 11).addingTimeInterval(22 * 60 * 60)
+        #expect(form.startWords(today: late, calendar: .newYork) == "Save it, and it starts today.")
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        #expect(form.startWords(today: late, calendar: tokyo) == "Save it, and it starts Wednesday.")
+    }
+
+    @Test func aSavedHabitHasNoStartToSay() {
+        #expect(startWords(HabitForm(habit: makeHabit()), on: .wed) == nil)
+    }
+
     // MARK: - Whether leaving loses anything
 
     @Test func aFormIsChangedOnlyWhileItDiffersFromWhatItOpenedWith() {
@@ -182,6 +219,39 @@ import Testing
         _ = type("")
         _ = type("🎸")
         #expect(form.missing == "Needs a name")
+    }
+
+    /// The caret is where the typing goes on, though the field is given another name than was typed.
+    @Test(arguments: [
+        // An emoji typed at the start, before a name, after spaces, and alone.
+        ("Guitar", "🎹Guitar", "", "Guitar"),
+        ("Guitar", "🎹 Guitar", "", "Guitar"),
+        ("", "🎹", "", ""),
+        // Chosen above the keyboard, in place of the word it's for.
+        ("Guitar", "🎸", "", ""),
+        // Pasted at the start, and over the first word.
+        ("the plants", "🪴 Water the plants", "Water ", "the plants"),
+        ("Water the plants", "🪴 Soak the plants", "Soak", " the plants"),
+        // What was left alone reaches into the space that went with the emoji.
+        ("A guitar", "🎸 guitar", "", "guitar"),
+        // One that comes to the start when what was before it is deleted.
+        ("My 🎸 guitar", "🎸 guitar", "", "guitar"),
+        // Words that end as what follows them does.
+        ("na", "🍌nana", "na", "na"),
+        // Return, and lines pasted in the middle.
+        ("Water plants", "Water \nplants", "Water ", "plants"),
+        ("Water plants", "Water the\nbig plants", "Water the big", " plants"),
+    ])
+    func theCaretStaysWhereTheTypingIs(before: String, typed: String, upTo: String, after: String) {
+        var form = HabitForm()
+        form.values.name = before
+        _ = form.nameChanged(from: "")
+        form.values.name = typed
+        _ = form.nameChanged(from: before)
+        let name = form.values.name
+        #expect(name == upTo + after)
+        let caret = HabitForm.caret(in: name, typing: typed, over: before)
+        #expect(name[..<caret] == upTo && name[caret...] == after)
     }
 
     // MARK: - The words

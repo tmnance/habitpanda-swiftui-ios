@@ -6,24 +6,34 @@ import SwiftUI
 /// It's one opaque canvas, drawn again only when one of these values, the theme, or its size changes. Everything in
 /// front of it, such as the grid as it scrolls, moves over the finished picture.
 ///
-/// It was drawn 402 by 874. On another width the land and the mist stretch across, and what stands in the sky or on
-/// the land (the sun, clouds, stars, and trees) keeps its size and moves with them. Heights are never stretched: the
-/// upper sky hangs from the horizon, the hills lie along the foot, and the page's color between them takes up the
-/// difference.
+/// It was drawn 402 by 874, with a top bar that ends 116 down. On another width the land and the mist stretch across,
+/// and what stands in the sky or on the land (the sun, clouds, stars, and trees) keeps its size and moves with them.
+/// Heights are never stretched: the upper sky hangs from the horizon, with the stars and birds from the top bar, the
+/// hills lie along the foot, and the page's color between them takes up the difference.
 struct SkyDrawing: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let hour: SkyHour
     let screen: SkyScreen
     /// How far down the drawing the horizon is.
     let horizon: CGFloat
+    /// How far down the drawing the top bar ends.
+    let barBottom: CGFloat
+    /// Whether nothing stands on the horizon, no grid and no card. The land then goes on down from the tree line into
+    /// mist, over the clouds and stars there, which would otherwise be cut by its edge.
+    var isOpen = false
 
     var body: some View {
         let colors = SkyColors.colors(of: hour, in: colorScheme)
         let isDark = colorScheme == .dark
+        let showsBirds = screen.showsBirds(at: dynamicTypeSize)
         Canvas(opaque: true) { context, size in
-            SkyPainter(hour: hour, screen: screen, colors: colors, isDark: isDark, horizon: horizon, size: size)
-                .paint(context)
+            SkyPainter(
+                hour: hour, screen: screen, colors: colors, isDark: isDark, horizon: horizon, barBottom: barBottom,
+                isOpen: isOpen, showsBirds: showsBirds, size: size
+            )
+            .paint(context)
         }
     }
 }
@@ -34,6 +44,9 @@ private struct SkyPainter {
     let colors: SkyColors
     let isDark: Bool
     let horizon: CGFloat
+    let barBottom: CGFloat
+    let isOpen: Bool
+    let showsBirds: Bool
     let size: CGSize
 
     /// How much wider the drawing is than the one its shapes are for.
@@ -41,8 +54,11 @@ private struct SkyPainter {
     /// Where the strip with the peaks starts, whose bottom is the horizon.
     private var peaksTop: CGFloat { horizon - SkyShapes.horizonHeight }
     private var footTop: CGFloat { size.height - SkyShapes.footHeight }
-    /// Where the top of the sky is. It's drawn from there, and past it when the horizon is farther down than usual.
+    /// The top of the drawing, for what hangs from the horizon.
     private var skyTop: CGFloat { horizon - screen.drawnHorizon }
+    /// The same for what hangs from the top bar, which a horizon farther down doesn't move. The sky's colors start here
+    /// too, and stretch down to the horizon: its top is too dark in the evening for the small words of a tall name.
+    private var barTop: CGFloat { barBottom - SkyScreen.drawnBarBottom }
 
     private var sun: CGPoint {
         let sun = screen.sun(at: hour)
@@ -58,15 +74,22 @@ private struct SkyPainter {
         if screen.showsSun {
             paintSun(context)
         }
-        switch hour {
-        case .morning: paintMorningClouds(context)
-        case .afternoon: paintAfternoonClouds(context)
-        case .evening: paintStars(context)
+        var aloft = context
+        if isOpen {
+            aloft.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: horizon)))
         }
-        if screen.showsBirds, let bird = colors.bird {
+        switch hour {
+        case .morning: paintMorningClouds(aloft)
+        case .afternoon: paintAfternoonClouds(aloft)
+        case .evening: paintStars(aloft)
+        }
+        if showsBirds, let bird = colors.bird {
             paintBirds(bird, context)
         }
         paintPeaks(context)
+        if isOpen {
+            paintLandInMist(context)
+        }
         paintLowPeaks(context)
         paintHills(context)
     }
@@ -83,7 +106,7 @@ private struct SkyPainter {
         ])
         context.fill(
             everything,
-            with: .linearGradient(sky, startPoint: CGPoint(x: 0, y: skyTop), endPoint: CGPoint(x: 0, y: skyTop + 520)))
+            with: .linearGradient(sky, startPoint: CGPoint(x: 0, y: barTop), endPoint: CGPoint(x: 0, y: skyTop + 520)))
 
         // A breath of the horizon's color again, low on the page and behind the hills.
         let breath = Color.page.mix(with: colors.low, by: isDark ? 0.8 : 0.9, in: .device)
@@ -118,12 +141,12 @@ private struct SkyPainter {
             fill(circle(at: sun, radius: radii.inner), colors.halo, isDark ? 0.6 : 0.8, in: context)
             fill(circle(at: sun, radius: radii.sun), colors.sun, in: context)
         case .evening:
-            fill(circle(at: sun, radius: 27), colors.halo, isDark ? 0.55 : 0.6, in: context)
+            fill(circle(at: sun, radius: SkyShapes.moonHalo), colors.halo, isDark ? 0.55 : 0.6, in: context)
             fill(SkyShapes.moon.offsetBy(dx: sun.x, dy: sun.y), colors.sun, in: context)
         }
     }
 
-    // MARK: - Clouds, stars, and birds, hung from the top
+    // MARK: - Clouds, stars, and birds, hung from the horizon or the top bar
 
     private func paintMorningClouds(_ context: GraphicsContext) {
         band(x: -30, y: 88, width: 190, height: 10, colors.litClouds[0], in: context)
@@ -146,23 +169,18 @@ private struct SkyPainter {
     }
 
     private func paintStars(_ context: GraphicsContext) {
-        let stars: [(x: CGFloat, y: CGFloat, radius: CGFloat)] = [
-            (28, 70, 1.1), (58, 24, 0.9), (92, 112, 1.2), (118, 58, 0.8), (150, 142, 1), (176, 96, 0.7),
-            (226, 64, 1.1), (262, 120, 0.8), (284, 30, 1), (318, 86, 1.2), (352, 148, 0.9), (376, 56, 1),
-            (386, 118, 0.7), (206, 168, 0.9), (44, 176, 0.8), (332, 190, 1),
-        ]
-        for star in stars {
-            fill(
-                circle(at: CGPoint(x: star.x * stretch, y: skyTop + star.y), radius: star.radius),
-                isDark ? SkyColors.darkStar : SkyColors.lightStar, in: context)
-        }
-        let twinkles: [(x: CGFloat, y: CGFloat, scale: CGFloat, darkOpacity: Double)] = [
-            (306, 44, 1, 0.9), (136, 92, 0.7, 0.8), (238, 176, 0.8, 0.7),
-        ]
-        for star in twinkles {
-            fill(
-                stand(SkyShapes.twinkle, x: star.x, y: skyTop + star.y, scale: star.scale),
-                isDark ? SkyColors.darkTwinkle : SkyColors.lightTwinkle, isDark ? star.darkOpacity : 1, in: context)
+        for star in SkyStar.onScreen(screen) {
+            let y = barTop + star.y
+            switch star.kind {
+            case .dot(let radius):
+                fill(
+                    circle(at: CGPoint(x: star.x * stretch, y: y), radius: radius),
+                    isDark ? SkyColors.darkStar : SkyColors.lightStar, in: context)
+            case .fourPoints(let scale, let opacity):
+                fill(
+                    stand(SkyShapes.twinkle, x: star.x, y: y, scale: scale),
+                    isDark ? SkyColors.darkTwinkle : SkyColors.lightTwinkle, isDark ? opacity : 1, in: context)
+            }
         }
         band(x: -20, y: 126, width: 170, height: 9, colors.cloud, colors.cloudOpacity * 0.8, in: context)
         band(x: 40, y: 138, width: 150, height: 7, colors.cloudShade, colors.cloudShadeOpacity * 0.7, in: context)
@@ -175,7 +193,7 @@ private struct SkyPainter {
         let birds: [(x: CGFloat, y: CGFloat, scale: CGFloat)] = [(188, 76, 0.9), (206, 85, 0.65)]
         for bird in birds {
             context.stroke(
-                stand(SkyShapes.bird, x: bird.x, y: skyTop + bird.y, scale: bird.scale), with: .color(color),
+                stand(SkyShapes.bird, x: bird.x, y: barTop + bird.y, scale: bird.scale), with: .color(color),
                 style: StrokeStyle(lineWidth: 1.5 * bird.scale, lineCap: .round, lineJoin: .round))
         }
     }
@@ -217,6 +235,19 @@ private struct SkyPainter {
                 in: context)
         }
         fill(land(SkyShapes.treeLine, top: peaksTop), colors.treeLine, in: context)
+    }
+
+    /// The land in front of the tree line, which is lost in mist before any words.
+    private func paintLandInMist(_ context: GraphicsContext) {
+        let land = CGRect(x: 0, y: horizon, width: size.width, height: 90)
+        context.fill(
+            Path(land),
+            with: .linearGradient(
+                Gradient(stops: [
+                    .init(color: colors.treeLine, location: 0),
+                    .init(color: colors.treeLine.opacity(0.4), location: 0.4),
+                    .init(color: colors.treeLine.opacity(0), location: 1),
+                ]), startPoint: land.origin, endPoint: CGPoint(x: 0, y: land.maxY)))
     }
 
     /// The peaks behind the hills. In dark, where the page behind them is nearly black, they are fainter, so they

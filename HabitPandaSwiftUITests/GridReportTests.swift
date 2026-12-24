@@ -54,9 +54,55 @@ import Testing
     /// A habit added after the report was built is drawn as one with no check-ins until the next load.
     @Test func aHabitTheReportDoesNotKnowHasNotStarted() {
         let habit = store.makeHabit()
+        habit.picture = "🎯"
+        habit.checkInTypeRaw = CheckInType.letterGrade.rawValue
         let row = report([]).row(for: habit)
         #expect(row.day(0).isEmpty)
         #expect(row.isBeforeFirstCheckIn(6))
+        #expect(row.picture == "🎯")
+        #expect(row.isNew)
+        #expect(row.tap == .grade)
+    }
+
+    /// A row has its habit's picture, and "New" until the habit's first check-in, a day off among them, whether or not
+    /// that day still shows.
+    @Test func aRowHasItsPictureAndIsNewUntilItsFirstCheckIn() {
+        let water = store.makeHabit(name: "Drink water")
+        water.picture = "💧"
+        store.makeCheckIn(for: water, on: day(-40), type: .dayOff, value: nil)
+        let inbox = store.makeHabit(name: "Inbox zero")
+
+        let report = report([water, inbox])
+
+        #expect(report.row(for: water).picture == "💧")
+        #expect(!report.row(for: water).isNew)
+        #expect(report.row(for: inbox).picture == nil)
+        #expect(report.row(for: inbox).isNew)
+    }
+
+    /// A mood below the lowest the habit counts has a gray face, by the rule that leaves it out of the target. None has
+    /// one when any mood counts, and a grade too low to count looks as any other does.
+    @Test func aMoodTooLowToCountIsGray() {
+        let moods = ["😄", "🙂", "😐", "😟", "😢"]
+        let journal = store.makeHabit(name: "Journal")
+        journal.checkInTypeRaw = CheckInType.sentimentEmoji.rawValue
+        journal.lowestCounting = "😐"
+        let anyMood = store.makeHabit(name: "Any mood")
+        anyMood.checkInTypeRaw = CheckInType.sentimentEmoji.rawValue
+        for (offset, mood) in moods.enumerated() {
+            store.makeCheckIn(for: journal, on: day(offset), type: .sentimentEmoji, value: mood)
+            store.makeCheckIn(for: anyMood, on: day(offset), type: .sentimentEmoji, value: mood)
+        }
+        let graded = store.makeHabit(name: "Graded")
+        graded.checkInTypeRaw = CheckInType.letterGrade.rawValue
+        graded.lowestCounting = "B"
+        store.makeCheckIn(for: graded, on: day(0), type: .letterGrade, value: "F")
+
+        let report = report([journal, anyMood, graded])
+
+        #expect((0..<7).filter(report.row(for: journal).isLowMood) == [3, 4])
+        #expect((0..<7).filter(report.row(for: anyMood).isLowMood).isEmpty)
+        #expect((0..<7).filter(report.row(for: graded).isLowMood).isEmpty)
     }
 
     @Test func inactiveDaysAfterTheFirstCheckInAreDaysOff() {
@@ -204,6 +250,7 @@ import Testing
         #expect(GridReport.Cell.done(2).spoken(isToday: false) == "checked in 2 times")
         #expect(GridReport.Cell.missed(1).spoken(isToday: false) == "missed")
         #expect(GridReport.Cell.grade("B").spoken(isToday: false) == "rated B")
+        #expect(GridReport.Cell.mood("🙂").spoken(isToday: false) == "rated good")
         #expect(GridReport.Cell.mood("").spoken(isToday: false) == "checked in")
         #expect(GridReport.Cell.empty.spoken(isToday: false) == "not checked in")
     }
@@ -278,6 +325,14 @@ import Testing
         #expect(row.progress == 2)
         // With only 7 days shown, there's no week before.
         #expect(report([habit], days: 7, from: day(8)).row(for: habit).weekBefore == 0)
+    }
+
+    @Test func aMarkSaysHowManyTimesWhenItsMoreThanOne() {
+        #expect(GridReport.Cell.done(1).timesShown == nil)
+        #expect(GridReport.Cell.done(2).timesShown == 2)
+        #expect(GridReport.Cell.missed(1).timesShown == nil)
+        #expect(GridReport.Cell.missed(3).timesShown == 3)
+        #expect(GridReport.Cell.empty.timesShown == nil)
     }
 
     /// The grid's "left today" agrees with Current Focus: a habit is left when it's active today, nothing is recorded

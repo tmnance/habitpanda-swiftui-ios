@@ -6,16 +6,28 @@ struct StoreUnavailableView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("HabitPanda Can't Open Its Data", systemImage: "exclamationmark.triangle")
+            Label {
+                Text("HabitPanda Can't Open Its Data")
+                    .titleStyle(.message)
+                    .foregroundStyle(.text)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
+                    .foregroundStyle(.smallText)
+            }
         } description: {
             Text("Nothing was changed. Try again; if it keeps happening, check that the iPhone has free storage.")
+                .foregroundStyle(.smallText)
         } actions: {
             Button("Try Again", action: tryAgain)
                 .buttonStyle(.main)
+                // The system makes its actions small.
+                .controlSize(.regular)
         }
+        .background(.page)
     }
 }
 
 #Preview {
     StoreUnavailableView {}
+        .fontDesign(.rounded)
 }

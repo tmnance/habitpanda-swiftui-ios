@@ -36,8 +36,11 @@ import UIKit
         var body: some View {
             TabView(selection: $stage.showsTheSky) {
                 Tab("Sky", systemImage: "sun.max", value: true) {
-                    // Low enough that the corner is above where the sky starts to change color.
-                    Color.clear.skyBackground(.allHabits, horizon: 150, calendar: .newYork) { clock.now }
+                    Color.clear.skyBackground(.allHabits, calendar: .newYork) { clock.now }
+                        // A top bar, low enough that the corner is above where the sky starts to change color.
+                        .safeAreaInset(edge: .top, spacing: 0) {
+                            Color.clear.frame(height: SkyScreen.drawnBarBottom)
+                        }
                 }
                 Tab("Other", systemImage: "square", value: false) {
                     Color.black.ignoresSafeArea()

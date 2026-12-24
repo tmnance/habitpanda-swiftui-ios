@@ -14,6 +14,31 @@ struct CurrentFocusPlan {
         case done
     }
 
+    /// A time of day at the top of the screen, on the line through the day.
+    struct Stop: Equatable, Identifiable {
+        nonisolated enum Standing: Equatable {
+            /// Finished, by Finish Up. The clock has no part in it.
+            case finished
+            /// The one the walk through the day is at.
+            case here
+            case ahead
+        }
+
+        let id: PersistentIdentifier
+        let name: String
+        let emoji: String
+        let standing: Standing
+    }
+
+    /// What Finish Up leads to, which is said above it.
+    struct WhatsNext: Equatable {
+        /// The next time of day's emoji. Nil when finishing ends the day.
+        var emoji: String?
+        let title: String
+        /// The habits due then, under the title. Nil with none.
+        var habits: String?
+    }
+
     /// What Undo sets the last finished window to.
     enum Undo {
         case backTo(TimeWindow, on: Date)
@@ -27,6 +52,11 @@ struct CurrentFocusPlan {
     /// Where Finish Up goes: the window after the one shown today, or today's first after yesterday's. Nil when
     /// finishing ends the day.
     let next: TimeWindow?
+    /// The names of the habits due in `next` that aren't in the list already, in the habits' order.
+    private let dueNext: [String]
+    /// Today's times of day, in order, as the top of the screen shows them. None while wrapping up yesterday, since
+    /// today hasn't started, none on a day that has no times of day, and none with no habits. At most three.
+    let stops: [Stop]
     let today: Date
     let yesterday: Date
 
@@ -50,6 +80,14 @@ struct CurrentFocusPlan {
         let anythingFinishedToday = mostRecent.map { calendar.isDate($0.date, inSameDayAs: today) } ?? false
         canUndo = finishedToday != nil
 
+        /// The habits due in the window after the one shown, but for those shown already.
+        func due(in next: TimeWindow?, besides shown: [Habit]) -> [String] {
+            guard let next else { return [] }
+            let shown = Set(shown.map(\.persistentModelID))
+            return Self.openHabits(habits, in: [next], on: today, checkIns: checkIns, calendar: calendar)
+                .filter { !shown.contains($0.persistentModelID) }.map(\.name)
+        }
+
         // A check-in today, from the grid or a reminder, says yesterday is over as much as finishing a window does.
         let todayDay = Day(today, calendar: calendar)
         let hasCheckInToday = checkIns.contains { $0.day == todayDay }
@@ -63,20 +101,83 @@ struct CurrentFocusPlan {
             if let finishing = leftYesterday.last, !openYesterday.isEmpty {
                 focus = .wrapUpYesterday(finishing: finishing, habits: openYesterday)
                 next = Self.active(timeWindows, on: today, calendar: calendar).first
+                dueNext = due(in: next, besides: openYesterday)
+                stops = []
                 return
             }
         }
 
         let leftToday = Self.windows(timeWindows, on: today, after: finishedToday, calendar: calendar)
         if let current = leftToday.first {
-            focus = .window(
-                current,
-                habits: Self.openHabits(habits, in: [current], on: today, checkIns: checkIns, calendar: calendar))
+            let open = Self.openHabits(habits, in: [current], on: today, checkIns: checkIns, calendar: calendar)
+            focus = .window(current, habits: open)
             next = leftToday.dropFirst().first
+            dueNext = due(in: next, besides: open)
         } else {
             focus = .done
             next = nil
+            dueNext = []
         }
+        stops =
+            habits.isEmpty
+            ? []
+            : Self.stops(Self.active(timeWindows, on: today, calendar: calendar), left: leftToday.count)
+    }
+
+    // MARK: - What it says
+
+    /// The screen's name, for the top bar and VoiceOver: the time of day it's on, or yesterday.
+    var title: String {
+        switch focus {
+        case .wrapUpYesterday: "Yesterday"
+        case .window(let window, _): window.displayName
+        case .done: "Today"
+        }
+    }
+
+    /// What Finish Up leads to: the next time of day and what's due then, or the end of the day. Nil once every time of
+    /// day is finished.
+    var whatsNext: WhatsNext? {
+        guard window != nil else { return nil }
+        guard let next else { return WhatsNext(title: "Finish Up ends the day.") }
+        let isWithHabits = !dueNext.isEmpty
+        return WhatsNext(
+            emoji: next.displayEmoji, title: "\(next.displayName) is next\(isWithHabits ? ":" : ".")",
+            habits: isWithHabits ? Self.namingTwo(dueNext) : nil)
+    }
+
+    /// "Read and Journal", or with more than two, "Read, Journal, and 2 more".
+    static func namingTwo(_ names: [String]) -> String {
+        let more = names.count - 2
+        return (names.prefix(2) + (more > 0 ? ["\(more) more"] : [])).formatted(.list(type: .and))
+    }
+
+    /// "5 left", or "None left", under the screen's name.
+    static func count(_ left: Int) -> String {
+        left == 0 ? "None left" : "\(left) left"
+    }
+
+    /// The same under the stop the walk is at: "Now, 5 left".
+    static func countNow(_ left: Int) -> String {
+        "Now, \(left == 0 ? "none" : "\(left)") left"
+    }
+
+    /// The stops as VoiceOver reads them, one heading: "Afternoon, now, 5 left. Morning is finished. Evening is next."
+    func spokenStops(left: Int) -> String {
+        func names(_ standing: Stop.Standing) -> [String] {
+            stops.filter { $0.standing == standing }.map(\.name)
+        }
+        let finished = names(.finished)
+        let ahead = names(.ahead)
+        var sentences = names(.here).map { "\($0), now, \(left == 0 ? "none" : "\(left)") left." }
+        if !finished.isEmpty {
+            sentences.append("\(finished.formatted(.list(type: .and))) \(finished.count == 1 ? "is" : "are") finished.")
+        }
+        if let next = ahead.first {
+            sentences.append("\(next) is next.")
+        }
+        sentences += ahead.dropFirst().map { "\($0) comes after." }
+        return sentences.joined(separator: " ")
     }
 
     // MARK: - What it shows
@@ -149,6 +250,19 @@ struct CurrentFocusPlan {
     }
 
     // MARK: - Building blocks
+
+    /// The stops for the windows active today, the last `left` of them unfinished, and the first of those the one the
+    /// walk is at. With more than three, the ones beside that one, and once all are finished the last three.
+    private static func stops(_ active: [TimeWindow], left: Int) -> [Stop] {
+        let now = active.count - left
+        let first = max(0, min(now - 1, active.count - 3))
+        return active.indices.dropFirst(first).prefix(3).map { index in
+            let window = active[index]
+            return Stop(
+                id: window.persistentModelID, name: window.displayName, emoji: window.displayEmoji,
+                standing: index < now ? .finished : index == now ? .here : .ahead)
+        }
+    }
 
     /// The windows active on `day`, in order.
     private static func active(_ timeWindows: [TimeWindow], on day: Date, calendar: Calendar) -> [TimeWindow] {

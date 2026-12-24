@@ -1,7 +1,8 @@
 import Foundation
 import SwiftData
 
-/// What the All Habits grid draws: for each habit, each shown day's check-ins by type, and where the habit starts.
+/// What the All Habits grid draws: for each habit, each shown day's check-ins by type, where the habit starts, its
+/// picture, and what a tap on today does.
 /// Built from rows already loaded (the habits, and the check-ins from the first shown day on); it doesn't fetch.
 struct GridReport {
     /// One day's check-in values by type. Days off include the habit's inactive weekdays and its cooldown days.
@@ -15,7 +16,7 @@ struct GridReport {
         case missed(Int)
         /// A letter grade, drawn as its letter.
         case grade(String)
-        /// A mood, drawn as its emoji.
+        /// A mood, by its emoji, drawn as the panda's face.
         case mood(String)
         /// A number habit's amount, drawn as its number, with the habit's unit, which VoiceOver says.
         case number(Double, unit: String?)
@@ -24,18 +25,43 @@ struct GridReport {
         /// A day before the habit's first check-in: stripes on a past day, and a ring today, as on any empty today.
         case beforeStart
 
+        /// How many times it was checked in or missed, when that's more than once, which its mark says beside it.
+        var timesShown: Int? {
+            switch self {
+            case .done(let count), .missed(let count): count > 1 ? count : nil
+            case .grade, .mood, .number, .dayOff, .empty, .beforeStart: nil
+            }
+        }
+
         /// How VoiceOver says it, after the habit and the day. A past day before the first check-in wasn't started,
         /// but today can still be checked in.
         func spoken(isToday: Bool) -> String {
             switch self {
             case .done(let count): count > 1 ? "checked in \(count) times" : "checked in"
             case .missed(let count): count > 1 ? "missed \(count) times" : "missed"
-            case .grade(let value), .mood(let value): value.isEmpty ? "checked in" : "rated \(value)"
+            case .grade(let value): value.isEmpty ? "checked in" : "rated \(value)"
+            // By its word, since its face is a drawing: "rated good".
+            case .mood(let value):
+                value.isEmpty ? "checked in" : "rated \(CheckInType.moodWords[value]?.lowercased() ?? value)"
             case .number(let amount, let unit): Amount.text(amount, unit: unit)
             case .dayOff: "day off"
             case .empty: "not checked in"
             case .beforeStart: isToday ? "not checked in" : "not started"
             }
+        }
+
+        /// The same for today, with how far along its share is while that's still open: "checked in, 1 of 2".
+        func spokenToday(_ ring: TodayRing?) -> String {
+            let words = spoken(isToday: true)
+            guard let ring, ring.isPartDone else { return words }
+            return "\(words), \(ring.done) of \(ring.share)"
+        }
+
+        /// Whether it's a mood below the lowest the habit counts, whose face is gray. A grade too low to count looks as any
+        /// other does.
+        func isLowMood(_ whatCounts: WhatCounts) -> Bool {
+            guard case .mood(let value) = self else { return false }
+            return !whatCounts.counts(.sentimentEmoji, value: value)
         }
 
         /// One check-in's mark, as All Check-Ins draws it beside the check-in.
@@ -109,6 +135,12 @@ struct GridReport {
         var whatCounts = WhatCounts(type: .defaultValue)
         /// The shown days the habit was one of that day's priorities.
         var priorities: Set<Int> = []
+        /// The emoji beside the habit's name, or nil for none.
+        var picture: String?
+        /// Never checked in, not even with a day off, so its name has the "New" tag.
+        var isNew = false
+        /// What a tap on today does.
+        var tap = TapOnToday.doneOrNot
 
         /// The check-ins that count toward the target in the last 7 days shown, today's included: every one but a day
         /// off, a miss, a grade or mood too low to count, and an amount short of the habit's, as the details chart counts
@@ -189,6 +221,22 @@ struct GridReport {
             return hasCheckIn(offset) || taken.contains(offset) ? .answered : .toDo
         }
 
+        /// Whether the day's mood is too low to count, whose face is gray.
+        func isLowMood(_ offset: Int) -> Bool {
+            cell(offset).isLowMood(whatCounts)
+        }
+
+        /// Today's ring, or nil once today has its answer. For the day drawn as today is, which on Current Focus can be
+        /// yesterday.
+        func ring(_ offset: Int) -> TodayRing? {
+            TodayRing(tap, cell: cell(offset))
+        }
+
+        /// What VoiceOver says a tap on that day does.
+        func tapHint(_ offset: Int) -> String {
+            tap.hint(isAnswered: hasCheckIn(offset))
+        }
+
         /// A habit whose type changed can have several types on one day; the first of these wins.
         func cell(_ offset: Int) -> Cell {
             let day = day(offset)
@@ -230,7 +278,10 @@ struct GridReport {
     }
 
     func row(for habit: Habit) -> Row {
-        rows[habit.persistentModelID] ?? Row(days: Array(repeating: [:], count: dayCount), firstCheckInOffset: nil)
+        rows[habit.persistentModelID]
+            ?? Row(
+                days: Array(repeating: [:], count: dayCount), firstCheckInOffset: nil, picture: habit.picture,
+                isNew: habit.firstCheckInDay == nil, tap: TapOnToday(habit))
     }
 
     /// - Parameters:
@@ -250,7 +301,10 @@ struct GridReport {
                 days: Array(repeating: [:], count: dayCount),
                 firstCheckInOffset: habit.firstCheckInDay.map(offset(of:)),
                 whatCounts: habit.whatCounts,
-                priorities: Set(habit.priorityDays.map(offset(of:)).filter((0..<dayCount).contains))
+                priorities: Set(habit.priorityDays.map(offset(of:)).filter((0..<dayCount).contains)),
+                picture: habit.picture,
+                isNew: habit.firstCheckInDay == nil,
+                tap: TapOnToday(habit)
             )
         }
 

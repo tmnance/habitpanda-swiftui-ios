@@ -14,6 +14,24 @@ nonisolated struct PictureField: Equatable {
         fileprivate let number: Int
     }
 
+    /// What the line under the name can say. Under any of them the form keeps the room of the tallest, so all are here.
+    enum Note: CaseIterable {
+        case willSuggest, suggested, nothingMatches, chosen, noneChosen
+
+        var words: String {
+            switch self {
+            case .willSuggest: "A picture is suggested from the name."
+            case .suggested: "Suggested from the name. Tap it to change."
+            case .nothingMatches: "No picture matches this name. Tap to choose one."
+            case .chosen: "Tap the picture to change it."
+            case .noneChosen: "No picture. Tap to choose one."
+            }
+        }
+
+        /// Whether Suggest Again comes with it, which has the picture follow the name again.
+        var offersSuggestAgain: Bool { self == .chosen || self == .noneChosen }
+    }
+
     /// The emoji in the place, or nil while it's empty.
     private(set) var picture: String?
     /// Whether the picture follows the name. Off once one is chosen by hand, and for a saved habit.
@@ -48,21 +66,17 @@ nonisolated struct PictureField: Equatable {
 
     // MARK: - What it says
 
-    /// Whether to offer Suggest Again, which has the picture follow the name again.
-    var offersSuggestAgain: Bool { !isSuggesting && choices == nil }
-
     /// Whether None is the one chosen.
     var isNoneChosen: Bool { !isSuggesting && picture == nil }
 
     /// The line under the name, or nil while the few to choose from are there instead.
-    var note: String? {
+    var note: Note? {
         guard choices == nil else { return nil }
         if isSuggesting {
-            if picture != nil { return "Suggested from the name. Tap it to change." }
-            return foundNothing
-                ? "No picture matches this name. Tap to choose one." : "A picture is suggested from the name."
+            if picture != nil { return .suggested }
+            return foundNothing ? .nothingMatches : .willSuggest
         }
-        return picture == nil ? "No picture. Tap to choose one." : "Tap the picture to change it."
+        return picture == nil ? .noneChosen : .chosen
     }
 
     /// What VoiceOver calls the place, with the picture as its value.

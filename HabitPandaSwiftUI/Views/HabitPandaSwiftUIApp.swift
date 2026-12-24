@@ -63,7 +63,7 @@ struct HabitPandaSwiftUIApp: App {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.page)
             } else {
-                tabs
+                AppTabs()
             }
         }
         .alert("Nothing Was Changed", item: $restorer.failure) { _ in
@@ -72,17 +72,49 @@ struct HabitPandaSwiftUIApp: App {
             Text(failure)
         }
     }
+}
 
-    private var tabs: some View {
+/// The app's two tabs, in the system's tab bar, with a count on Current Focus's of what's left there.
+private struct AppTabs: View {
+    @State private var focusCount = FocusCount()
+
+    init() {
+        _ = Self.badgesAreColored
+    }
+
+    var body: some View {
         @Bindable var router = Router.shared
-        return TabView(selection: $router.tab) {
+        TabView(selection: $router.tab) {
             Tab("All Habits", systemImage: "list.bullet.rectangle", value: AppTab.allHabits) {
                 HabitListView()
             }
             Tab("Current Focus", systemImage: "clock", value: AppTab.currentFocus) {
-                CurrentFocusView()
+                CurrentFocusView(count: focusCount)
             }
+            .badge(focusCount.left)
         }
+        .keepsFocusCount(focusCount, router: router)
         .environment(router)
     }
+
+    /// Puts the system's badge in the main button's color, with the text on it, once, before the tab bar is made. SwiftUI
+    /// has no way to: a tab's badge ignores its text's style.
+    private static let badgesAreColored: Bool = {
+        let appearance = UITabBarAppearance()
+        for item in [
+            appearance.stackedLayoutAppearance, appearance.inlineLayoutAppearance,
+            appearance.compactInlineLayoutAppearance,
+        ] {
+            for state in [item.normal, item.selected] {
+                state.badgeBackgroundColor = UIColor(resource: .mainButton)
+                // Caption 2's size at the default, since the bar's words don't grow either.
+                state.badgeTextAttributes = [
+                    .foregroundColor: UIColor(resource: .onMainButton),
+                    .font: UIFont.systemFont(ofSize: 11, weight: .bold),
+                ]
+            }
+        }
+        UITabBar.appearance().standardAppearance = appearance
+        return true
+    }()
 }

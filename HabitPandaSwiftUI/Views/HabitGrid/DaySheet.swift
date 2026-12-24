@@ -4,10 +4,10 @@ import SwiftUI
 /// One day's options for a habit, from the grid or Current Focus, as tiles that show the mark each leaves: Check In, or
 /// a grade or mood habit's five values, in rows when the owner wrote what they mean, or a number habit's quick amounts
 /// and Other Amount, which opens a field for any amount; Missed, for a pass or fail habit; and Day Off, which says why
-/// when it can't be tapped. Today also has Make Priority, or Remove Priority, across the
-/// sheet. Then the day's check-ins, each with Remove. The day's answer is
-/// a filled tile with a ring. Every action closes the sheet, and its toast shows on the screen it came from. The sheet
-/// is as tall as what it holds, and scrolls when that's more than the screen.
+/// when it can't be tapped. Today also has Make Priority, or Remove Priority, across the sheet. Then the day's
+/// check-ins, each with Remove. The day's answer is a filled tile with a ring. Every action closes the sheet, and its
+/// toast shows on the screen it came from. The sheet is as tall as what it holds, and scrolls when that's more than the
+/// screen.
 struct DaySheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -38,7 +38,7 @@ struct DaySheet: View {
         let answers = type.holdsOneAnswerADay ? type.answers(in: checkIns) : []
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                header(isStacked: isStacked)
+                DaySheetHeader(habit: habit, day: day) { grid.openDay = nil }
                 VStack(spacing: 8) {
                     if type == .number {
                         AmountOptions(
@@ -64,13 +64,13 @@ struct DaySheet: View {
                             tile("Check In", isAnswer: done.map(answers.contains) ?? false, metrics, isStacked) {
                                 grid.checkIn(habit, on: day, value: done, context: modelContext)
                             } mark: { color in
-                                MarkSymbol(name: "checkmark", size: metrics.disc, color: color ?? .doneDrawn)
+                                MarkSymbol(name: "checkmark", size: metrics.face, color: color ?? .doneDrawn)
                             }
                             if type == .successOrFailure {
                                 tile("Missed", isAnswer: answers.contains("❌"), metrics, isStacked) {
                                     grid.checkIn(habit, on: day, value: "❌", context: modelContext)
                                 } mark: { color in
-                                    MarkSymbol(name: "xmark", size: metrics.disc, color: color ?? .missed)
+                                    MarkSymbol(name: "xmark", size: metrics.face, color: color ?? .missed)
                                 }
                             }
                             dayOffTile(isEnabled: noDayOff == nil, isWide: false, metrics, isStacked)
@@ -108,33 +108,6 @@ struct DaySheet: View {
         .presentationBackground(.page)
     }
 
-    /// The habit and the day at the top left, and the close button at the top right.
-    private func header(isStacked: Bool) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(habit.name)
-                    .font(.title3.bold())
-                    .foregroundStyle(.text)
-                    .accessibilityAddTraits(.isHeader)
-                Text(isStacked ? day.shortTitle : day.title)
-                    .font(.subheadline)
-                    .foregroundStyle(.smallText)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button(role: .close) {
-                grid.openDay = nil
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .controlSize(.large)
-        }
-        .padding(.leading, 24)
-        .padding(.trailing, 16)
-        .padding(.top, 16)
-        .padding(.bottom, 14)
-    }
-
     /// Tiles side by side, each as wide as the others and as tall as the tallest; at the accessibility sizes, a column
     /// of rows.
     private func tiles(isStacked: Bool, @ViewBuilder _ content: () -> some View) -> some View {
@@ -161,7 +134,7 @@ struct DaySheet: View {
         .accessibilityAddTraits(isAnswer ? .isSelected : [])
     }
 
-    /// A grade's letter, or a mood's face with its word under it, which is what VoiceOver reads.
+    /// A grade's letter, or the panda's face for a mood, with its word under it, which is what VoiceOver reads.
     private func valueTile(
         _ value: String, of type: CheckInType, isAnswer: Bool, _ metrics: GridMetrics, _ isStacked: Bool
     ) -> some View {
@@ -170,11 +143,16 @@ struct DaySheet: View {
             grid.checkIn(habit, on: day, value: value, context: modelContext)
         } label: {
             TileLabel(isStacked: isStacked, minHeight: metrics.tile) {
-                Text(value)
-                    .font(.title2.bold())
+                if let mood = MoodFace.Mood(rawValue: value) {
+                    // Never gray here, where that would look like one that can't be chosen.
+                    MoodFace(mood, size: metrics.face)
+                } else {
+                    Text(value)
+                        .font(.title2.bold())
+                }
                 if let word {
                     Text(word)
-                        .font(.caption.weight(.medium))
+                        .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -192,10 +170,10 @@ struct DaySheet: View {
             grid.takeDayOff(habit, on: day, context: modelContext)
         } label: {
             if isWide {
-                wideLabel("Day Off", symbol: "zzz", color: .dayOff, metrics)
+                wideLabel("Day Off", metrics) { DayOffMark(size: metrics.mark) }
             } else {
                 TileLabel(isStacked: isStacked, minHeight: metrics.tile) {
-                    MarkSymbol(name: "zzz", size: metrics.disc, color: .dayOff)
+                    DayOffMark(size: metrics.face)
                     Text("Day Off")
                         .font(.subheadline.weight(.semibold))
                 }
@@ -215,12 +193,16 @@ struct DaySheet: View {
         } label: {
             if isStacked {
                 TileLabel(isStacked: true, minHeight: metrics.tile) {
-                    MarkSymbol(name: words.symbol, size: metrics.disc, color: .text)
+                    MarkSymbol(name: words.symbol, size: metrics.face, color: .text)
                     Text(words.button)
                         .font(.subheadline.weight(.semibold))
                 }
             } else {
-                wideLabel(words.button, symbol: words.symbol, color: .text, metrics)
+                // The star is as large as the Zs beside Day Off, and takes the same room.
+                wideLabel(words.button, metrics) {
+                    MarkSymbol(name: words.symbol, size: metrics.face, color: .text)
+                        .frame(width: metrics.mark, height: metrics.mark)
+                }
             }
         }
         .buttonStyle(.tile(isAnswer: false))
@@ -228,13 +210,67 @@ struct DaySheet: View {
     }
 
     /// A mark beside its name, in the middle of a tile as wide as the sheet.
-    private func wideLabel(_ name: String, symbol: String, color: Color, _ metrics: GridMetrics) -> some View {
+    private func wideLabel(
+        _ name: String, _ metrics: GridMetrics, @ViewBuilder mark: () -> some View
+    ) -> some View {
         HStack(spacing: 10) {
-            MarkSymbol(name: symbol, size: metrics.mark, color: color)
+            mark()
             Text(name)
                 .font(.subheadline.weight(.semibold))
         }
         .frame(maxWidth: .infinity, minHeight: metrics.row)
+    }
+}
+
+/// The habit's picture, its name, and the day at the top left of its options, and the close button at the top right. At
+/// the accessibility sizes the name and the day are under the two, with the sheet's width, so no word is broken.
+struct DaySheetHeader: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let habit: Habit
+    let day: GridDay
+    let close: () -> Void
+
+    var body: some View {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: isStacked ? .center : .top, spacing: 10) {
+                HStack(spacing: 0) {
+                    HabitPictureMark(picture: habit.picture, place: .dayOptions)
+                    if !isStacked {
+                        title(day.title)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: Constants.minTappableDimension, alignment: .leading)
+                Button(role: .close, action: close)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                    .controlSize(.large)
+            }
+            if isStacked {
+                title(day.shortTitle)
+                    // VoiceOver reads the name before Close, as at the other sizes.
+                    .accessibilitySortPriority(1)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .padding(.leading, 24)
+        .padding(.trailing, 16)
+        .padding(.top, 16)
+        .padding(.bottom, 14)
+    }
+
+    private func title(_ day: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(habit.name)
+                .titleStyle(.sheet)
+                .foregroundStyle(.text)
+                .accessibilityAddTraits(.isHeader)
+            Text(day)
+                .font(.subheadline)
+                .foregroundStyle(.smallText)
+        }
     }
 }
 
@@ -299,8 +335,8 @@ private struct AmountOptions: View {
     private var field: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             TextField("Amount", text: $typed, prompt: Text(verbatim: "0").foregroundStyle(.smallText))
-                .font(.largeTitle.bold())
-                .monospacedDigit()
+                .titleStyle(.entry)
+                .foregroundStyle(.text)
                 .keyboardType(.decimalPad)
                 .focused($isTyping)
                 .fixedSize()
@@ -313,7 +349,7 @@ private struct AmountOptions: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: metrics.tile)
-        .background(.card, in: .rect(cornerRadius: 26))
+        .onCard()
         .contentShape(.rect)
         .onTapGesture { isTyping = true }
         .onChange(of: typed) {
@@ -349,13 +385,13 @@ private struct AmountOptions: View {
         } label: {
             TileLabel(isStacked: isStacked, minHeight: metrics.tile) {
                 Text(Amount.text(amount))
-                    .font(.title2.bold())
+                    .font(.title3.bold())
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 if let unit = habit.unit, !unit.isEmpty {
                     Text(unit)
-                        .font(.caption.weight(.medium))
+                        .font(.caption2.weight(.medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -412,12 +448,12 @@ private struct DayCheckIns: View {
                     row(checkIn)
                         .overlay(alignment: .top) {
                             if checkIn.id != checkIns.first?.id {
-                                Rectangle().fill(.hairline).frame(height: 1).padding(.leading, 16)
+                                RowDivider()
                             }
                         }
                 }
             }
-            .background(.card, in: .rect(cornerRadius: 26))
+            .onCard()
             .padding(.horizontal, 16)
         }
         .padding(.top, 18)

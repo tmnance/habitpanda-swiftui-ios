@@ -10,8 +10,9 @@ import SwiftUI
 import UserNotifications
 
 /// A habit's reminders on its details, in a card: each one's time and days, which opens it to change or remove, and
-/// Add Reminder. Under the card, what a reminder is when there are none, and that they won't arrive while the app's
-/// notifications are off, with the way to turn them on.
+/// Add Reminder. At the card's foot, what a reminder is when there are none, and that they won't arrive while the app's
+/// notifications are off, with the way to turn them on. They're on the card because small words under it would be right
+/// on the sky, and hard to read over its hills.
 struct HabitDetailsRemindersView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
@@ -44,51 +45,41 @@ struct HabitDetailsRemindersView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            VStack(spacing: 0) {
-                ForEach(reminders) { reminder in
-                    row(reminder)
-                    RowDivider()
-                }
-                Button {
-                    openForm = .adding
-                } label: {
-                    HStack {
-                        Text("Add Reminder")
-                            .font(.body.weight(.semibold))
-                        Spacer(minLength: 8)
-                        Image(systemName: "plus")
-                            .font(.body.weight(.semibold))
-                    }
-                    .foregroundStyle(.tint)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, minHeight: Constants.minTappableDimension + 8, alignment: .leading)
-                }
-                .buttonStyle(.row)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(reminders) { reminder in
+                row(reminder)
+                RowDivider()
             }
-            .background(.card, in: .rect(cornerRadius: 26))
-            .clipShape(.rect(cornerRadius: 26))
-            if reminders.isEmpty {
-                Text("A reminder is a notification at the time you choose, on the days you choose.")
-                    .font(.footnote)
-                    .foregroundStyle(.smallText)
-                    .padding(.horizontal, 16)
-            } else if notificationsAreOff {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Notifications are off for HabitPanda, so these won't arrive.")
-                        .font(.footnote)
-                        .foregroundStyle(.smallText)
-                    Button("Turn On in Settings") {
-                        if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                            openURL(url)
-                        }
-                    }
-                    .buttonStyle(.text)
+            Button {
+                openForm = .adding
+            } label: {
+                HStack {
+                    Text("Add Reminder")
+                        .font(.body.weight(.semibold))
+                    Spacer(minLength: 8)
+                    Image(systemName: "plus")
+                        .font(.body.weight(.semibold))
                 }
+                .foregroundStyle(.tint)
+                .formRow()
+            }
+            .buttonStyle(.row)
+            if reminders.isEmpty {
+                note("A reminder is a notification at the time you choose, on the days you choose.")
+                    .padding(.bottom, 16)
+            } else if notificationsAreOff {
+                note("Notifications are off for HabitPanda, so these won't arrive.")
+                Button("Turn On in Settings") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                        openURL(url)
+                    }
+                }
+                .buttonStyle(.text)
                 .padding(.horizontal, 16)
+                .padding(.bottom, 4)
             }
         }
+        .onCard()
         .sheet(item: $openForm, onDismiss: askForPermission) { form in
             switch form {
             case .adding:
@@ -106,6 +97,13 @@ struct HabitDetailsRemindersView: View {
             guard scenePhase == .active else { return }
             await readPermission()
         }
+    }
+
+    private func note(_ words: String) -> some View {
+        Text(words)
+            .font(.footnote)
+            .foregroundStyle(.smallText)
+            .padding(.horizontal, 16)
     }
 
     private func readPermission() async {
@@ -147,9 +145,7 @@ struct HabitDetailsRemindersView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.smallText)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .frame(minHeight: Constants.minTappableDimension + 8)
+            .formRow()
         }
         .buttonStyle(.row)
         .accessibilityElement(children: .ignore)
@@ -189,16 +185,6 @@ struct HabitDetailsRemindersView: View {
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()
-    }
-}
-
-/// The hairline between a card's rows, from the rows' leading edge.
-struct RowDivider: View {
-    var body: some View {
-        Rectangle()
-            .fill(.hairline)
-            .frame(height: 1)
-            .padding(.leading, 16)
     }
 }
 

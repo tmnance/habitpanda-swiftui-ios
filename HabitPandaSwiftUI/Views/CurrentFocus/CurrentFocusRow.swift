@@ -1,10 +1,10 @@
 import SwiftData
 import SwiftUI
 
-/// A habit on Current Focus: its name, with its progress under it, and the grid's ring at the end, for the day shown. A
-/// tap on the name opens the habit's details, and a tap on the ring checks it in, as on the grid. A hold on either
-/// opens the day's options. A habit just done stays for a moment with its mark, its name faded, and takes no taps. It
-/// takes values and the one model, so a check-in redraws only the row it changed.
+/// A habit on Current Focus: its picture, its name with its progress under it, and the grid's ring at the end, for the day
+/// shown. A tap on the name opens the habit's details, and a tap on the ring checks it in, as on the grid. A hold on
+/// either opens the day's options. A habit just done stays for a moment with its mark, its name faded, and takes no taps.
+/// It takes values and the one model, so a check-in redraws only the row it changed.
 struct CurrentFocusRow: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -13,72 +13,88 @@ struct CurrentFocusRow: View {
     @State private var isRingPressed = false
 
     let habit: Habit
+    let picture: String?
+    /// Whether the habit was never checked in.
+    let isNew: Bool
     let cell: GridReport.Cell
+    /// What the ring says, while the day shown is open.
+    let ring: TodayRing?
+    let isLowMood: Bool
+    /// What a tap on the ring does, for VoiceOver.
+    let tapHint: String
     let priority: GridReport.Priority?
     /// What the habit's stars just did, to play on its mark.
     let effect: PriorityEffect?
     let progress: Double
     let isLeaving: Bool
-    let metrics: GridMetrics
+    /// Whether it's at the card's top, or its foot, whose corners the row's fill follows while it's pressed.
+    let isFirst: Bool
+    let isLast: Bool
+    let metrics: FocusMetrics
+    /// The sizes of the ring and what's in it.
+    let marks: GridMetrics
     let focus: CurrentFocusModel
 
     var body: some View {
-        // At the accessibility sizes the name wraps, and the ring stays beside its first line.
         let isStacked = dynamicTypeSize.isAccessibilitySize
-        HStack(alignment: .top, spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(habit.name)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.text)
-                Text(habit.target.progress(progress))
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(.smallText)
-            }
-            .multilineTextAlignment(.leading)
-            .padding(.leading, 16)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .opacity(isLeaving ? 0.55 : 1)
-            .contentShape(.rect)
-            .onTapGesture(perform: openDetails)
-            // Longer than the two-finger feedback hold (0.5 s), as a cell's is.
-            .onLongPressGesture(minimumDuration: 0.6) {
-                focus.open(habit)
-            } onPressingChanged: { pressing in
-                isNamePressed = pressing
-            }
-
-            HabitDayMark(cell: cell, asToday: true, priority: priority, effect: effect, metrics: metrics)
-                .background {
-                    Circle()
-                        .fill(isRingPressed ? Color.controlFill : .clear)
-                        .padding(-8)
-                }
-                .padding(.top, isStacked ? 8 : 0)
-                .frame(width: metrics.disc + (isStacked ? 62 : 25))
-                .frame(maxHeight: .infinity, alignment: isStacked ? .top : .center)
+        HStack(spacing: 8) {
+            name
+                .padding(.leading, 16)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .opacity(isLeaving ? 0.55 : 1)
                 .contentShape(.rect)
-                .onTapGesture {
-                    focus.tap(habit, context: modelContext)
-                }
+                .onTapGesture(perform: openDetails)
+                // Longer than the two-finger feedback hold (0.5 s), as a cell's is.
                 .onLongPressGesture(minimumDuration: 0.6) {
                     focus.open(habit)
                 } onPressingChanged: { pressing in
-                    isRingPressed = pressing
+                    isNamePressed = pressing
                 }
+
+            HabitDayMark(
+                cell: cell, asToday: true, priority: priority, ring: ring, isLowMood: isLowMood, effect: effect,
+                metrics: marks
+            )
+            .background {
+                Circle()
+                    .fill(isRingPressed ? Color.controlFill : .clear)
+                    .padding(-8)
+            }
+            .padding(.top, isStacked ? 8 : 0)
+            .frame(width: marks.disc + 25)
+            .frame(maxHeight: .infinity, alignment: isStacked ? .top : .center)
+            .contentShape(.rect)
+            .onTapGesture {
+                focus.tap(habit, context: modelContext)
+            }
+            .onLongPressGesture(minimumDuration: 0.6) {
+                focus.open(habit)
+            } onPressingChanged: { pressing in
+                isRingPressed = pressing
+            }
         }
         .padding(.trailing, 12)
-        .frame(minHeight: 64)
+        .frame(minHeight: metrics.row)
         .fixedSize(horizontal: false, vertical: true)
-        .background(isNamePressed ? Color.controlFill : .clear)
+        .background {
+            if isNamePressed {
+                let top = isFirst ? Theme.cardCorner : 0
+                let foot = isLast ? Theme.cardCorner : 0
+                UnevenRoundedRectangle(
+                    topLeadingRadius: top, bottomLeadingRadius: foot, bottomTrailingRadius: foot, topTrailingRadius: top
+                )
+                .fill(Color.controlFill)
+            }
+        }
         .allowsHitTesting(!isLeaving)
         // One stop a habit: Check In is what a double tap does, and the rest are its actions.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(habit.name)
         .accessibilityValue(
-            "\(habit.target.progress(progress)) in the last 7 days, \(cell.spoken(isToday: true))\(priority == nil ? "" : ", priority")"
+            "\(isNew ? "New, " : "")\(habit.target.progress(progress)) in the last 7 days, \(cell.spokenToday(ring))\(priority == nil ? "" : ", priority")"
         )
+        .accessibilityHint(tapHint)
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("focusRow")
         .accessibilityAction {
@@ -88,6 +104,38 @@ struct CurrentFocusRow: View {
             focus.open(habit)
         }
         .accessibilityAction(named: "Details", openDetails)
+    }
+
+    /// The picture is beside the name and the count, or over them at the accessibility sizes, where the name needs the
+    /// room to keep its words whole.
+    private var name: some View {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let layout =
+            isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
+        return layout {
+            if picture != nil || !isStacked {
+                HabitPictureMark(picture: picture, place: .currentFocus)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 8) {
+                    Text(habit.name)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.text)
+                    if isNew, !isStacked {
+                        NewTag()
+                    }
+                }
+                if isNew, isStacked {
+                    NewTag()
+                }
+                Text(habit.target.progress(progress))
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(.smallText)
+            }
+            .multilineTextAlignment(.leading)
+        }
     }
 
     private func openDetails() {

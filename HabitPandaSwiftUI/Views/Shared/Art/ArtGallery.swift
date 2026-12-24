@@ -31,7 +31,7 @@ import SwiftUI
                     .padding(.top, 30)
             }
             .padding(16)
-            .background(.card, in: .rect(cornerRadius: 26))
+            .onCard()
             .background(alignment: .topTrailing) {
                 Panda(.peeking, width: 76).alignmentGuide(.top) { $0[.bottom] - 2 }.padding(.trailing, 22)
             }

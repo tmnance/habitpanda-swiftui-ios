@@ -47,7 +47,7 @@ struct HabitDetailsChartWrapperView: View {
         let summary = ChartWords.summary(
             progress: progress, target: target, weekBefore: hasCheckIns ? weekBefore : nil)
         VStack(alignment: .leading, spacing: 12) {
-            headline(showsWeekBefore: hasCheckIns)
+            ChartHeadline(progress: progress, target: target, weekBefore: hasCheckIns ? weekBefore : nil)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(summary)
 
@@ -59,6 +59,7 @@ struct HabitDetailsChartWrapperView: View {
                     earliestCheckInDate: earliestCheckInDate,
                     summary: summary
                 )
+                .padding(.top, 6)
                 rangeRow
                 key
             } else {
@@ -72,37 +73,6 @@ struct HabitDetailsChartWrapperView: View {
             today = Date.today
             range = .ending(today, calendar: calendar)
         }
-    }
-
-    /// "4 of 5", then "B or better, 4 the week before" on its baseline, wrapping when it must, and under it at the
-    /// accessibility sizes.
-    @ViewBuilder private func headline(showsWeekBefore: Bool) -> some View {
-        let target = target
-        let count = Text(ChartWords.headline(progress: progress, target: target))
-            .font(.title.bold())
-            .monospacedDigit()
-            .foregroundStyle(.text)
-        let rest = [
-            target.whatCounts.words, showsWeekBefore ? ChartWords.weekBefore(weekBefore, target: target) : nil,
-        ]
-        .compactMap(\.self)
-        if rest.isEmpty {
-            count
-        } else if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 2) {
-                count
-                ForEach(rest, id: \.self) { besideCount($0) }
-            }
-        } else {
-            Text("\(count)  \(besideCount(rest.joined(separator: ", ")))")
-        }
-    }
-
-    private func besideCount(_ words: String) -> Text {
-        Text(words)
-            .font(.subheadline)
-            .monospacedDigit()
-            .foregroundStyle(.smallText)
     }
 
     /// The range in words, then Earlier and Later, which go under it at the accessibility sizes.
@@ -140,14 +110,64 @@ struct HabitDetailsChartWrapperView: View {
                 .frame(width: keyLineWidth)
                 .overlay {
                     HorizontalLine()
-                        .stroke(.smallText, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4]))
-                        .frame(height: 1.5)
+                        .stroke(.smallText, style: HabitDetailsChartView.targetLine)
+                        .frame(height: HabitDetailsChartView.targetLine.lineWidth)
                 }
                 .accessibilityHidden(true)
             Text(ChartWords.key(target: target))
                 .font(.footnote)
                 .foregroundStyle(.smallText)
         }
+    }
+}
+
+/// "4 of 5", then "B or better, 4 the week before" on its baseline, or under it whole when the two don't fit on one line,
+/// so a number is never apart from its words. At the accessibility sizes each is on a line of its own.
+struct ChartHeadline: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let progress: Double
+    let target: HabitTarget
+    /// Nil for a habit never checked in.
+    let weekBefore: Double?
+
+    var body: some View {
+        let words = [target.whatCounts.words, weekBefore.map { ChartWords.weekBefore($0, target: target) }]
+            .compactMap(\.self)
+        if words.isEmpty {
+            count
+        } else if dynamicTypeSize.isAccessibilitySize {
+            stacked(words)
+        } else {
+            let words = words.joined(separator: ", ")
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    count
+                    besideCount(words)
+                }
+                stacked([words])
+            }
+        }
+    }
+
+    private var count: some View {
+        Text(ChartWords.headline(progress: progress, target: target))
+            .titleStyle(.count)
+            .foregroundStyle(.text)
+    }
+
+    private func stacked(_ words: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            count
+            ForEach(words, id: \.self) { besideCount($0) }
+        }
+    }
+
+    private func besideCount(_ words: String) -> some View {
+        Text(words)
+            .font(.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(.smallText)
     }
 }
 
@@ -173,7 +193,7 @@ private func previewCard(_ habit: Habit, progress: Double, weekBefore: Double) -
                 .padding(.horizontal, 16)
             HabitDetailsChartWrapperView(habit: habit, progress: progress, weekBefore: weekBefore)
                 .padding(16)
-                .background(.card, in: .rect(cornerRadius: 26))
+                .onCard()
         }
         .padding()
     }

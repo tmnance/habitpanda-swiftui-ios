@@ -17,9 +17,13 @@ struct HabitDetailsChartView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    /// The plot's height at any text size; the labels' room grows with the text, so the chart is 150 at the default.
+    /// The plot's height at any text size; the labels' room grows with the text, so the chart is 158 at the default.
     private static let plotHeight: CGFloat = 110
-    @ScaledMetric(relativeTo: .caption) private var labelRoom: CGFloat = 40
+    @ScaledMetric(relativeTo: .caption) private var labelRoom: CGFloat = 48
+    /// From the plot down to the days' labels.
+    @ScaledMetric(relativeTo: .caption) private var overLabels: CGFloat = 10
+    /// The target's dashed line, which its key under the chart draws too.
+    static let targetLine = StrokeStyle(lineWidth: 1.2, lineCap: .round, dash: [5, 4])
     @ScaledMetric(relativeTo: .caption) private var scaledDot: CGFloat = 11
     /// The last day's dot grows with the text, to twice its size at the default.
     private var dotSize: CGFloat { min(scaledDot, 22) }
@@ -97,7 +101,7 @@ struct HabitDetailsChartView: View {
             }
 
             RuleMark(y: .value("Target", goal))
-                .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [5, 4]))
+                .lineStyle(Self.targetLine)
                 .foregroundStyle(.smallText)
                 .accessibilityHidden(true)
 
@@ -140,10 +144,10 @@ struct HabitDetailsChartView: View {
                     let edge = labelEdge(day, in: shown)
                     AxisValueLabel(
                         centered: false, anchor: edge == .trailing ? .topTrailing : .topLeading,
-                        collisionResolution: .disabled, horizontalSpacing: 0
+                        collisionResolution: .disabled, horizontalSpacing: 0, verticalSpacing: overLabels
                     ) {
                         Text(ChartWords.axisLabel(for: day, today: today, calendar: calendar, locale: locale))
-                            .font(.caption2)
+                            .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(.smallText)
                             // Charts doesn't center a label on its day with a top anchor, so it's moved by half
@@ -160,7 +164,7 @@ struct HabitDetailsChartView: View {
                 AxisValueLabel {
                     if let count = value.as(Double.self) {
                         Text(Amount.short(count))
-                            .font(.caption2)
+                            .font(.caption)
                             .monospacedDigit()
                             .foregroundStyle(.smallText)
                     }
@@ -281,7 +285,7 @@ private func previewCard(_ habit: Habit, endingDaysAgo daysAgo: Int = 0) -> some
         summary: ChartWords.summary(progress: 4, target: habit.target, weekBefore: 2)
     )
     .padding(16)
-    .background(.card, in: .rect(cornerRadius: 26))
+    .onCard()
     .padding()
     .frame(maxHeight: .infinity, alignment: .top)
     .background(.page)

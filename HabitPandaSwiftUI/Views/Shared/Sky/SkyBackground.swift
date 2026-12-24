@@ -14,14 +14,16 @@ extension View {
     ///   - horizon: How far below the top bar the grid or the first card starts, for a screen where that isn't
     ///     `SkyScreen.horizon`, as when larger text makes what's above it taller. Not something that changes as the
     ///     screen scrolls: each new value draws the sky again.
+    ///   - isOpen: Whether nothing stands on the horizon, as with no habits: no grid, and no card.
     ///   - calendar: The phone's calendar, where it is. A test gives its own.
     ///   - now: The moment it is. A test, or a preview of another hour, gives its own.
     func skyBackground(
-        _ screen: SkyScreen, horizon: CGFloat? = nil, calendar: Calendar = .autoupdatingCurrent,
+        _ screen: SkyScreen, horizon: CGFloat? = nil, isOpen: Bool = false, calendar: Calendar = .autoupdatingCurrent,
         now: @escaping () -> Date = { .now }
     ) -> some View {
         background {
-            SkyBackground(screen: screen, horizon: horizon ?? screen.horizon, calendar: calendar, now: now)
+            SkyBackground(
+                screen: screen, horizon: horizon ?? screen.horizon, isOpen: isOpen, calendar: calendar, now: now)
         }
     }
 }
@@ -34,12 +36,14 @@ private struct SkyBackground: View {
 
     let screen: SkyScreen
     let horizon: CGFloat
+    let isOpen: Bool
     let calendar: Calendar
     let now: () -> Date
 
-    init(screen: SkyScreen, horizon: CGFloat, calendar: Calendar, now: @escaping () -> Date) {
+    init(screen: SkyScreen, horizon: CGFloat, isOpen: Bool, calendar: Calendar, now: @escaping () -> Date) {
         self.screen = screen
         self.horizon = horizon
+        self.isOpen = isOpen
         self.calendar = calendar
         self.now = now
         sky = ShownSky(SkyHour(at: now(), calendar: calendar))
@@ -48,14 +52,17 @@ private struct SkyBackground: View {
     var body: some View {
         let wait = Wait(scenePhase: scenePhase, clockChanges: clockChanges)
         GeometryReader { geometry in
-            let horizon = geometry.safeAreaInsets.top + horizon
+            let barBottom = geometry.safeAreaInsets.top
+            let horizon = barBottom + horizon
             ZStack {
                 // Whole, under the new one, so the page never shows through the two.
                 if let lastHour = sky.lastHour {
-                    SkyDrawing(hour: lastHour, screen: screen, horizon: horizon)
-                        .transition(.identity)
+                    SkyDrawing(
+                        hour: lastHour, screen: screen, horizon: horizon, barBottom: barBottom, isOpen: isOpen
+                    )
+                    .transition(.identity)
                 }
-                SkyDrawing(hour: sky.hour, screen: screen, horizon: horizon)
+                SkyDrawing(hour: sky.hour, screen: screen, horizon: horizon, barBottom: barBottom, isOpen: isOpen)
                     .id(sky.hour)
                     .transition(.asymmetric(insertion: .opacity, removal: .identity))
             }
@@ -123,30 +130,48 @@ private struct SkyBackground: View {
 
 // MARK: - Previews
 
+extension SkyDrawing {
+    /// On the phone it was drawn on.
+    fileprivate static func drawn(_ hour: SkyHour, on screen: SkyScreen, isOpen: Bool = false) -> SkyDrawing {
+        SkyDrawing(
+            hour: hour, screen: screen, horizon: screen.drawnHorizon, barBottom: SkyScreen.drawnBarBottom,
+            isOpen: isOpen)
+    }
+}
+
 #Preview("Morning, light", traits: .fixedLayout(width: 402, height: 874)) {
-    SkyDrawing(hour: .morning, screen: .habit, horizon: SkyScreen.habit.drawnHorizon)
+    SkyDrawing.drawn(.morning, on: .habit)
 }
 
 #Preview("Afternoon, light", traits: .fixedLayout(width: 402, height: 874)) {
-    SkyDrawing(hour: .afternoon, screen: .habit, horizon: SkyScreen.habit.drawnHorizon)
+    SkyDrawing.drawn(.afternoon, on: .habit)
 }
 
 #Preview("Evening, light", traits: .fixedLayout(width: 402, height: 874)) {
-    SkyDrawing(hour: .evening, screen: .habit, horizon: SkyScreen.habit.drawnHorizon)
+    SkyDrawing.drawn(.evening, on: .habit)
 }
 
 #Preview("Morning, dark", traits: .fixedLayout(width: 402, height: 874)) {
-    SkyDrawing(hour: .morning, screen: .habit, horizon: SkyScreen.habit.drawnHorizon)
+    SkyDrawing.drawn(.morning, on: .habit)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Afternoon, dark", traits: .fixedLayout(width: 402, height: 874)) {
-    SkyDrawing(hour: .afternoon, screen: .habit, horizon: SkyScreen.habit.drawnHorizon)
+    SkyDrawing.drawn(.afternoon, on: .habit)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Evening, dark", traits: .fixedLayout(width: 402, height: 874)) {
-    SkyDrawing(hour: .evening, screen: .habit, horizon: SkyScreen.habit.drawnHorizon)
+    SkyDrawing.drawn(.evening, on: .habit)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("With no card, light", traits: .fixedLayout(width: 402, height: 874)) {
+    SkyDrawing.drawn(.afternoon, on: .currentFocus, isOpen: true)
+}
+
+#Preview("With no card, dark", traits: .fixedLayout(width: 402, height: 874)) {
+    SkyDrawing.drawn(.evening, on: .currentFocus, isOpen: true)
         .preferredColorScheme(.dark)
 }
 
@@ -161,7 +186,7 @@ private struct SkyBackground: View {
                 .padding(.horizontal, 20)
                 .frame(height: SkyScreen.habit.horizon, alignment: .center)
                 ForEach(0..<3) { _ in
-                    RoundedRectangle(cornerRadius: 26)
+                    RoundedRectangle(cornerRadius: Theme.cardCorner)
                         .fill(.card)
                         .frame(height: 240)
                         .padding(.bottom, 56)

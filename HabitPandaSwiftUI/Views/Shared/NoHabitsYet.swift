@@ -7,7 +7,7 @@ struct NoHabitsYet: View {
     var body: some View {
         VStack(spacing: 14) {
             Text("No Habits Yet")
-                .font(.title2.bold())
+                .titleStyle(.message)
                 .foregroundStyle(.text)
             Button(action: addHabit) {
                 Text("Add Habit")

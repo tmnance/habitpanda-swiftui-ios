@@ -21,7 +21,7 @@ import UIKit
         grid.load(habits: [habit], days: days, context: store.context)
         let row = HabitGridRow(
             habit: habit, row: grid.report.row(for: habit), days: days, openDayOffset: nil, metrics: metrics,
-            visibleWidth: 402, effect: nil, grid: grid
+            isCloser: false, visibleWidth: 402, effect: nil, grid: grid
         )
         .environment(Router())
         .modelContext(store.context)

@@ -20,6 +20,7 @@ import Testing
             reasons == [
                 "NSPrivacyAccessedAPICategoryUserDefaults": ["CA92.1"],
                 "NSPrivacyAccessedAPICategoryFileTimestamp": ["DDA9.1", "C617.1"],
+                "NSPrivacyAccessedAPICategoryActiveKeyboards": ["54BD.1"],
             ])
     }
 }

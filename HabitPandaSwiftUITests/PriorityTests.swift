@@ -247,13 +247,15 @@ import UserNotifications
         #expect(abs(last.star(2).scale - 1) < 0.02 && last.sparksOpacity < 0.05)
     }
 
-    /// At every text size the stars stay clear of the ring and of each other, and inside the cell.
-    @Test(arguments: DynamicTypeSize.allCases) func theStarsFitAroundTheRing(size: DynamicTypeSize) {
+    /// At every text size the stars are over the ring's line, clear of what the ring says and of each other, and inside
+    /// the cell. A past day's one star is inside it too, and clear of the day's check.
+    @Test(arguments: DynamicTypeSize.allCases) func theStarsFitOverTheRing(size: DynamicTypeSize) {
         let metrics = GridMetrics(size)
         let stars = metrics.stars
         for star in stars {
             let reach = (star.x * star.x + star.y * star.y).squareRoot()
-            #expect(reach - star.radius >= metrics.disc / 2)
+            // The face, the largest thing a ring says, is two thirds of the ring across.
+            #expect(reach - star.radius >= metrics.disc * 0.33)
             #expect(abs(star.x) + star.radius <= metrics.cellWidth / 2)
             #expect(abs(star.y) + star.radius <= metrics.cellHeight / 2 + 0.01)
         }
@@ -261,6 +263,14 @@ import UserNotifications
             let apart = ((one.x - next.x) * (one.x - next.x) + (one.y - next.y) * (one.y - next.y)).squareRoot()
             #expect(apart > one.radius + next.radius)
         }
+        // The largest is over the ring's line, not beside it.
+        let main = stars[1]
+        #expect((main.x * main.x + main.y * main.y).squareRoot() - main.radius < metrics.disc / 2)
+        let past = metrics.pastStar
+        #expect(abs(past.x) + past.radius <= metrics.cellWidth / 2)
+        #expect(abs(past.y) + past.radius <= metrics.cellHeight / 2)
+        // A mark is drawn in the middle three fifths of its box.
+        #expect(-past.y - past.radius >= metrics.mark * 0.31 || -past.x - past.radius >= metrics.mark * 0.31)
     }
 }
 

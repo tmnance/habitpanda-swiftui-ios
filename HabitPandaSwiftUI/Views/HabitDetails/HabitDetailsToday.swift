@@ -20,17 +20,24 @@ struct HabitDetailsToday: View {
 
     var body: some View {
         let metrics = GridMetrics(dynamicTypeSize)
+        let cell = row.cell(today.offset)
         let priority = row.priority(today.offset)
         let status = TodayStatus(habit: habit, row: row, today: today, calendar: .current)
-        VStack(alignment: .leading, spacing: 14) {
+        // The values are as close to the mark's line as they are to each other.
+        VStack(alignment: .leading, spacing: status.buttons == .values ? 9 : 14) {
             HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
                 // The words say what it shows: VoiceOver would read a letter or a count twice.
                 HabitDayMark(
-                    cell: row.cell(today.offset), asToday: true, priority: priority, effect: effect, metrics: metrics
+                    cell: cell, asToday: true, priority: priority, ring: row.ring(today.offset),
+                    isLowMood: row.isLowMood(today.offset), effect: effect, metrics: metrics
                 )
-                .frame(width: metrics.disc, height: metrics.disc)
+                // As wide as the mark is: a number's pill is wider than the disc.
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(height: markHeight(metrics))
                 // The stars reach past the mark, and at the accessibility sizes past the card's edge too.
                 .padding(.leading, priority == nil ? 0 : max((metrics.cellWidth - metrics.disc) / 2 - 16, 0))
+                // So does the count of a day done several times.
+                .padding(.trailing, cell.timesShown == nil ? 0 : metrics.roomBesideDisc)
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status.words)
@@ -47,6 +54,12 @@ struct HabitDetailsToday: View {
             .accessibilityValue(priority == nil ? "" : "Priority")
             buttons(status, metrics)
         }
+    }
+
+    /// The mark's line is a little lower than the mark, which reaches into the room over and under it. At the
+    /// accessibility sizes the mark is beside the first of several lines, and has its whole height.
+    private func markHeight(_ metrics: GridMetrics) -> CGFloat {
+        dynamicTypeSize.isAccessibilitySize ? metrics.disc : metrics.disc * 27 / 32
     }
 
     @ViewBuilder
@@ -83,7 +96,7 @@ struct HabitDetailsToday: View {
         case .change:
             dayOptions("Change")
         case .values:
-            VStack(spacing: 12) {
+            VStack(spacing: 13) {
                 if habit.hasMeanings {
                     ValueRows(habit: habit, answers: Set([status.answer].compactMap(\.self)), metrics: metrics) {
                         grid.checkIn(habit, on: today, value: $0, context: modelContext)
@@ -161,7 +174,7 @@ struct HabitDetailsToday: View {
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: metrics.row, maxHeight: .infinity)
         }
-        .buttonStyle(.tile(isAnswer: isAnswer))
+        .buttonStyle(ValueButtonStyle(isAnswer: isAnswer))
         .accessibilityLabel(Amount.text(amount, unit: habit.unit))
         .accessibilityAddTraits(isAnswer ? .isSelected : [])
     }
@@ -199,7 +212,8 @@ struct HabitDetailsToday: View {
         }
     }
 
-    /// A grade's letter, or a mood's face with its word under it, which is what VoiceOver reads.
+    /// A grade's letter, or a mood's face with its word under it, which is what VoiceOver reads. No face is gray for not
+    /// counting: here that would look like one that can't be chosen.
     private func valueButton(_ value: String, of type: CheckInType, isAnswer: Bool, _ metrics: GridMetrics)
         -> some View
     {
@@ -208,8 +222,12 @@ struct HabitDetailsToday: View {
             grid.checkIn(habit, on: today, value: value, context: modelContext)
         } label: {
             VStack(spacing: 2) {
-                Text(value)
-                    .font(.title3.bold())
+                if let mood = MoodFace.Mood(rawValue: value) {
+                    MoodFace(mood, size: metrics.face)
+                } else {
+                    Text(value)
+                        .font(.title2.bold())
+                }
                 if let word {
                     Text(word)
                         .font(.caption2.weight(.medium))
@@ -220,8 +238,32 @@ struct HabitDetailsToday: View {
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: metrics.row, maxHeight: .infinity)
         }
-        .buttonStyle(.tile(isAnswer: isAnswer))
+        .buttonStyle(ValueButtonStyle(isAnswer: isAnswer))
         .accessibilityLabel(word ?? value)
         .accessibilityAddTraits(isAnswer ? .isSelected : [])
+    }
+}
+
+/// One of the answers offered on the page itself, a grade, a mood, or a quick amount: a rounded rectangle with a
+/// control border, or for today's answer, filled with done, filled. The words in it take its color.
+private struct ValueButtonStyle: ButtonStyle {
+    let isAnswer: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 16)
+        configuration.label
+            .foregroundStyle(isAnswer ? Color.onDoneFilled : Color.text)
+            .background(isAnswer ? Color.doneFilled : Color.clear, in: shape)
+            .overlay {
+                if configuration.isPressed {
+                    shape.fill(.controlFill)
+                }
+            }
+            .overlay {
+                if !isAnswer {
+                    shape.strokeBorder(.controlBorder, lineWidth: 1.5)
+                }
+            }
+            .contentShape(shape)
     }
 }

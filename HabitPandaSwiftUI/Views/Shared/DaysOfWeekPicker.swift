@@ -10,7 +10,8 @@ struct DaysOfWeekPicker: View {
         if dynamicTypeSize.isAccessibilitySize {
             VStack(spacing: 0) {
                 presets
-                    .padding(12)
+                    .padding(.horizontal, FormRowMetrics.inset)
+                    .padding(.vertical, 12)
                 ForEach(DayOfWeek.Day.allCases, id: \.self) { day in
                     RowDivider()
                     Toggle(day.name, isOn: $days[contains: day])
@@ -20,28 +21,22 @@ struct DaysOfWeekPicker: View {
         } else {
             VStack(alignment: .leading, spacing: 8) {
                 presets
-                    .padding(.horizontal, 12)
-                // Seven on a line when they fit, 8 apart, or four and three. They come closer only where that's all it
-                // takes, on a narrow phone at about the default text size.
-                let closest = dynamicTypeSize > .xLarge ? ChipFlow.spacing : 4
+                    .padding(.horizontal, FormRowMetrics.inset)
+                // Seven on a line when they fit, 8 apart, or four and three. At about the default text size they come
+                // closer where that's all it takes, and on the narrowest phones they start before the rows' words do.
+                let canBeCloser = dynamicTypeSize <= .xLarge
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 0) {
-                        ForEach(DayOfWeek.Day.allCases, id: \.self) { day in
-                            if day != .sun {
-                                Spacer(minLength: closest)
-                                    .frame(maxWidth: ChipFlow.spacing)
-                            }
-                            chip(day).fixedSize()
-                        }
-                    }
-                    .padding(.horizontal, 3)
+                    sevenDays(closest: canBeCloser ? 3 : ChipFlow.spacing)
+                        .padding(.horizontal, FormRowMetrics.inset)
+                    sevenDays(closest: canBeCloser ? 4 : ChipFlow.spacing)
+                        .padding(.horizontal, 3)
                     Grid(horizontalSpacing: ChipFlow.spacing, verticalSpacing: ChipFlow.spacing) {
                         GridRow { ForEach(DayOfWeek.Day.allCases.prefix(4), id: \.self, content: chip) }
                         GridRow { ForEach(DayOfWeek.Day.allCases.dropFirst(4), id: \.self, content: chip) }
                     }
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, FormRowMetrics.inset)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.vertical, 12)
         }
@@ -52,6 +47,18 @@ struct DaysOfWeekPicker: View {
             ForEach(DayOfWeek.WeekSubset.allCases, id: \.self) { subset in
                 Toggle(subset.name, isOn: $days[isExactly: subset.days])
                     .toggleStyle(.chip)
+            }
+        }
+    }
+
+    private func sevenDays(closest: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(DayOfWeek.Day.allCases, id: \.self) { day in
+                if day != .sun {
+                    Spacer(minLength: closest)
+                        .frame(maxWidth: ChipFlow.spacing)
+                }
+                chip(day).fixedSize()
             }
         }
     }
@@ -82,7 +89,7 @@ private struct CheckRowToggleStyle: ToggleStyle {
                         .foregroundStyle(.tint)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, FormRowMetrics.inset)
             .padding(.vertical, 10)
         }
         .buttonStyle(.row)
@@ -132,7 +139,7 @@ struct ChipFlow: Layout {
     @Previewable @State var days: Set<DayOfWeek.Day> = [.sat, .sun]
     ScrollView {
         DaysOfWeekPicker(days: $days)
-            .background(.card, in: .rect(cornerRadius: 26))
+            .onCard()
             .padding()
     }
     .background(.page)

@@ -10,11 +10,13 @@ import SwiftUI
 
 /// Adds or edits a habit, in a sheet: one row for each field, which says what's chosen now, so the whole habit is on
 /// one screen. Tracking, What Counts, and Cooldown open a menu, and the rest open in place. A number habit's target is
-/// a weekly total or an amount a day, chosen by a chip, and it has a unit and quick amounts. `HabitForm` holds what's
-/// typed and the rules.
+/// a weekly total or an amount a day, chosen by a chip, and it has a unit and quick amounts. Its picture is at the start
+/// of the name's field. `HabitForm` holds what's typed and the rules.
 struct HabitAddEditView: View {
     fileprivate enum Field: Hashable {
         case name, target, amount, unit
+        /// Any emoji, for the picture, from the emoji keyboard.
+        case anyEmoji
         /// The line on what a value means.
         case meaning(String)
         /// One of a number habit's quick amounts, by its place.
@@ -24,7 +26,7 @@ struct HabitAddEditView: View {
         var hasNumberPad: Bool {
             switch self {
             case .target, .amount, .quickAmount: true
-            case .name, .unit, .meaning: false
+            case .name, .anyEmoji, .unit, .meaning: false
             }
         }
     }
@@ -50,7 +52,7 @@ struct HabitAddEditView: View {
             save: save
         ) {
             FormHeading("Name")
-            nameCard
+            NameField(form: $form, focus: $focus)
             if form.needsName, !form.isNew {
                 FormNote("A habit needs a name.")
             }
@@ -87,7 +89,7 @@ struct HabitAddEditView: View {
                     }
                 }
             }
-            .padding(.top, 22)
+            .padding(.top, 23)
             FormCard {
                 FormDisclosureRow(title: "Days", value: form.daysWords, isOpen: $isDaysOpen) {
                     DaysOfWeekPicker(days: $form.values.days)
@@ -101,9 +103,13 @@ struct HabitAddEditView: View {
                     title: "Cooldown", choices: Array(HabitForm.cooldownChoices),
                     selection: $form.values.cooldownDays, name: HabitForm.cooldownWords)
             }
-            .padding(.top, 22)
+            .padding(.top, 23)
             if form.needsDay {
                 FormNote("Choose at least one day.")
+            }
+            // While the keyboard is down.
+            if focus == nil {
+                ReadyPanda(form: form)
             }
         }
         .onAppear(perform: loadTimeWindows)
@@ -127,37 +133,6 @@ struct HabitAddEditView: View {
         }
     }
 
-    /// A long name wraps, and its row grows.
-    private var nameCard: some View {
-        FormCard {
-            ZStack(alignment: .topLeading) {
-                let example = "Such as Make the bed"
-                // Not the field's own prompt, which stays on one line and is cut at the largest text sizes.
-                if form.values.name.isEmpty {
-                    Text(example)
-                        .foregroundStyle(.smallText)
-                        .accessibilityHidden(true)
-                }
-                TextField("Name", text: $form.values.name, prompt: Text(verbatim: ""), axis: .vertical)
-                    .foregroundStyle(.text)
-                    .focused($focus, equals: .name)
-                    .submitLabel(.done)
-                    .accessibilityLabel("Name")
-                    .accessibilityHint(example)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
-            .frame(minHeight: Constants.minTappableDimension + 8)
-            .contentShape(.rect)
-            .onTapGesture { focus = .name }
-            .onChange(of: form.values.name) { before, typed in
-                let (name, isDone) = HabitForm.name(typing: typed, over: before)
-                if name != typed { form.values.name = name }
-                if isDone { focus = nil }
-            }
-        }
-    }
-
     private func loadTimeWindows() {
         do {
             timeWindows = try TimeWindow.getAll(context: modelContext)
@@ -171,6 +146,173 @@ struct HabitAddEditView: View {
     private func save() throws {
         try form.save(context: modelContext)
         ReminderNotificationService.refreshNotificationsForAllReminders()
+    }
+}
+
+/// The name, with the habit's picture at the start of its field, and under it where the picture came from, or the few to
+/// choose from. A long name wraps, its row grows, and the picture stays beside its first line.
+private struct NameField: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Binding var form: HabitForm
+    @FocusState.Binding var focus: HabitAddEditView.Field?
+    /// Kept while the form is open, so the phone's model stays ready for the next name.
+    @State private var suggester = PictureSuggester.forForm()
+    /// Where to put the name's caret, once the field was given another name than was typed. Nil the rest of the time,
+    /// when the caret is the field's own.
+    @State private var caret: TextSelection?
+    @State private var anyEmojiGate = EmojiKeyboard.Gate()
+
+    var body: some View {
+        let metrics = FormRowMetrics(dynamicTypeSize)
+        VStack(alignment: .leading, spacing: 0) {
+            FormCard {
+                HStack(alignment: .top, spacing: 0) {
+                    PicturePlace(field: form.picture, height: metrics.height) {
+                        slide { form.picture.placeTapped() }
+                    }
+                    .padding(.leading, 6)
+                    name(metrics)
+                }
+            }
+            .background(alignment: .topLeading) {
+                // Here whether or not the few are, so the keyboard changes over without going down.
+                EmojiKeyboard(gate: anyEmojiGate) { typed in
+                    slide {
+                        // Which closes the few, and the name has its keyboard again.
+                        form.picture.choose(typed: typed)
+                    }
+                }
+                .focused($focus, equals: .anyEmoji)
+                .accessibilityLabel("Any emoji")
+                .accessibilityHidden(focus != .anyEmoji)
+            }
+            if let note = form.picture.note {
+                PictureNote(note: note) { form.picture.suggestAgain() }
+            } else {
+                PictureTray(
+                    field: form.picture,
+                    choose: { emoji in slide { form.picture.choose(emoji) } },
+                    chooseNone: { slide { form.picture.chooseNone() } },
+                    chooseAny: EmojiKeyboard.isOn ? { openAnyEmoji() } : nil
+                )
+                .padding(.leading, 4)
+                .padding(.top, 8)
+            }
+        }
+        .onChange(of: form.values.name) { before, typed in
+            var changed = form
+            let isDone = changed.nameChanged(from: before)
+            let name = changed.values.name
+            if name != typed {
+                form = changed
+                caret = TextSelection(insertionPoint: HabitForm.caret(in: name, typing: typed, over: before))
+            }
+            if isDone { focus = nil }
+        }
+        .onChange(of: focus) { before, _ in
+            if before == .name { form.picture.left() }
+        }
+        .onChange(of: form.picture.choices == nil) { _, isClosed in
+            if isClosed, focus == .anyEmoji { focus = .name }
+        }
+        .onAppear { suggester.warm() }
+        .task(id: form.picture.ask) {
+            guard let ask = form.picture.ask else { return }
+            let emoji = await suggester.emoji(for: ask.name)
+            if !Task.isCancelled { form.picture.answered(emoji, to: ask) }
+        }
+    }
+
+    /// The name, with the picture told of each letter in the same change, so a letter draws the form once. What the form
+    /// takes out again, a line from Return or an emoji at the start, goes in first and `onChange` takes it out: the field
+    /// keeps what was typed when it's given back what it had.
+    private var typedName: Binding<String> {
+        Binding {
+            form.values.name
+        } set: { typed in
+            caret = nil
+            var changed = form
+            changed.values.name = typed
+            _ = changed.nameChanged(from: form.values.name)
+            if changed.values.name == typed { form = changed } else { form.values.name = typed }
+        }
+    }
+
+    /// The caret for the field to take, which is let go of as soon as it moves. A plain binding would hold every place the
+    /// caret has been, and with one the field loses the first letter after a space.
+    private var movedCaret: Binding<TextSelection?> {
+        Binding {
+            caret
+        } set: { _ in
+            caret = nil
+        }
+    }
+
+    private func name(_ metrics: FormRowMetrics) -> some View {
+        ZStack(alignment: .topLeading) {
+            let example = "Such as Make the bed"
+            // Not the field's own prompt, which stays on one line and is cut at the largest text sizes.
+            if form.values.name.isEmpty {
+                Text(example)
+                    .foregroundStyle(.smallText)
+                    .accessibilityHidden(true)
+            }
+            TextField("Name", text: typedName, selection: movedCaret, prompt: Text(verbatim: ""), axis: .vertical)
+                .foregroundStyle(.text)
+                .focused($focus, equals: .name)
+                .submitLabel(.done)
+                .accessibilityLabel("Name")
+                .accessibilityHint(example)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, FormRowMetrics.inset)
+        .padding(.vertical, metrics.room)
+        .frame(minHeight: metrics.height)
+        .contentShape(.rect)
+        .onTapGesture { focus = .name }
+    }
+
+    private func openAnyEmoji() {
+        anyEmojiGate.isOpen = true
+        focus = .anyEmoji
+    }
+
+    /// Opens or closes the few, which moves what's below.
+    private func slide(_ change: () -> Void) {
+        withAnimation(reduceMotion ? nil : .snappy, change)
+    }
+}
+
+/// Under a new habit's cards once it can be saved: the panda, standing, and when the habit starts. Not at the
+/// accessibility text sizes, where the words need its room.
+private struct ReadyPanda: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let form: HabitForm
+    @State private var today = Date.today
+
+    var body: some View {
+        Group {
+            if !dynamicTypeSize.isAccessibilitySize,
+                let words = form.startWords(today: today, calendar: .autoupdatingCurrent)
+            {
+                HStack(spacing: 16) {
+                    Panda(.standing, width: 100)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Ready when you are")
+                            .font(.headline)
+                            .foregroundStyle(.text)
+                        Text(words)
+                            .font(.subheadline)
+                            .foregroundStyle(.smallText)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .padding(.horizontal, FormRowMetrics.inset)
+                .padding(.top, 34)
+            }
+        }
+        .onNewDay { today = .today }
     }
 }
 
@@ -208,7 +350,7 @@ private struct TargetRow: View {
                 title: "Target", words: "\(form.target) \(form.targetUnit)", value: $form.target,
                 range: 1...form.type.targetLimit)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, FormRowMetrics.inset)
         .padding(.vertical, 8)
         .onAppear { text = String(form.target) }
         .onChange(of: text) {
@@ -250,7 +392,8 @@ private struct NumberTargetRows: View {
                 Toggle("An Amount a Day", isOn: chip(isWeeklyTotal: false))
                     .toggleStyle(.chip)
             }
-            .padding(12)
+            .padding(.horizontal, FormRowMetrics.inset)
+            .padding(.vertical, 12)
             RowDivider()
             amountRow
             if !form.isWeeklyTotal {
@@ -309,8 +452,7 @@ private struct NumberTargetRows: View {
                     HStack(spacing: 6) {
                         Text(HabitForm.name(of: form.values.amountRule))
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.smallText)
+                            .font(.caption.weight(.semibold))
                     }
                     .foregroundStyle(.text)
                     .padding(.horizontal, 14)
@@ -322,7 +464,7 @@ private struct NumberTargetRows: View {
                 .accessibilityValue(HabitForm.name(of: form.values.amountRule))
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, FormRowMetrics.inset)
         .padding(.vertical, 8)
         .onChange(of: form.values.amount) {
             let cleaned = Amount.cleaned(form.values.amount)
@@ -354,10 +496,7 @@ private struct UnitRow: View {
                 .focused($focus, equals: .unit)
                 .accessibilityLabel("Unit")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: Constants.minTappableDimension + 8, alignment: .leading)
-        .contentShape(.rect)
+        .formRow(alignment: .leading)
         .onTapGesture { focus = .unit }
         .id(HabitAddEditView.Field.unit)
         .onChange(of: form.values.unit) {
@@ -387,7 +526,8 @@ private struct QuickAmountFields: View {
                 .foregroundStyle(.smallText)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(12)
+        .padding(.horizontal, FormRowMetrics.inset)
+        .padding(.vertical, 12)
     }
 
     private func field(_ place: Int) -> some View {
@@ -428,7 +568,7 @@ private struct MeaningFields: View {
                 .font(.footnote)
                 .foregroundStyle(.smallText)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, FormRowMetrics.inset)
                 .padding(.vertical, 12)
         }
     }
@@ -454,10 +594,7 @@ private struct MeaningFields: View {
             .submitLabel(value == form.type.options.last ? .done : .next)
             .accessibilityLabel("What \(form.type.name(of: value)) means")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: Constants.minTappableDimension + 8, alignment: .leading)
-        .contentShape(.rect)
+        .formRow(alignment: .leading)
         .onTapGesture { focus = .meaning(value) }
         .id(HabitAddEditView.Field.meaning(value))
         .onChange(of: form.values[meaningOf: value]) { before, typed in

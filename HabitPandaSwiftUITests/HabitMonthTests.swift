@@ -186,15 +186,15 @@ import Testing
         #expect(days.suffix(30).first?.heading == "Nov")
     }
 
-    /// In a month a mark is smaller, and at every standard text size a priority's stars stay clear of today's ring and
-    /// inside the day's column, a seventh of the card.
+    /// In a month a mark is smaller, and at every standard text size a priority's stars stay inside the day's column, a
+    /// seventh of the card, and clear of the middle of today's ring.
     @Test(arguments: DynamicTypeSize.allCases.filter { !$0.isAccessibilitySize })
     func theMarksFitAMonth(size: DynamicTypeSize) {
         let metrics = GridMetrics(size).inMonth
         #expect(metrics.disc < GridMetrics(size).disc)
         for star in metrics.stars {
             let reach = (star.x * star.x + star.y * star.y).squareRoot()
-            #expect(reach - star.radius >= metrics.disc / 2)
+            #expect(reach - star.radius >= metrics.disc * 0.33)
             #expect(abs(star.x) + star.radius <= 22.5)
         }
     }

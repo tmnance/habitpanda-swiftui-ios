@@ -152,6 +152,15 @@ struct HabitForm {
         return isDone
     }
 
+    /// Where the caret goes when the name's field is given `name` in place of what was typed over `before`, so typing goes
+    /// on where it was: right after what was typed. An emoji that became the picture was at the start, so that's where
+    /// the caret goes after one typed there.
+    static func caret(in name: String, typing typed: String, over before: String) -> String.Index {
+        // What comes after the caret is what the typing left alone, up to all that's left of the name.
+        let after = zip(typed.reversed(), before.reversed()).prefix { $0 == $1 }.count
+        return name.index(name.endIndex, offsetBy: -after, limitedBy: name.startIndex) ?? name.startIndex
+    }
+
     // MARK: - What it says
 
     var isNew: Bool { habit == nil }
@@ -178,6 +187,19 @@ struct HabitForm {
     /// What keeps it from being saved, or nil: "Needs a name".
     var missing: String? {
         FormWords.missing([needsName ? "a name" : nil, needsAmount ? "an amount" : nil, needsDay ? "a day" : nil])
+    }
+
+    /// When a new habit starts, once it can be saved: "Save it, and it starts today.", or the next of its days by name
+    /// when today isn't one. Nil for a saved habit, and while something's missing. `today` is any moment of the day, and
+    /// `calendar` says which weekday it is where the phone is.
+    func startWords(today: Date, calendar: Calendar) -> String? {
+        let weekday = DayOfWeek.convertWeekdayToOffset(calendar.component(.weekday, from: today))
+        guard isNew, missing == nil, let today = DayOfWeek.Day.from(offset: weekday) else { return nil }
+        let week = DayOfWeek.Day.allCases
+        let next = (0..<week.count).lazy.map { week[(today.rawValue + $0) % week.count] }.first(
+            where: values.days.contains)
+        guard let next else { return nil }
+        return "Save it, and it starts \(next == today ? "today" : next.name)."
     }
 
     /// Whether closing the form would lose something.

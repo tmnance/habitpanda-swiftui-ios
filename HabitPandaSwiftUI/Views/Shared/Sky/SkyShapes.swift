@@ -39,6 +39,9 @@ enum SkyShapes {
         path.closeSubpath()
     }
 
+    /// How far around the moon's middle its halo goes.
+    static let moonHalo: CGFloat = 27
+
     /// A star with four points.
     static let twinkle = Path { path in
         path.move(to: CGPoint(x: 0, y: -5))

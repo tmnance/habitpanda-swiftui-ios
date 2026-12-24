@@ -30,14 +30,18 @@ enum Theme {
     static let tallButtonCorner: CGFloat = 30
     /// A chip's corner at the accessibility text sizes: a capsule's at its least height of 44.
     static let tallChipCorner: CGFloat = 22
+    /// A card's corner.
+    static let cardCorner: CGFloat = 26
     /// A tile's corner, in the day's options, and a toast's.
     static let tileCorner: CGFloat = 20
     /// A toast's corner at the accessibility text sizes, where it's taller.
     static let tallToastCorner: CGFloat = 28
     /// A shadow's color, a black with a little green in it: the same in light and dark, so not a role.
     private static let shadow = Color(red: 10 / 255, green: 30 / 255, blue: 16 / 255)
-    /// The shadow under what floats, the toast and Finish Up.
+    /// The shadow under what floats, such as the toast.
     static let floatingShadow = shadow.opacity(0.26)
+    /// Finish Up's, which is lighter: its color is the text's in light.
+    static let finishUpShadow = Color(red: 23 / 255, green: 33 / 255, blue: 26 / 255).opacity(0.14)
     /// The one under a tag stuck on a card.
     static let tagShadow = shadow.opacity(0.18)
     /// The ring around the day's answer among the tiles: how far out it reaches, past a gap of 2, and how thick it is.
@@ -46,6 +50,12 @@ enum Theme {
 
     static func buttonShape(_ size: DynamicTypeSize) -> AnyShape {
         size.isAccessibilitySize ? AnyShape(RoundedRectangle(cornerRadius: tallButtonCorner)) : AnyShape(Capsule())
+    }
+
+    /// A button's least height, as the theme guidelines draw it: 50 at the default text size, 60 at the largest standard
+    /// one, and 88 at the largest accessibility one.
+    static func buttonHeight(_ size: DynamicTypeSize) -> CGFloat {
+        max(GridMetrics.size(size, drawn: 50, 60, 88), Constants.minTappableDimension)
     }
 
     static func chipShape(_ size: DynamicTypeSize) -> AnyShape {
@@ -111,7 +121,7 @@ enum TitleStyle: CaseIterable {
 }
 
 /// A title style's typeface at the phone's text size, and with its Bold Text. `titleStyle(_:)` sets it on a view. A view
-/// whose title starts a longer line, such as the count before what counts, needs it as a `Text`, which can't read the
+/// whose title starts a longer line, wrapping with the words after it, needs it as a `Text`, which can't read the
 /// phone's settings: the view keeps one of these, as in `private let count = TitleType(.count)`, and sets
 /// `Text("2 of 5").titleStyle(count)` in the line.
 struct TitleType: DynamicProperty {
@@ -263,7 +273,11 @@ extension ButtonStyle where Self == TextButtonStyle {
     static var text: TextButtonStyle { TextButtonStyle() }
 }
 
-/// The three capsules. Its height comes from its text, so it grows with the text size: 50 at the default size.
+extension ButtonStyle where Self == PressableButtonStyle {
+    static var pressable: PressableButtonStyle { PressableButtonStyle() }
+}
+
+/// The three capsules. Its height grows with the text size, and again when its words take more than one line.
 private struct CapsuleButton: View {
     enum Kind { case main, second, outlined }
 
@@ -282,8 +296,11 @@ private struct CapsuleButton: View {
             .multilineTextAlignment(.center)
             .foregroundStyle(words)
             .padding(.horizontal, 16)
-            .padding(.vertical, isSmall ? 4 : 14)
-            .frame(minWidth: Constants.minTappableDimension, minHeight: Constants.minTappableDimension)
+            .padding(.vertical, isSmall ? 4 : 10)
+            .frame(
+                minWidth: Constants.minTappableDimension,
+                minHeight: isSmall ? Constants.minTappableDimension : Theme.buttonHeight(dynamicTypeSize)
+            )
             .background(fill, in: shape)
             .overlay {
                 if kind == .outlined {
@@ -405,7 +422,7 @@ private struct Chip: View {
                 }
                 .contentShape(shape)
         }
-        .buttonStyle(Pressable())
+        .buttonStyle(.pressable)
         .opacity(isEnabled ? 1 : Theme.disabledOpacity)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
@@ -433,8 +450,8 @@ private struct RoundButton: View {
     }
 }
 
-/// Shows a press, and nothing else.
-private struct Pressable: ButtonStyle {
+/// Shows a press, and nothing else, for a control that draws itself, such as a chip or a picture to choose.
+struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? Theme.pressedOpacity : 1)
     }

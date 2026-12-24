@@ -88,6 +88,12 @@ import Testing
             #expect(!outline.isEmpty)
             #expect(frame.contains(outline.boundingRect), "\(outline.boundingRect)")
         }
+        // The face in a mood habit's ring is a line. Two short ones over the smile are its eyes.
+        let face = RingFace().path(in: frame).strokedPath(RingFace.line(in: 24))
+        #expect(frame.contains(face.boundingRect), "\(face.boundingRect)")
+        for (x, y) in [(3.5, 12.0), (9.25, 9.8), (14.75, 9.8), (12, 15.2)] {
+            #expect(face.contains(CGPoint(x: x, y: y)), "\(x), \(y)")
+        }
     }
 
     /// A pose takes the room of its box, whatever it draws past it, so what it's placed by is its edge.

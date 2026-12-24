@@ -29,6 +29,15 @@
 				<string>C617.1</string>
 			</array>
 		</dict>
+		<!-- Whether the emoji keyboard is on, for the habit form's button that opens it. -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryActiveKeyboards</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>54BD.1</string>
+			</array>
+		</dict>
 	</array>
 </dict>
 </plist>

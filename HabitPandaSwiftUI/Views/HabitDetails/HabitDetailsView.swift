@@ -9,11 +9,11 @@ import Combine
 import SwiftData
 import SwiftUI
 
-/// One habit, on one page of cards: today, the last 7 days against its target, its recent days, a month at a time from
-/// its first check-in on, its reminders, the way to its whole history, and Delete Habit at the end. Its name is above
-/// the first card, and the top bar shows it once it scrolls away. A `HabitGridModel` of its own reads the habit's days,
-/// back to the recent days' first or the shown month's, so today's buttons, the days, and a day's options work as the
-/// grid's do, and their toasts show here.
+/// One habit, on one page of cards over the sky: today, the last 7 days against its target, its recent days, a month at
+/// a time from its first check-in on, its reminders, the way to its whole history, and Delete Habit at the end. Its
+/// picture and name are above the first card, which the panda looks over, and the top bar shows them once they scroll
+/// away. A `HabitGridModel` of its own reads the habit's days, back to the recent days' first or the shown month's, so
+/// today's buttons, the days, and a day's options work as the grid's do, and their toasts show here.
 struct HabitDetailsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(Router.self) private var router
@@ -33,6 +33,7 @@ struct HabitDetailsView: View {
     @State private var isDeleteAlertPresented = false
     @State private var checkInCount: Int?
     @State private var deleteMessage = ""
+    /// How high the words on the sky are, with the room around them, which is where the first card starts.
     @State private var headerHeight: CGFloat = 0
     @State private var isNameScrolledAway = false
     /// Scrolled to the reminders once, when opened for them, and not again on coming back to the page.
@@ -40,6 +41,8 @@ struct HabitDetailsView: View {
 
     /// How many days the recent days go back: the grid's.
     private static let recentDayCount = HabitListView.daysToDisplay
+    /// From the side of the phone to a card.
+    static let margin: CGFloat = 16
 
     init(habit: Habit, showsReminders: Bool = false) {
         self.habit = habit
@@ -72,6 +75,7 @@ struct HabitDetailsView: View {
                             HabitDetailsToday(
                                 habit: habit, row: row, today: today, effect: grid.effect(on: habit), grid: grid)
                         }
+                        .background(alignment: .topTrailing) { HabitPagePanda() }
                     }
                     heading("Last 7 Days")
                     card {
@@ -100,7 +104,7 @@ struct HabitDetailsView: View {
                     card(padded: false) { deleteHabit }
                         .padding(.top, 40)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, Self.margin)
                 .padding(.bottom, 32)
             }
             .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -116,19 +120,28 @@ struct HabitDetailsView: View {
                 }
             }
         }
-        .background(.page)
+        // The iPhone's own ends in a line, which cuts the cards.
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .skyBackground(.habit, horizon: HabitHeaderRoom.horizon(headerHeight: headerHeight))
         .toastView(toast: $grid.toast)
         .navigationTitle(habit.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .title) {
                 // The page's own heading says it until it scrolls away. VoiceOver has the navigation title.
-                Text(habit.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .opacity(isNameScrolledAway ? 1 : 0)
-                    .animation(.easeInOut(duration: 0.2), value: isNameScrolledAway)
-                    .accessibilityHidden(true)
+                HStack(spacing: 0) {
+                    // With none, no room is kept for it: there's no list here to line up with.
+                    if let picture = habit.picture {
+                        HabitPictureMark(picture: picture, place: .gridCloser)
+                    }
+                    Text(habit.name)
+                        .titleStyle(.bar)
+                        .foregroundStyle(.text)
+                        .lineLimit(1)
+                }
+                .opacity(isNameScrolledAway ? 1 : 0)
+                .animation(.easeInOut(duration: 0.2), value: isNameScrolledAway)
+                .accessibilityHidden(true)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Edit") {
@@ -168,23 +181,13 @@ struct HabitDetailsView: View {
 
     private static let remindersID = "reminders"
 
-    /// The name, which takes a second line when it needs one, and its times of day under it.
     private var header: some View {
-        let timeWindows = habit.orderedTimeWindows
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(habit.name)
-                .font(.title.bold())
-                .foregroundStyle(.text)
-                .accessibilityAddTraits(.isHeader)
-            if !timeWindows.isEmpty {
-                Text(timeWindows.map { "\($0.displayEmoji) \($0.displayName)" }.joined(separator: ", "))
-                    .font(.subheadline)
-                    .foregroundStyle(.smallText)
-            }
-        }
-        .padding(.horizontal, 4)
-        .padding(.top, 4)
-        .padding(.bottom, 12)
+        HabitDetailsHeader(
+            picture: habit.picture, name: habit.name,
+            timesOfDay: habit.orderedTimeWindows.map { "\($0.displayEmoji) \($0.displayName)" }.joined(separator: ", ")
+        )
+        // Its room is from the sides of the phone, and past the cards' margins.
+        .padding(.horizontal, -Self.margin)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
         } action: {
@@ -206,8 +209,7 @@ struct HabitDetailsView: View {
         content()
             .padding(padded ? 16 : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.card, in: .rect(cornerRadius: 26))
-            .clipShape(.rect(cornerRadius: 26))
+            .onCard()
     }
 
     /// The count goes under the name at the accessibility sizes, so the name keeps the row's width.
@@ -232,9 +234,7 @@ struct HabitDetailsView: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.smallText)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .frame(minHeight: Constants.minTappableDimension + 8)
+            .formRow()
         }
         .buttonStyle(.row)
         .accessibilityLabel("All Check-Ins")
@@ -250,9 +250,7 @@ struct HabitDetailsView: View {
                     .accessibilityHidden(true)
             }
             .foregroundStyle(.delete)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .frame(minHeight: Constants.minTappableDimension + 8)
+            .formRow()
         }
         .buttonStyle(.row)
     }

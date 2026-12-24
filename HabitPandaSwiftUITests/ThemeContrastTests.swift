@@ -78,7 +78,9 @@ import UIKit
         text("The text on today's date", .role(.onTodayDate), on: .role(.todayDate)),
         text("The text on the day's answer among the tiles", .role(.onDoneFilled), on: .role(.doneFilled)),
         text("The delete color on a card", .role(.delete), on: .role(.card)),
-        text("The delete color on a control's fill, as the alert has it", .role(.delete), on: .controlFill(on: .card)),
+        text(
+            "The delete color on a control's fill, as Delete Habit has it while pressed", .role(.delete),
+            on: .controlFill(on: .card)),
         text("The text on the delete color, on a button and an error's toast", .role(.onDelete), on: .role(.delete)),
         text("The white text the iPhone puts on a swipe's button", .role(.white), on: .role(.deleteSwipe)),
         text("Text on a control's fill, on a card", .role(.text), on: .controlFill(on: .card)),

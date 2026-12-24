@@ -1,6 +1,47 @@
 import SwiftUI
 
-// What the habit form and the reminder form are built from, drawn as habit details' cards are.
+// What the habit form and the reminder form are built from, drawn as habit details' cards are, whose rows are these too.
+
+/// A form's row at a text size, as the theme guidelines draw one.
+struct FormRowMetrics {
+    /// From a card's sides to its rows' words, and to the chips and fields under them.
+    static let inset: CGFloat = 16
+
+    /// Its least height.
+    let height: CGFloat
+    /// The room over and under one line of a field in it. A field that wraps keeps it, so its first line doesn't move.
+    let room: CGFloat
+
+    init(_ size: DynamicTypeSize) {
+        height = max(Constants.minTappableDimension + 8, GridMetrics(size).row)
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
+        let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+        // One line of a field is a whole number of points high, rounded up, but for what adding the two is off by. The leading
+        // is negative at the largest text sizes, where only the lines after the first are closer for it.
+        let line = (font.lineHeight + max(font.leading, 0) - 0.01).rounded(.up)
+        room = max((height - line) / 2, 10)
+    }
+}
+
+extension View {
+    /// A row in a card, on a form or a habit's page, at least as high as one is drawn at the text size.
+    func formRow(alignment: Alignment = .center) -> some View {
+        modifier(FormRow(alignment: alignment))
+    }
+}
+
+private struct FormRow: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let alignment: Alignment
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.horizontal, FormRowMetrics.inset)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: FormRowMetrics(dynamicTypeSize).height, alignment: alignment)
+            .contentShape(.rect)
+    }
+}
 
 /// A card's heading, with what's chosen at its end, or under it at the accessibility text sizes.
 struct FormHeading: View {
@@ -29,7 +70,7 @@ struct FormHeading: View {
                     .foregroundStyle(.smallText)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, FormRowMetrics.inset)
         .padding(.bottom, 8)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -43,8 +84,7 @@ struct FormCard<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.card, in: .rect(cornerRadius: 26))
-            .clipShape(.rect(cornerRadius: 26))
+            .onCard()
     }
 }
 
@@ -61,8 +101,8 @@ struct FormNote: View {
             .font(.footnote)
             .foregroundStyle(.smallText)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
+            .padding(.horizontal, FormRowMetrics.inset)
+            .padding(.top, 7)
     }
 }
 
@@ -90,14 +130,11 @@ struct FormRowLabel: View {
                         maxWidth: .infinity, alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing)
             }
             Image(systemName: symbol)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.smallText)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.text)
                 .frame(width: 18)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(minHeight: Constants.minTappableDimension + 8)
-        .contentShape(.rect)
+        .formRow()
     }
 }
 
@@ -174,7 +211,7 @@ struct FormStepper: View {
         HStack(spacing: 0) {
             half("minus", by: -1)
             Rectangle()
-                .fill(.controlBorder.opacity(0.4))
+                .fill(.hairline)
                 .frame(width: 1)
             half("plus", by: 1)
         }
@@ -200,7 +237,7 @@ struct FormStepper: View {
             Image(systemName: symbol)
                 .fontWeight(.medium)
                 .foregroundStyle(.text)
-                .opacity(range.contains(value + step) ? 1 : 0.35)
+                .opacity(range.contains(value + step) ? 1 : Theme.disabledOpacity)
                 .frame(width: max(width, 50))
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)

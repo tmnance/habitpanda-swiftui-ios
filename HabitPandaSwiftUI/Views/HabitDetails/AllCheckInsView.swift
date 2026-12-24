@@ -2,9 +2,9 @@ import Combine
 import SwiftData
 import SwiftUI
 
-/// A habit's whole history, opened from its details: one card a month, newest first, each check-in with its mark, its
-/// day, what it recorded, and when it was added. A swipe removes one, with Undo. Delete Check-Ins, in the top bar,
-/// deletes every one or those through a day, and asks first.
+/// A habit's whole history, opened from its details: one card a month over the sky, newest first, each check-in with
+/// its mark, its day, what it recorded, and when it was added. A swipe removes one, with Undo. Delete Check-Ins, in the
+/// top bar, deletes every one or those through a day, and asks first.
 struct AllCheckInsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -19,6 +19,9 @@ struct AllCheckInsView: View {
     /// Delete Check-Ins' answer, carried out once its sheet is gone, so the sheet never redraws from the history the
     /// delete changes, and the toast shows on this screen.
     @State private var confirmedDeletion: CheckInDeletion?
+    /// How far below the top bar the first card starts, when larger text puts it lower than the sky was drawn for. It
+    /// doesn't change as the list scrolls.
+    @State private var horizon: CGFloat?
 
     var body: some View {
         // A stack, not a group, so there's a view to appear, and load, before there's a history.
@@ -32,12 +35,26 @@ struct AllCheckInsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.page)
+        .skyBackground(.checkIns, horizon: horizon, isOpen: history?.isEmpty == true)
         .toastView(toast: $toast)
+        // The navigation title names the screen for VoiceOver; the title item draws it, in the titles' type.
         .navigationTitle("All Check-Ins")
-        .navigationSubtitle(subtitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .title) {
+                Text("All Check-Ins")
+                    .titleStyle(.bar)
+                    .foregroundStyle(.text)
+            }
+            ToolbarItem(placement: .subtitle) {
+                Text(subtitle)
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(.skySmallText)
+                    .lineLimit(1)
+                    // A long name gives way, and not the count after it.
+                    .truncationMode(.middle)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Delete", action: showDelete)
                     .accessibilityLabel("Delete Check-Ins")
@@ -69,10 +86,10 @@ struct AllCheckInsView: View {
     private var empty: some View {
         VStack(spacing: 8) {
             Text("No Check-Ins Yet")
-                .font(.title2.bold())
+                .titleStyle(.message)
                 .foregroundStyle(.text)
             Text("Each check-in shows here, newest first.")
-                .foregroundStyle(.smallText)
+                .foregroundStyle(.skySmallText)
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 40)
@@ -86,42 +103,67 @@ struct AllCheckInsView: View {
                     // By the IDs, so only the rows drawn read their check-ins (see `CheckInHistory`).
                     ForEach(history.rows(in: month)) { row in
                         let checkIn = history.checkIns[row.index]
-                        CheckInRow(checkIn: checkIn, today: today, metrics: metrics)
-                            .listRowInsets(.vertical, 8)
-                            .listRowBackground(Color.card)
-                            .listRowSeparatorTint(.hairline)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button("Remove", role: .destructive) {
-                                    remove(checkIn)
-                                }
-                                .tint(.deleteSwipe)
-                            }
+                        SwipeableRow(checkIn: checkIn, today: today, metrics: metrics) { remove(checkIn) }
                     }
                 } header: {
-                    monthHeader(month)
+                    Group {
+                        if month.id == history.months.first?.id {
+                            // Room for the sky over it, as over a habit's first card, which starts on the horizon.
+                            monthHeader(month)
+                                .padding(.bottom, 10)
+                                .frame(minHeight: SkyScreen.checkIns.horizon, alignment: .bottom)
+                                .onGeometryChange(for: CGFloat.self) {
+                                    $0.size.height
+                                } action: {
+                                    horizon = HabitHeaderRoom.horizon(headerHeight: $0)
+                                }
+                                .listRowInsets(.vertical, 0)
+                        } else {
+                            monthHeader(month)
+                        }
+                    }
+                    // As far in from the cards' sides as a heading on a habit's page is.
+                    .listRowInsets(.horizontal, FormRowMetrics.inset)
                 }
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
+        // The iPhone's own ends in a line, which cuts the cards.
+        .scrollEdgeEffectStyle(.soft, for: .top)
     }
 
-    /// The month, and its count at the far end.
+    /// The month, then its count, right on the sky: in the text color, which is easy to read on all of it, and ending
+    /// before the sun or moon, which they would pass over at the far end.
     private func monthHeader(_ month: CheckInHistory.Month) -> some View {
         let name = HistoryWords.month(month.first, calendar: .current, locale: .current)
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(name)
-                .font(.headline)
-                .foregroundStyle(.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text("\(month.count)")
-                .font(.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(.smallText)
+        let count = "\(month.count) check-in\(month.count == 1 ? "" : "s")"
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let layout =
+            isStacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+        return HStack(spacing: 0) {
+            layout {
+                Text(name)
+                    .font(.headline)
+                Text(count)
+                    .font(.subheadline)
+                    .monospacedDigit()
+            }
+            .foregroundStyle(.text)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Color.clear
+                .frame(height: 0)
+                .containerRelativeFrame(.horizontal) { width, _ in
+                    // The heading already ends this far from the side.
+                    HabitHeaderRoom.besideSun(width: width) - 32
+                }
         }
         .textCase(nil)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name), \(month.count) check-in\(month.count == 1 ? "" : "s")")
+        .accessibilityLabel("\(name), \(count)")
         .accessibilityAddTraits(.isHeader)
     }
 
@@ -213,6 +255,33 @@ private struct DeleteSheetCloser: ViewModifier {
     }
 }
 
+/// A check-in's row in its card, with Remove under a swipe. The card's color is the row's own background here, so its
+/// ends are too: while the row is swiped aside the end that leaves the card's side is round, as the iPhone's own is.
+private struct SwipeableRow: View {
+    let checkIn: CheckIn
+    let today: Date
+    let metrics: GridMetrics
+    let remove: () -> Void
+
+    @State private var isSwiped = false
+
+    var body: some View {
+        let corner = isSwiped ? Theme.cardCorner : 0
+        CheckInRow(checkIn: checkIn, today: today, metrics: metrics)
+            .listRowInsets(.vertical, 8)
+            .listRowBackground(
+                UnevenRoundedRectangle(cornerRadii: .init(bottomTrailing: corner, topTrailing: corner)).fill(.card)
+            )
+            .listRowSeparatorTint(.hairline)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button("Remove", role: .destructive, action: remove)
+                    .tint(.deleteSwipe)
+            } onPresentationChanged: {
+                isSwiped = $0
+            }
+    }
+}
+
 /// One check-in: its mark, as the grid draws it, then its day, and what it recorded with the time it was added. At
 /// the accessibility sizes the mark is above the words, which then have the row's width.
 private struct CheckInRow: View {
@@ -234,7 +303,7 @@ private struct CheckInRow: View {
             isStacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 14))
         layout {
-            HabitGridMark(cell: GridReport.Cell(checkIn.type, value: checkIn.value), asToday: false, metrics: metrics)
+            mark
                 .frame(width: metrics.disc, height: metrics.disc, alignment: isStacked ? .leading : .center)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -249,6 +318,14 @@ private struct CheckInRow: View {
         .frame(minHeight: Constants.minTappableDimension)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("checkInRow")
+    }
+
+    private var mark: some View {
+        let cell = GridReport.Cell(checkIn.type, value: checkIn.value)
+        return HabitGridMark(
+            cell: cell, asToday: false, isLowMood: cell.isLowMood(checkIn.habit.whatCounts),
+            metrics: metrics.besideWords
+        )
     }
 }
 
@@ -306,7 +383,7 @@ struct DeleteCheckInsSheet: View {
                     .datePickerStyle(.graphical)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(.card, in: .rect(cornerRadius: 26))
+                    .onCard()
                     .padding(.horizontal, 16)
                     .padding(.top, 12)
                 }
@@ -353,7 +430,7 @@ struct DeleteCheckInsSheet: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Delete Check-Ins")
-                    .font(.title3.bold())
+                    .titleStyle(.sheet)
                     .foregroundStyle(.text)
                     .accessibilityAddTraits(.isHeader)
                 Text(habitName)

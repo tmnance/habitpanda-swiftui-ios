@@ -64,13 +64,11 @@ struct ReminderAddEditView: View {
                                 .accessibilityHidden(true)
                         }
                         .foregroundStyle(.delete)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .frame(minHeight: Constants.minTappableDimension + 8)
+                        .formRow()
                     }
                     .buttonStyle(.row)
                 }
-                .padding(.top, 22)
+                .padding(.top, 23)
             }
         }
     }

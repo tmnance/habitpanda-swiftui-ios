@@ -8,16 +8,45 @@ import Testing
     /// The owner's screen, in points.
     let screenWidth: CGFloat = 402
 
-    /// A cell wide and high, the mark's box, today's disc, and the dot.
+    /// A cell wide and high, the mark's box, today's disc, a mood's face, and the dot.
     func sizes(_ size: DynamicTypeSize) -> [CGFloat] {
         let metrics = GridMetrics(size)
-        return [metrics.cellWidth, metrics.cellHeight, metrics.mark, metrics.disc, metrics.dot]
+        return [metrics.cellWidth, metrics.cellHeight, metrics.mark, metrics.disc, metrics.face, metrics.dot]
     }
 
     @Test func theDrawnSizesAreKept() {
-        #expect(sizes(.large) == [50, 44, 21, 27, 5])
-        #expect(sizes(.xxxLarge) == [67, 54, 27, 35, 6])
-        #expect(sizes(.accessibility5) == [134, 88, 54, 68, 10])
+        #expect(sizes(.large) == [50, 44, 21, 32, 28, 5])
+        #expect(sizes(.xxxLarge) == [67, 54, 27, 41, 36, 6])
+        #expect(sizes(.accessibility5) == [134, 88, 54, 72, 72, 10])
+        #expect(GridMetrics(.large).ringLine == 3.2)
+        #expect(GridMetrics(.large).ringText == 11)
+    }
+
+    /// Up to eight habits a line is as high as a cell. From the ninth on every line is lower, and the cells aren't.
+    @Test func theRowsAreCloserPastEightHabits() {
+        #expect((0...8).allSatisfy { !GridMetrics.isCloser(habitCount: $0) })
+        #expect([9, 10, 25].allSatisfy { GridMetrics.isCloser(habitCount: $0) })
+        let metrics = GridMetrics(.large)
+        #expect(metrics.lineHeight(isCloser: false) == 44)
+        #expect(metrics.lineHeight(isCloser: true) == 34)
+        for size in DynamicTypeSize.allCases {
+            let metrics = GridMetrics(size)
+            #expect(metrics.lineHeight(isCloser: true) < metrics.lineHeight(isCloser: false), "\(size)")
+        }
+    }
+
+    /// Current Focus's ring is 38 across with a line of 3. A month's marks are smaller, and its rings say nothing. Beside a
+    /// line of words, only a mood's face is smaller.
+    @Test func theMarksOfTheOtherScreens() {
+        let focus = GridMetrics(.large).onCurrentFocus
+        #expect(focus.disc == 38)
+        #expect(focus.ringLine == 3)
+        #expect(focus.ringSpeaks)
+        let month = GridMetrics(.large).inMonth
+        #expect([month.disc, month.face, month.mark] == [27, 24, 18])
+        #expect(!month.ringSpeaks)
+        let beside = GridMetrics(.large).besideWords
+        #expect([beside.disc, beside.face, beside.mark] == [32, 24, 21])
     }
 
     /// A tile in the day's options, and a row there. At the accessibility sizes a tile is a row, so it's lower than at
@@ -42,6 +71,41 @@ import Testing
         for (smaller, larger) in zip(all, all.dropFirst()) {
             #expect(zip(smaller, larger).allSatisfy { $0 <= $1 }, "\(smaller) to \(larger)")
         }
+    }
+
+    /// `docs/UX.md`: from nine habits on, 7 whole rows show above the tab bar on the owner's screen, and 8 once the room
+    /// above the grid has folded away. Up to eight habits, 6 do, and then 7.
+    @Test func theRowsThatShow() {
+        let metrics = GridMetrics(.large)
+        // The top bar ends at 116, the dates are 44 high, and the tab bar starts at 792, all on a screen 874 high.
+        func rows(_ habits: Int, room: CGFloat) -> Int {
+            let row = metrics.lineHeight(isCloser: GridMetrics.isCloser(habitCount: habits)) + metrics.cellHeight + 1
+            return Int((792 - 116 - 44 - room) / row)
+        }
+        #expect(rows(9, room: 32) == 7)
+        #expect(rows(9, room: 0) == 8)
+        #expect(rows(8, room: 32) == 6)
+        #expect(rows(8, room: 0) == 7)
+    }
+
+    /// Eight columns of 50 leave 2 points on a phone 402 wide, where a strip of the day before showed at the left. They
+    /// take it, so the first day starts at the side. On the other widths part of a day shows, and the columns are as drawn.
+    @Test func columnsThatNearlyFillTheGridFillIt() {
+        let drawn = GridMetrics(.large)
+        #expect(drawn.filling(402).cellWidth == 50.25)
+        for width: CGFloat in [375, 390, 393, 420, 440, 466, 669] {
+            #expect(drawn.filling(width) == drawn, "\(width)")
+        }
+        // These already fill it.
+        for size in [DynamicTypeSize.xxxLarge, .accessibility5] {
+            #expect(GridMetrics(size).filling(402) == GridMetrics(size), "\(size)")
+        }
+        // Before the grid has a width.
+        #expect(drawn.filling(0) == drawn)
+        // Nothing else changes, and today's count has its room at the side of the phone on every width.
+        #expect(drawn.filling(402).cellHeight == drawn.cellHeight)
+        #expect(drawn.roomBesideDisc == 8)
+        #expect(drawn.filling(402).roomBesideDisc == 8.125)
     }
 
     /// `docs/UX.md`: 8 days at the default size, about 6 at the largest standard size, and 3 at the largest

@@ -17,8 +17,8 @@ struct TodayStatus: Equatable {
         case amounts
     }
 
-    /// "Nothing yet today", "Done today", "Done 2 times today", "Missed today", "B today", "Good today", "7.5 hours
-    /// today", or "Day off today".
+    /// "Nothing yet today", "Done today", "Done 2 times today", "Missed today", "Graded B today", "Good today", "7.5
+    /// hours today", or "Day off today".
     let words: String
     /// Under the words: why today is a day off (taken, not one of the habit's days, or cooling down), or that today's
     /// grade, mood, or amount is saved but doesn't count, and what counts.
@@ -46,7 +46,7 @@ extension TodayStatus {
         case .missed:
             words = "Missed today"
         case .grade(let letter):
-            words = letter.isEmpty ? "Done today" : "\(letter) today"
+            words = letter.isEmpty ? "Done today" : "Graded \(letter) today"
         case .mood(let emoji):
             words = "\(CheckInType.moodWords[emoji] ?? "Done") today"
         case .number(let amount, let unit):
