@@ -53,7 +53,9 @@ walk() {
 }
 walk light light large testFirstLaunch
 walk light light large testEveryScreen
+walk light light large testTheSkies
 walk dark dark large testEveryScreen
+walk dark dark large testTheSkies
 walk largest-text light accessibility-extra-extra-extra-large testEveryScreen
 
 sets=(light dark largest-text)

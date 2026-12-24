@@ -6,6 +6,8 @@ import XCTest
 @MainActor
 struct AppDriver {
     let app = XCUIApplication(bundleIdentifier: "nyc.tmn.HabitPandaSwiftUI")
+    /// Where the app is told it is, or nil for the simulator's own time zone. The day and the sky follow it.
+    var timeZone: TimeZone?
     /// Years of synthetic data, from `make bench` (TEST_RUNNER_BENCH_YEARS).
     let years = Int(ProcessInfo.processInfo.environment["BENCH_YEARS"] ?? "") ?? 1
     /// The habit the grid's check-ins and the details screen use: a plain success habit, due every day.
@@ -16,6 +18,7 @@ struct AppDriver {
     /// Replaces the app's data with `years` of synthetic data, then quits it, so the next launch is a plain one.
     func seed() {
         app.launchArguments = ["-benchmarkSeedYears", String(years)]
+        app.launchEnvironment = Self.environment(timeZone)
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
         if allow.waitForExistence(timeout: 5) {
@@ -23,6 +26,11 @@ struct AppDriver {
         }
         XCTAssertTrue(gridTitle.waitForExistence(timeout: 300), "the grid after seeding")
         app.terminate()
+    }
+
+    /// What launches the app in a time zone.
+    static func environment(_ timeZone: TimeZone?) -> [String: String] {
+        timeZone.map { ["TZ": $0.identifier] } ?? [:]
     }
 
     /// Launches to the grid. With `logSQL`, Core Data logs every statement it sends to SQLite.
@@ -41,7 +49,7 @@ struct AppDriver {
         marker.notice("BENCH END \(name, privacy: .public)")
     }
 
-    var gridTitle: XCUIElement { app.staticTexts["HabitPanda 🐼"] }
+    var gridTitle: XCUIElement { app.staticTexts["HabitPanda"] }
 
     func waitForGrid() {
         XCTAssertTrue(gridTitle.waitForExistence(timeout: 30), "the grid")
