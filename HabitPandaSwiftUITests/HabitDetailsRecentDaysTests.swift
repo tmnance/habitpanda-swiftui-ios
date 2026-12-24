@@ -26,7 +26,7 @@ import UIKit
         return try Picture(
             of: HabitDetailsRecentDays(
                 habit: habit, row: grid.report.row(for: habit), days: days[...], openDayOffset: nil, effect: nil,
-                grid: grid
+                celebration: nil, grid: grid
             )
             .background(.card, in: .rect(cornerRadius: 26))
             .clipShape(.rect(cornerRadius: 26))

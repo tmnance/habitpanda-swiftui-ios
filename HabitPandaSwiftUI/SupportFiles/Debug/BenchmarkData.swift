@@ -6,7 +6,8 @@
     // The synthetic data `make bench` measures against (Benchmarks/, scripts/bench.sh): ten habits of every check-in
     // type over a given number of years, ending yesterday. The same seed gives the same data, so measurements taken
     // before and after a change compare like with like. Making the data touches no store; only the simulator
-    // replaces its store with it, and only when launched with `-benchmarkSeedYears <n>`.
+    // replaces its store with it, and only when launched with `-benchmarkSeedYears <n>`. `make screens` starts from the
+    // same data and adds to it (`makeForScreens`).
     enum BenchmarkData {
         struct Dataset: Equatable {
             var timeWindows: [TimeWindowSpec]
@@ -35,11 +36,20 @@
             let timeWindowOrders: [Int]
             var lowestCounting: String?
             var valueMeanings: [String: String]?
+            var number: NumberSpec?
             /// The days it was a priority, today among them.
             let priorityDays: [Day]
             let createdAt: Date
             var checkIns: [CheckInSpec]
             var reminders: [ReminderSpec]
+        }
+
+        /// What a number habit counts, which only the walk's data has one of.
+        struct NumberSpec: Equatable {
+            let amount: Double
+            let rule: AmountRule
+            let unit: String
+            let quickAmounts: [Double]
         }
 
         struct CheckInSpec: Equatable {
@@ -191,7 +201,7 @@
             switch type {
             case .successOrFailure: return random.unit() < 0.25 ? "❌" : "✅"
             case .letterGrade, .sentimentEmoji: return random.pick(type.options)
-            // No synthetic habit is a number habit yet, so this draws nothing from the generator today.
+            // No habit here is a number habit, so this draws nothing from the generator. The walk's sets its amounts.
             case .number: return Amount.stored((random.unit() * 60).rounded())
             case .success, .dayOff: return nil
             }
@@ -223,7 +233,12 @@
                 guard years > 0 else { return }
                 let calendar = Calendar.current
                 let today = calendar.startOfDay(for: Date())
-                let dataset = make(years: years, today: today, calendar: calendar)
+                // Only the walk through every screen asks for its own habits (`makeForScreens`).
+                let isForScreens = UserDefaults.standard.bool(forKey: "screensHabits")
+                let dataset =
+                    isForScreens
+                    ? makeForScreens(years: years, today: today, calendar: calendar)
+                    : make(years: years, today: today, calendar: calendar)
                 do {
                     guard let context = ModelContainer.app?.mainContext else { throw StoreNotOpenError() }
                     try replaceStore(with: dataset, context: context)
@@ -282,6 +297,12 @@
                     habit.checkInTypeRaw = spec.type.rawValue
                     habit.lowestCounting = spec.lowestCounting
                     habit.valueMeanings = spec.valueMeanings
+                    if let number = spec.number {
+                        habit.amount = number.amount
+                        habit.amountRule = number.rule.rawValue
+                        habit.unit = number.unit
+                        habit.quickAmounts = number.quickAmounts
+                    }
                     habit.priorityDaysRaw = spec.priorityDays.isEmpty ? nil : spec.priorityDays.map(\.stored)
                     habit.timeWindows = spec.timeWindowOrders.compactMap { timeWindowsByOrder[$0] }
                     for checkInSpec in spec.checkIns {

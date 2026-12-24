@@ -19,6 +19,9 @@ struct GridMetrics: Hashable {
     /// A mood's face, in a cell and on a tile.
     private(set) var face: CGFloat
     private(set) var dot: CGFloat
+    /// How far out the sparks around a check-in just made end, 1 on the grid, and how large they are next to the ring.
+    private(set) var sparkSpread: CGFloat = 1
+    private var sparkShare: CGFloat = 1
     /// A habit's line at its least, and the same with more than eight habits.
     private let line: CGFloat
     private let closerLine: CGFloat
@@ -94,6 +97,22 @@ struct GridMetrics: Hashable {
         metrics.ringLine = metrics.disc / 10
         metrics.face = (face * 0.85).rounded()
         metrics.ringSpeaks = false
+        return metrics.onCard
+    }
+
+    /// The same marks on a habit's page, whose cards leave less room for the sparks than the grid does.
+    var onCard: GridMetrics {
+        var metrics = self
+        metrics.sparkSpread = CheckInSparks.cardSpread
+        return metrics
+    }
+
+    /// The same in the strip of recent days, which ends with its cells: the sparks are small enough that the card's foot
+    /// doesn't cut them.
+    var inRecentDays: GridMetrics {
+        var metrics = onCard
+        let below = CheckInSparks.depth(spread: metrics.sparkSpread) * metrics.sparkScale
+        metrics.sparkShare = min(1, metrics.cellHeight / 2 / below)
         return metrics
     }
 
@@ -106,7 +125,7 @@ struct GridMetrics: Hashable {
     }
 
     /// The marks' sizes on Current Focus, where today's ring is larger, 38 at the default text size, with a line of 3. The
-    /// box its stars are drawn in grows with it.
+    /// box its stars are drawn in grows with it. The sparks are as large as on the grid, and farther out.
     var onCurrentFocus: GridMetrics {
         let share: CGFloat = 38 / 32
         var metrics = self
@@ -114,8 +133,13 @@ struct GridMetrics: Hashable {
         metrics.ringLine = metrics.disc * 3 / 38
         metrics.cellWidth = cellWidth * share
         metrics.cellHeight = cellHeight * share
+        metrics.sparkSpread = 1.2
+        metrics.sparkShare = 1 / share
         return metrics
     }
+
+    /// How much larger the sparks are than drawn at the default text size: they grow with the ring.
+    var sparkScale: CGFloat { disc / 32 * sparkShare }
 
     /// The sizes for a grid this wide. Where whole columns nearly fill it, as eight do on a phone 402 wide, they take
     /// what's left, at most a point each, so the first day in view starts at the side: a strip of the day before, too thin

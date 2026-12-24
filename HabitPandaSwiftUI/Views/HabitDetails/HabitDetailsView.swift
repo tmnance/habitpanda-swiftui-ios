@@ -66,6 +66,7 @@ struct HabitDetailsView: View {
 
     var body: some View {
         let row = grid.report.row(for: habit)
+        let celebration = grid.celebration(of: habit)
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
@@ -73,7 +74,8 @@ struct HabitDetailsView: View {
                     if let today = days.last {
                         card {
                             HabitDetailsToday(
-                                habit: habit, row: row, today: today, effect: grid.effect(on: habit), grid: grid)
+                                habit: habit, row: row, today: today, effect: grid.effect(on: habit),
+                                celebration: celebration?.on(today.day, in: .main), grid: grid)
                         }
                         .background(alignment: .topTrailing) { HabitPagePanda() }
                     }
@@ -81,19 +83,25 @@ struct HabitDetailsView: View {
                     card {
                         HabitDetailsChartWrapperView(habit: habit, progress: row.progress, weekBefore: row.weekBefore)
                     }
+                    // Over the card's corner, half off it.
+                    .overlay(alignment: .topTrailing) {
+                        WeekBadge(celebration: celebration, size: .large)
+                            .offset(x: -10, y: -9)
+                    }
                     heading("Recent Days")
                     card(padded: false) {
                         HabitDetailsRecentDays(
                             habit: habit, row: row, days: days.suffix(Self.recentDayCount),
-                            openDayOffset: grid.openDay?.day.offset, effect: grid.effect(on: habit), grid: grid)
+                            openDayOffset: grid.openDay?.day.offset, effect: grid.effect(on: habit),
+                            celebration: celebration, grid: grid)
                     }
                     if habit.firstCheckInDay != nil {
                         heading("By Month")
                         card(padded: false) {
                             HabitDetailsMonth(
                                 habit: habit, row: row, month: month, days: days,
-                                openDayOffset: grid.openDay?.day.offset, effect: grid.effect(on: habit), grid: grid,
-                                show: show)
+                                openDayOffset: grid.openDay?.day.offset, effect: grid.effect(on: habit),
+                                celebration: celebration, grid: grid, show: show)
                         }
                     }
                     heading("Reminders")
@@ -120,10 +128,8 @@ struct HabitDetailsView: View {
                 }
             }
         }
-        // The iPhone's own ends in a line, which cuts the cards.
-        .scrollEdgeEffectStyle(.soft, for: .top)
         .skyBackground(.habit, horizon: HabitHeaderRoom.horizon(headerHeight: headerHeight))
-        .toastView(toast: $grid.toast)
+        .toastView(toast: $grid.toast, place: .onHabitPage)
         .navigationTitle(habit.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

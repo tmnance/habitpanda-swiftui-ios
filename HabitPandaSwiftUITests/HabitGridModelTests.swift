@@ -193,7 +193,7 @@ import Testing
         #expect(grid.openDay == nil)
         #expect(cell(habit, today) == (type == .letterGrade ? .grade(value) : .mood(value)))
         #expect(grid.toast?.title == (type == .letterGrade ? value : "Good"))
-        #expect(grid.toast?.mark == .value(value))
+        #expect(grid.toast?.mark == (type == .letterGrade ? .value(value) : .mood(.good, counts: true)))
     }
 
     @Test func undoInTheToastTakesTheCheckInBack() throws {

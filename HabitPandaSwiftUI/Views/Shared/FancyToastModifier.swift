@@ -21,8 +21,10 @@ struct FancyToast: Equatable {
     /// The mark on the card: what was recorded, as the grid draws it, or a warning.
     enum Mark: Equatable {
         case check, cross, dayOff, warning, undo
-        /// A grade's letter, or a mood's emoji.
+        /// A grade's letter.
         case value(String)
+        /// The panda's face, gray for a mood too low to count.
+        case mood(MoodFace.Mood, counts: Bool)
     }
 
     let id = UUID()
@@ -36,6 +38,8 @@ struct FancyToast: Equatable {
     var duration: Double = 4.5
     /// Shows an Undo button that runs this and closes the toast.
     var undo: (() -> Void)?
+    /// What the check-in set off, if it's worth a cheer. It lasts as long as the toast does.
+    var celebration: Celebration?
 
     static func == (lhs: FancyToast, rhs: FancyToast) -> Bool {
         lhs.id == rhs.id
@@ -46,10 +50,10 @@ struct FancyToast: Equatable {
 
 extension FancyToast {
     /// A check-in, a grade, a mood, a miss, a day off, or an amount, recorded for `habit` on `day`. An amount's words,
-    /// with its unit, go after the day: "Read, today: 30 pages".
+    /// with its unit, go after the day: "Read, today: 30 pages". `counts` is whether it counts toward the target.
     static func recorded(
-        _ type: CheckInType, value: String?, amount: String? = nil, habit: String, on day: Date, today: Date = .now,
-        calendar: Calendar = .current, undo: @escaping () -> Void
+        _ type: CheckInType, value: String?, counts: Bool = true, amount: String? = nil, habit: String, on day: Date,
+        today: Date = .now, calendar: Calendar = .current, undo: @escaping () -> Void
     ) -> FancyToast {
         let message = habitAndDay(habit, day, today: today, calendar: calendar)
         switch (type, value) {
@@ -62,8 +66,10 @@ extension FancyToast {
         case (.successOrFailure, "❌"):
             return FancyToast(tone: .missed, mark: .cross, title: "Missed", message: message, undo: undo)
         case (.letterGrade, let value?), (.sentimentEmoji, let value?):
+            let mood = type == .sentimentEmoji ? MoodFace.Mood(rawValue: value) : nil
             return FancyToast(
-                tone: .done, mark: .value(value), title: type.name(of: value), message: message, undo: undo)
+                tone: .done, mark: mood.map { .mood($0, counts: counts) } ?? .value(value),
+                title: type.name(of: value), message: message, undo: undo)
         default:
             return FancyToast(tone: .done, mark: .check, title: "Checked In", message: message, undo: undo)
         }
@@ -97,10 +103,15 @@ extension FancyToast {
         return failed("Couldn't Save", "Nothing was changed. Try again.")
     }
 
-    /// A read that failed. The screen keeps what it showed, and the log keeps the error.
-    static func couldNotLoad(_ error: any Error) -> FancyToast {
+    /// A read that failed. The screen keeps what it showed, and the log keeps the error. `afterSaving` is for the read
+    /// that follows a save, when something was changed.
+    static func couldNotLoad(_ error: any Error, afterSaving: Bool = false) -> FancyToast {
         Logger.persistence.failure("Couldn't load", error)
-        return failed("Couldn't Load", "What's shown may be out of date. Nothing was changed.")
+        return failed(
+            "Couldn't Load",
+            afterSaving
+                ? "Your change was saved. What's shown may be out of date."
+                : "What's shown may be out of date. Nothing was changed.")
     }
 
     /// An error in words of its own. It shows until it's closed.
@@ -129,51 +140,48 @@ extension FancyToast {
 // MARK: - Showing it
 
 extension View {
-    /// `trailingClearance` keeps the toast off what's tapped along the trailing edge, at the standard text sizes. At
-    /// the accessibility sizes the toast needs the screen's width, so it covers it while it shows.
-    func toastView(toast: Binding<FancyToast?>, trailingClearance: CGFloat = 0) -> some View {
-        self.modifier(FancyToastModifier(toast: toast, trailingClearance: trailingClearance))
+    /// Shows the toast over the view, in its place on the screen.
+    func toastView(toast: Binding<FancyToast?>, place: ToastPlace = .aboveTabBar) -> some View {
+        self.modifier(FancyToastModifier(toast: toast, place: place))
     }
 }
 
 struct FancyToastModifier: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var toast: FancyToast?
-    let trailingClearance: CGFloat
+    let place: ToastPlace
     @State private var dismissTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .overlay(alignment: .bottom) {
-                ZStack {
+                ZStack(alignment: .bottom) {
                     mainToastView()
-                        .offset(y: -30)
-                        .padding(.trailing, dynamicTypeSize.isAccessibilitySize ? 0 : trailingClearance)
                 }
-                .animation(reduceMotion ? .easeInOut : .spring(), value: toast)
+                .padding(.bottom, place.lift)
+                // One that's celebrated from a day's options comes up once they've closed, with the panda.
+                .animation(toast.map { arrival.delay($0.celebration?.wait ?? 0) } ?? leaving, value: toast)
             }
             .onChange(of: toast) {
                 showToast()
             }
     }
 
+    private var arrival: Animation { reduceMotion ? .easeInOut : .spring() }
+    private var leaving: Animation { reduceMotion ? .easeInOut : .default }
+
     @ViewBuilder func mainToastView() -> some View {
         if let toast {
             FancyToastView(
                 toast: toast,
-                close: dismissToast,
-                undo: toast.undo.map { undo in
-                    {
-                        dismissToast()
-                        undo()
-                    }
-                }
+                place: place,
+                close: { dismissToast() },
+                undo: toast.undo.map { undo in { dismissToast(undoing: undo) } }
             )
             // A tap anywhere on it closes it.
-            .onTapGesture(perform: dismissToast)
+            .onTapGesture { dismissToast() }
             // With Reduce Motion it fades instead of moving.
             .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             .id(toast.id.uuidString)  // ensure a clean redraw for each new toast
@@ -198,12 +206,19 @@ struct FancyToastModifier: ViewModifier {
         }
     }
 
-    private func dismissToast() {
-        withAnimation(reduceMotion ? .easeInOut : .default) {
-            toast = nil
-        }
-
+    private func dismissToast(undoing undo: (() -> Void)? = nil) {
+        $toast.close(undoing: undo)
         dismissTask?.cancel()
         dismissTask = nil
+    }
+}
+
+extension Binding<FancyToast?> {
+    /// Closes the toast, and undoes what it says when that's how it's closed. Never in `withAnimation`: that makes the two
+    /// changes two transactions, and as the second begins, SwiftUI draws the first with the check-in still there. A row
+    /// of the grid drawn then can stay done. The overlay animates the toast away.
+    func close(undoing undo: (() -> Void)? = nil) {
+        wrappedValue = nil
+        undo?()
     }
 }

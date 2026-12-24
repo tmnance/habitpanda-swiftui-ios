@@ -36,12 +36,14 @@ struct HabitListCheckInGridView: View {
             } else {
                 GeometryReader { geometry in
                     let metrics = drawn.filling(geometry.size.width)
+                    let gridWidth = CGFloat(days.count) * metrics.cellWidth
                     ScrollViewReader { proxy in
                         ScrollView([.horizontal, .vertical]) {
                             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                                RoomAboveGrid(width: CGFloat(days.count) * metrics.cellWidth)
+                                RoomAboveGrid(width: gridWidth)
                                 Section {
                                     ForEach(habits) { habit in
+                                        let celebration = grid.celebration(of: habit)
                                         HabitGridRow(
                                             habit: habit,
                                             row: grid.report.row(for: habit),
@@ -51,16 +53,26 @@ struct HabitListCheckInGridView: View {
                                             isCloser: GridMetrics.isCloser(habitCount: habits.count),
                                             visibleWidth: geometry.size.width,
                                             effect: grid.effect(on: habit),
+                                            celebration: celebration,
                                             grid: grid
                                         )
+                                        // Its sparks and its badge reach over the next habit's line.
+                                        .zIndex(celebration == nil ? 0 : 1)
                                     }
                                 } header: {
                                     HabitGridHeader(
                                         days: days, metrics: metrics, openDayOffset: grid.openDay?.day.offset
                                     )
                                     .overlay(alignment: .top) { GridRowDivider() }
+                                    .zIndex(2)
                                 }
                             }
+                            // Said, though the rows have it already. A column can be a quarter of a point wider than
+                            // drawn, and the scroll view rounds the grid's own width to a pixel: laid out at another
+                            // width than it was measured at, the stack never counts the rows it has built. It goes on
+                            // guessing its height from the average of what's in it, and the scroll ends above the last
+                            // habit's days.
+                            .frame(width: gridWidth)
                             // Once, behind every row, so they run through each habit's line. They end with the last
                             // habit, and the sky's foot is below it.
                             .background(alignment: .topLeading) {
@@ -119,8 +131,7 @@ struct HabitListCheckInGridView: View {
                 .onReminderAnswered(perform: load)
             }
         }
-        // Clear of today's column, so a check-in's toast doesn't cover the next one to tap.
-        .toastView(toast: $grid.toast, trailingClearance: drawn.cellWidth)
+        .toastView(toast: $grid.toast)
         .skyBackground(.allHabits, isOpen: habits.isEmpty)
         // The navigation title names the screen for VoiceOver; the title item draws it, with the panda's face.
         .navigationTitle("HabitPanda")

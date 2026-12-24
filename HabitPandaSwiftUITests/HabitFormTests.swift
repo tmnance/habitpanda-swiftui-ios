@@ -187,11 +187,45 @@ import Testing
         #expect(isDone)
     }
 
-    @Test func pastedLinesGoOnOne() {
-        let (name, isDone) = HabitForm.name(typing: "Make\nthe bed\n", over: "")
-        #expect(name == "Make the bed")
+    /// Typed fast, the last letters and Return come in one change, at the name's end, inside it, and as the iPhone corrects
+    /// the word they end.
+    @Test(arguments: [
+        ("Water the plant", "Water the plants\n", "Water the plants"), ("", "Read\n", "Read"),
+        ("Water plants", "Water the \nplants", "Water the plants"),
+        ("Water the plnt", "Water the plants\n", "Water the plants"), ("Read", "Reads\n\n", "Reads"),
+    ])
+    func returnRightBehindALetterEndsTheTyping(before: String, typed: String, held: String) {
+        let (name, isDone) = HabitForm.name(typing: typed, over: before)
+        #expect(name == held)
+        #expect(isDone)
+    }
+
+    /// Text pasted over several lines isn't Return, wherever it goes and whether or not it ends with one.
+    @Test(arguments: [
+        ("", "Make\nthe bed\n", "Make the bed"), ("", "Make\nthe bed", "Make the bed"),
+        ("Water plants", "Water the\nbig plants", "Water the big plants"),
+        ("Water ", "Water the\nbig\nplants\n", "Water the big plants"),
+        ("Water", "Water\nthe plants", "Water the plants"),
+    ])
+    func pastedLinesGoOnOne(before: String, typed: String, held: String) {
+        let (name, isDone) = HabitForm.name(typing: typed, over: before)
+        #expect(name == held)
         #expect(!isDone)
-        #expect(HabitForm.name(typing: "Make t", over: "Make ").name == "Make t")
+    }
+
+    /// The picture is the whole name's once Return ends it, though its last letters came with Return.
+    @Test func returnRightBehindALetterFindsTheWholeNamesPicture() {
+        var form = HabitForm()
+        for end in "Water the plant".indices {
+            let before = form.values.name
+            form.values.name = String("Water the plant"[...end])
+            _ = form.nameChanged(from: before)
+        }
+        #expect(form.values.name == "Water the plant" && form.picture.picture == "💧")
+        form.values.name = "Water the plants\n"
+        // The field puts the keyboard away, as it's told to, and hears that it was left.
+        if form.nameChanged(from: "Water the plant") { form.picture.left() }
+        #expect(form.values.name == "Water the plants" && form.picture.picture == "🪴")
     }
 
     /// The field's text and the picture change together, by the rules `PictureFieldTests` holds.

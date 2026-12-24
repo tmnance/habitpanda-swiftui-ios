@@ -19,6 +19,8 @@ struct HabitGridRow: View {
     let visibleWidth: CGFloat
     /// What the habit's stars just did, to play on today.
     let effect: PriorityEffect?
+    /// What a check-in just made in this row set off.
+    let celebration: Celebration?
     let grid: HabitGridModel
 
     var body: some View {
@@ -27,17 +29,17 @@ struct HabitGridRow: View {
         let farthest = max(0, CGFloat(days.count) * metrics.cellWidth - visibleWidth)
         VStack(alignment: .leading, spacing: 0) {
             HabitGridLine(
-                habit: habit, row: row, today: days.last, metrics: metrics, isCloser: isCloser, grid: grid
+                habit: habit, row: row, today: days.last, metrics: metrics, isCloser: isCloser,
+                celebration: celebration, grid: grid
             )
             .frame(width: visibleWidth, alignment: .leading)
-            // See-through, so the columns' fills carry on behind the name, faintly, and today's column runs from
-            // top to bottom. Solid with Reduce Transparency.
-            .background(.grid.opacity(reduceTransparency ? 1 : Theme.nameLineOpacity))
             .visualEffect { content, proxy in
                 // The scroll view's left edge, from the line's own: the line moves there, within the row.
                 let scrolled = proxy.bounds(of: .scrollView)?.minX ?? 0
                 return content.offset(x: min(max(scrolled, 0), farthest))
             }
+            // The week's badge can hang under a long name, over the days and whatever they show.
+            .zIndex(2)
             HStack(spacing: 0) {
                 ForEach(days) { day in
                     HabitGridCell(
@@ -45,20 +47,34 @@ struct HabitGridRow: View {
                         isNotStarted: row.isNotStarted(day.offset), day: day,
                         ring: day.isToday ? row.ring(day.offset) : nil, isLowMood: row.isLowMood(day.offset),
                         tapHint: day.isToday ? row.tapHint(day.offset) : nil, isOpen: day.offset == openDayOffset,
-                        effect: day.isToday ? effect : nil, metrics: metrics, habit: habit, habitName: name, grid: grid)
+                        effect: day.isToday ? effect : nil, celebration: celebration?.on(day.day, in: .main),
+                        place: .main, metrics: metrics, habit: habit, habitName: name, grid: grid)
                 }
             }
+            // Sparks fly over the hairline.
+            .zIndex(1)
             GridRowDivider()
+        }
+        // The line's own fill, see-through, so the columns' fills carry on behind the name, faintly, and today's column
+        // runs from top to bottom. Solid with Reduce Transparency. It's behind the whole row, and not the line's
+        // background, which would be over the sparks that fly up into it.
+        .background {
+            VStack(spacing: 0) {
+                Color.grid.opacity(reduceTransparency ? 1 : Theme.nameLineOpacity)
+                Color.clear.frame(height: metrics.cellHeight + GridRowDivider.height)
+            }
         }
         .accessibilityElement(children: .contain)
     }
 }
 
 struct GridRowDivider: View {
+    static let height: CGFloat = 1
+
     var body: some View {
         Rectangle()
             .fill(.hairline)
-            .frame(height: 1)
+            .frame(height: Self.height)
     }
 }
 
@@ -77,6 +93,8 @@ private struct HabitGridLine: View {
     let today: GridDay?
     let metrics: GridMetrics
     let isCloser: Bool
+    /// What a check-in just made in this row set off, whichever its day: the badge says what it added.
+    let celebration: Celebration?
     let grid: HabitGridModel
 
     var body: some View {
@@ -85,22 +103,26 @@ private struct HabitGridLine: View {
         let timeWindows = habit.orderedTimeWindows
         let isStacked = dynamicTypeSize.isAccessibilitySize
         NavigationLink(value: habit) {
-            let layout =
-                isStacked
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
-            layout {
-                name(isStacked: isStacked)
+            Group {
                 if isStacked {
-                    // One under the other once they don't fit side by side.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 7) { details(progress: progress, target: target, timeWindows: timeWindows) }
-                        VStack(alignment: .leading, spacing: 2) {
-                            details(progress: progress, target: target, timeWindows: timeWindows)
+                    VStack(alignment: .leading, spacing: 2) {
+                        name(isStacked: true)
+                        // One under the other once they don't fit side by side.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 7) { details(progress: progress, target: target, timeWindows: timeWindows) }
+                            VStack(alignment: .leading, spacing: 2) {
+                                details(progress: progress, target: target, timeWindows: timeWindows)
+                            }
                         }
                     }
+                    .overlay(alignment: .bottomTrailing) { WeekBadge(celebration: celebration, size: .small) }
                 } else {
-                    HStack(spacing: 7) { details(progress: progress, target: target, timeWindows: timeWindows) }
-                        .fixedSize()
+                    GridLineLayout {
+                        name(isStacked: false)
+                        HStack(spacing: 7) { details(progress: progress, target: target, timeWindows: timeWindows) }
+                            .fixedSize()
+                        WeekBadge(celebration: celebration, size: .small)
+                    }
                 }
             }
             .padding(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 12))
@@ -215,6 +237,10 @@ struct HabitGridCell: View {
     let isOpen: Bool
     /// What the habit's stars just did, to play on this cell.
     let effect: PriorityEffect?
+    /// What the check-in just made in this cell set off.
+    let celebration: Celebration?
+    /// Whether it's a cell of the grid or one of the recent days on details.
+    let place: Celebration.Place
     let metrics: GridMetrics
     let habit: Habit
     let habitName: String
@@ -229,7 +255,7 @@ struct HabitGridCell: View {
             .overlay {
                 HabitDayMark(
                     cell: cell, asToday: day.isToday, priority: priority, ring: ring, isLowMood: isLowMood,
-                    effect: effect, metrics: metrics)
+                    effect: effect, celebration: celebration, metrics: metrics)
             }
             .background {
                 if isNotStarted {
@@ -238,8 +264,8 @@ struct HabitGridCell: View {
             }
             .modifier(
                 DayTaps(
-                    cell: cell, priority: priority, day: day, ring: ring, tapHint: tapHint, isOpen: isOpen,
-                    habit: habit, habitName: habitName, grid: grid)
+                    cell: cell, priority: priority, day: day, place: place, ring: ring, tapHint: tapHint,
+                    isOpen: isOpen, habit: habit, habitName: habitName, grid: grid)
             )
     }
 }
@@ -254,6 +280,8 @@ struct DayTaps: ViewModifier {
     let cell: GridReport.Cell
     let priority: GridReport.Priority?
     let day: GridDay
+    /// Which of the day's marks this is, which a check-in made from it celebrates around.
+    let place: Celebration.Place
     /// Today's ring, while today is open: how much of its share is done is read with the day.
     let ring: TodayRing?
     /// What a tap does, for today, which is what its ring says.
@@ -271,12 +299,12 @@ struct DayTaps: ViewModifier {
             .border(isPressed || isOpen ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), width: 2)
             .contentShape(.rect)
             .onTapGesture {
-                grid.tap(habit, on: day, context: modelContext)
+                grid.tap(habit, on: day, in: place, context: modelContext)
             }
             // Longer than the two-finger feedback hold (0.5 s), which cancels what its fingers rest on: a capture
             // must not open a day's options.
             .onLongPressGesture(minimumDuration: 0.6) {
-                grid.open(habit, on: day)
+                grid.open(habit, on: day, in: place)
             } onPressingChanged: { pressing in
                 isPressed = pressing
             }
@@ -285,10 +313,10 @@ struct DayTaps: ViewModifier {
             .accessibilityHint(tapHint ?? "")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
-                grid.tap(habit, on: day, context: modelContext)
+                grid.tap(habit, on: day, in: place, context: modelContext)
             }
             .accessibilityAction(named: "Day Options") {
-                grid.open(habit, on: day)
+                grid.open(habit, on: day, in: place)
             }
     }
 

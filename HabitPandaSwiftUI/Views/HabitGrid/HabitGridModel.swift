@@ -12,6 +12,8 @@ final class HabitGridModel {
         let id = UUID()
         let habit: Habit
         var day: GridDay
+        /// Which of the day's marks they were opened from, which a check-in made in them celebrates around.
+        var place = Celebration.Place.main
         /// Whether a number habit's options open on its field, for an amount that isn't one of its quick amounts.
         var entersAmount = false
     }
@@ -22,6 +24,9 @@ final class HabitGridModel {
     var toast: FancyToast?
     /// What a priority's stars do next, after the last thing done here that plays one.
     private(set) var effect: PriorityEffect?
+    /// What the last check-in here set off, if it's worth a cheer: as long as its message shows. Undo, closing it, and
+    /// the next message take it away.
+    var celebration: Celebration? { toast?.celebration }
     /// Called with the check-ins each time they're read, for a screen that builds more from them, as Current Focus
     /// does: `afterAdding` when a check-in or a day off was just added.
     @ObservationIgnored var didRead: ((_ checkIns: [CheckIn], _ afterAdding: Bool) -> Void)?
@@ -70,8 +75,7 @@ final class HabitGridModel {
     }
 
     /// When the check-ins can't be read, the grid keeps what it showed and says so, rather than show none.
-    @discardableResult
-    private func reload(context: ModelContext, afterAdding: Bool = false) -> Bool {
+    private func reload(context: ModelContext, afterSaving: Bool = false, afterAdding: Bool = false) -> Bool {
         guard let start = days.first?.day else { return false }
         let checkIns: [CheckIn]
         do {
@@ -79,7 +83,7 @@ final class HabitGridModel {
                 try habitID.map { try CheckIn.forGrid(from: start, of: $0, context: context) }
                 ?? CheckIn.forGrid(from: start, context: context)
         } catch {
-            fail(.couldNotLoad(error))
+            fail(.couldNotLoad(error, afterSaving: afterSaving))
             return false
         }
         report = GridReport(habits: habits, checkIns: checkIns, firstDay: start, dayCount: days.count)
@@ -93,26 +97,30 @@ final class HabitGridModel {
     /// habit's today, to choose the value, and a number habit's, to pick or type its amount. So does a pass or fail
     /// habit's today once it has an answer, since another pass would change nothing, and changing it to a miss is a
     /// choice. A done-or-not habit's today, once it's done, takes the check-in back.
-    func tap(_ habit: Habit, on day: GridDay, context: ModelContext) {
-        tap(habit, on: day, checksInAtOnce: day.isToday, context: context)
+    /// `place` is which of the day's marks was tapped.
+    func tap(_ habit: Habit, on day: GridDay, in place: Celebration.Place = .main, context: ModelContext) {
+        tap(habit, on: day, in: place, checksInAtOnce: day.isToday, context: context)
     }
 
     /// The same, for a day that checks in at once as today does: the day Current Focus shows, yesterday's too.
-    func tap(_ habit: Habit, on day: GridDay, checksInAtOnce: Bool, context: ModelContext) {
+    func tap(
+        _ habit: Habit, on day: GridDay, in place: Celebration.Place = .main, checksInAtOnce: Bool,
+        context: ModelContext
+    ) {
         let type = habit.checkInType
         let isDone = report.row(for: habit).hasCheckIn(day.offset)
         if checksInAtOnce, habit.isDoneOrNot, isDone {
             takeBack(habit, on: day, context: context)
         } else if checksInAtOnce, type.checksInWithOneTap, !(type.holdsOneAnswerADay && isDone) {
-            checkIn(habit, on: day, value: type.doneValue, context: context)
+            checkIn(habit, on: day, value: type.doneValue, in: place, context: context)
         } else {
-            open(habit, on: day)
+            open(habit, on: day, in: place)
         }
     }
 
     /// `entersAmount` opens a number habit's options on its field.
-    func open(_ habit: Habit, on day: GridDay, entersAmount: Bool = false) {
-        openDay = OpenDay(habit: habit, day: day, entersAmount: entersAmount)
+    func open(_ habit: Habit, on day: GridDay, in place: Celebration.Place = .main, entersAmount: Bool = false) {
+        openDay = OpenDay(habit: habit, day: day, place: place, entersAmount: entersAmount)
     }
 
     /// The effect to play on the habit's mark for today, if it's this one's.
@@ -120,18 +128,27 @@ final class HabitGridModel {
         effect?.habit == habit.persistentModelID ? effect : nil
     }
 
+    /// What to celebrate in the habit's row, if the last check-in was this one's.
+    func celebration(of habit: Habit) -> Celebration? {
+        celebration.flatMap { $0.habit == habit.persistentModelID ? $0 : nil }
+    }
+
     // MARK: - Actions
-    // Each saves once, closes the day's options, and says what it did on the grid, with Undo.
+    // Each saves once, closes the day's options, and says what it did on the grid, with Undo. When the check-ins can't be
+    // read after the save, what's said is that, and nothing plays or is celebrated on a mark that didn't change.
 
     /// For a habit whose day holds one answer, the new one replaces what the day has, and Undo brings that back.
-    func checkIn(_ habit: Habit, on day: GridDay, value: String?, context: ModelContext) {
-        add(habit.checkInType, value: value, to: habit, on: day, context: context) {
+    /// `place` is which of the day's marks it's celebrated around, unless it's made in the day's options, which know.
+    func checkIn(
+        _ habit: Habit, on day: GridDay, value: String?, in place: Celebration.Place = .main, context: ModelContext
+    ) {
+        add(habit.checkInType, value: value, to: habit, on: day, in: place, context: context) {
             try habit.addCheckIn(on: day.day, value: value, context: context)
         }
     }
 
     func takeDayOff(_ habit: Habit, on day: GridDay, context: ModelContext) {
-        add(.dayOff, value: nil, to: habit, on: day, context: context) {
+        add(.dayOff, value: nil, to: habit, on: day, in: .main, context: context) {
             try habit.addDayOffCheckIn(on: day.day, context: context)
         }
     }
@@ -148,7 +165,7 @@ final class HabitGridModel {
             return
         }
         openDay = nil
-        finish(context: context)
+        guard finish(context: context) else { return }
         toast = .removed(habit: habit.name, on: day, today: today, calendar: calendar) { [weak self] in
             self?.restore(deleted, of: habit, context: context)
         }
@@ -172,7 +189,7 @@ final class HabitGridModel {
             return
         }
         openDay = nil
-        finish(context: context)
+        guard finish(context: context) else { return }
         toast = .removed(habit: habit.name, on: day.date, today: today, calendar: calendar) { [weak self] in
             self?.restore(deleted, of: habit, context: context)
         }
@@ -187,12 +204,12 @@ final class HabitGridModel {
             fail(.couldNotSave(error))
             return
         }
-        if isPriority {
-            play(.made, on: habit)
-        }
+        let wait = optionsClosing
         openDay = nil
         // The evening's notification is for the priorities still open.
-        finish(context: context)
+        if finish(context: context), isPriority {
+            effect = PriorityEffect(kind: .made, habit: habit.persistentModelID, wait: wait)
+        }
         AccessibilityNotification.Announcement("\(habit.name) \(isPriority ? "is" : "isn't") a priority today").post()
     }
 
@@ -207,8 +224,8 @@ final class HabitGridModel {
     }
 
     private func add(
-        _ type: CheckInType, value: String?, to habit: Habit, on day: GridDay, context: ModelContext,
-        _ write: () throws -> Habit.Added
+        _ type: CheckInType, value: String?, to habit: Habit, on day: GridDay, in place: Celebration.Place,
+        context: ModelContext, _ write: () throws -> Habit.Added
     ) {
         let added: Habit.Added
         do {
@@ -218,31 +235,46 @@ final class HabitGridModel {
             return
         }
         // A priority done today is worth a moment. A miss and a day off are its answer too, but nothing to celebrate.
-        if day.isToday, type != .dayOff, value != "❌", report.row(for: habit).priority(day.offset) != nil {
-            play(.done, on: habit)
-        }
+        let isPriorityDone =
+            day.isToday && type != .dayOff && value != "❌" && report.row(for: habit).priority(day.offset) != nil
+        let wait = optionsClosing
+        let whatCounts = habit.whatCounts
+        let celebration = Celebration(
+            gain: added.gain(whatCounts), habit: habit.persistentModelID, day: day.day,
+            today: days.last?.day ?? day.day, place: openDay?.place ?? place, hasOwnStars: isPriorityDone,
+            wait: wait)
         openDay = nil
-        finish(context: context, afterAdding: true)
-        toast = .recorded(
-            type, value: value, amount: type == .number ? habit.name(of: type, value: value) : nil, habit: habit.name,
-            on: day.date, today: today, calendar: calendar
-        ) { [weak self] in
-            self?.undo(added, of: habit, context: context)
+        guard finish(context: context, afterAdding: true) else { return }
+        if isPriorityDone {
+            effect = PriorityEffect(kind: .done, habit: habit.persistentModelID, wait: wait)
         }
+        var toast = FancyToast.recorded(
+            type, value: value, counts: whatCounts.counts(type, value: value),
+            amount: type == .number ? habit.name(of: type, value: value) : nil, habit: habit.name, on: day.date,
+            today: today, calendar: calendar
+        ) { [weak self] in
+            self?.undo(added, of: habit, celebration, context: context)
+        }
+        toast.celebration = celebration
+        self.toast = toast
     }
 
-    /// Called while the day's options are still open, if that's where it was done.
-    private func play(_ kind: PriorityEffect.Kind, on habit: Habit) {
-        effect = PriorityEffect(
-            kind: kind, habit: habit.persistentModelID, wait: openDay == nil ? 0 : PriorityEffect.optionsClosing)
-    }
+    /// How long what's done now waits to be seen: until the day's options have closed, when it's done in them. Read
+    /// before they close.
+    private var optionsClosing: TimeInterval { openDay == nil ? 0 : PriorityEffect.optionsClosing }
 
-    private func undo(_ added: Habit.Added, of habit: Habit, context: ModelContext) {
+    /// What the check-in set off goes with it, though its message may still be up. A later message stays.
+    private func undo(
+        _ added: Habit.Added, of habit: Habit, _ celebration: Celebration?, context: ModelContext
+    ) {
         do {
             try habit.undo(added, context: context)
         } catch {
             fail(.couldNotSave(error))
             return
+        }
+        if let celebration, self.celebration?.id == celebration.id {
+            toast = nil
         }
         finish(context: context)
     }
@@ -256,9 +288,12 @@ final class HabitGridModel {
     /// The last day shown, which is today.
     private var today: Date { days.last?.date ?? .now }
 
-    private func finish(context: ModelContext, afterAdding: Bool = false) {
+    /// After a save. Returns whether the check-ins could be read again: when not, the toast says so, and nothing may take
+    /// its place.
+    @discardableResult
+    private func finish(context: ModelContext, afterAdding: Bool = false) -> Bool {
         // The day may be done, which silences its remaining reminders, or be open again.
         refreshReminders()
-        reload(context: context, afterAdding: afterAdding)
+        return reload(context: context, afterSaving: true, afterAdding: afterAdding)
     }
 }

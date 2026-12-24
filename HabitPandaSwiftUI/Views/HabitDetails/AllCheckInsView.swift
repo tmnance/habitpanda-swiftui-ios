@@ -130,8 +130,6 @@ struct AllCheckInsView: View {
         .listStyle(.insetGrouped)
         .contentMargins(.top, 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        // The iPhone's own ends in a line, which cuts the cards.
-        .scrollEdgeEffectStyle(.soft, for: .top)
     }
 
     /// The month, then its count, right on the sky: in the text color, which is easy to read on all of it, and ending

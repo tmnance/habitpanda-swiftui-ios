@@ -23,7 +23,7 @@ nonisolated struct PriorityEffect: Equatable {
 /// A day's mark, with its stars on a day the habit is or was one of its priorities: three in an arc over the shoulder of
 /// today's ring, hollow until the day has its answer, or one in gray on a past day. The grid, a habit's recent days and
 /// its month, Current Focus, and today on details draw it. The stars take no room: they're drawn over the mark's edge, in
-/// a box the size of a grid cell.
+/// a box the size of a grid cell. So are the sparks of a check-in just made in it, which fly past the box.
 struct HabitDayMark: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -37,9 +37,16 @@ struct HabitDayMark: View {
     let isLowMood: Bool
     /// What the stars just did, if it's to play here.
     let effect: PriorityEffect?
+    /// What the check-in just made in this mark set off. Nil for every other mark.
+    let celebration: Celebration?
     let metrics: GridMetrics
 
     var body: some View {
+        marked
+            .overlay { MarkSparks(celebration: celebration, metrics: metrics) }
+    }
+
+    @ViewBuilder private var marked: some View {
         if asToday {
             // It plays when the effect's ID changes, and not as the mark first shows.
             KeyframeAnimator(initialValue: StarMotion.length, trigger: effect?.id) { time in
@@ -49,6 +56,8 @@ struct HabitDayMark: View {
                 MoveKeyframe(-wait)
                 LinearKeyframe(StarMotion.length, duration: StarMotion.length + wait)
             }
+            // Around the stars' motion, not in it, where it would stop at its first step.
+            .modifier(MarkLanding(celebration: celebration))
         } else if priority != nil {
             mark(StarMotion(nil, at: StarMotion.length, reduceMotion: reduceMotion))
         } else {
@@ -340,7 +349,7 @@ private struct MarksPreview: View {
                                 HabitDayMark(
                                     cell: day.cell, asToday: true, priority: day.priority,
                                     ring: TodayRing(day.tap, cell: day.cell), isLowMood: false, effect: nil,
-                                    metrics: metrics
+                                    celebration: nil, metrics: metrics
                                 )
                                 .frame(width: metrics.cellWidth, height: metrics.cellHeight)
                                 .background(.todayColumn)
@@ -351,7 +360,7 @@ private struct MarksPreview: View {
                                 HabitDayMark(
                                     cell: past[index], asToday: false, priority: index < 6 ? .past : nil, ring: nil,
                                     isLowMood: past[index] == .mood("😟") || past[index] == .mood("😢"), effect: nil,
-                                    metrics: metrics
+                                    celebration: nil, metrics: metrics
                                 )
                                 .frame(width: metrics.cellWidth, height: metrics.cellHeight)
                             }

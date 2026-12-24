@@ -27,6 +27,9 @@ struct HabitDetailsChartView: View {
     @ScaledMetric(relativeTo: .caption) private var scaledDot: CGFloat = 11
     /// The last day's dot grows with the text, to twice its size at the default.
     private var dotSize: CGFloat { min(scaledDot, 22) }
+    /// How high the last day's value is, over its dot, and the plot, which its place next to the target is worked out in.
+    @State private var valueHeight: CGFloat = 0
+    @State private var shownPlotHeight: CGFloat = 0
 
     private struct ChartTaskKey: Equatable {
         let habitID: PersistentIdentifier
@@ -73,6 +76,7 @@ struct HabitDetailsChartView: View {
         let data = vm.chartData
         let points = data.rollingSumPoints
         let isLoaded = vm.range != nil
+        let top = max(data.yMax, HabitDetailsChartViewModel.ChartData.top(over: goal))
         Chart {
             RuleMark(y: .value("Baseline", 0))
                 .lineStyle(StrokeStyle(lineWidth: 1))
@@ -119,7 +123,10 @@ struct HabitDetailsChartView: View {
                 // The dot's size, so its value sits above it.
                 .symbolSize(CGSize(width: dotSize, height: dotSize))
                 .annotation(
-                    position: .top, spacing: 4,
+                    position: .top,
+                    spacing: ChartValuePlace.overDot(
+                        targetIsOver: (goal - last.rollingSum) / top * shownPlotHeight, valueHeight: valueHeight,
+                        dotSize: dotSize),
                     overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
                 ) {
                     Text(Amount.text(last.rollingSum))
@@ -128,6 +135,11 @@ struct HabitDetailsChartView: View {
                         .foregroundStyle(.text)
                         .padding(.horizontal, 3)
                         .background(.card, in: .capsule)
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.height
+                        } action: {
+                            valueHeight = $0
+                        }
                 }
                 .accessibilityHidden(true)
             }
@@ -136,7 +148,14 @@ struct HabitDetailsChartView: View {
             domain: shown.start...shown.end,
             range: .plotDimension(startPadding: 4, endPadding: dotSize)
         )
-        .chartYScale(domain: 0...max(data.yMax, HabitDetailsChartViewModel.ChartData.top(over: goal)))
+        .chartYScale(domain: 0...top)
+        .chartPlotStyle { plot in
+            plot.onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                shownPlotHeight = $0
+            }
+        }
         .chartXAxis {
             let days = shown.labeledDays(isCompact: dynamicTypeSize.isAccessibilitySize, calendar: calendar)
             AxisMarks(values: days) { value in
@@ -187,7 +206,7 @@ struct HabitDetailsChartView: View {
                 summary: summary,
                 days: points.map { dayLabel($0.date) },
                 values: points.map(\.rollingSum),
-                yMax: max(data.yMax, HabitDetailsChartViewModel.ChartData.top(over: goal)),
+                yMax: top,
                 target: target)
         )
         .task(
@@ -244,6 +263,21 @@ struct HabitDetailsChartView: View {
         if calendar.isDate(day, inSameDayAs: range.start) { return .leading }
         if calendar.isDate(day, inSameDayAs: range.end) { return .trailing }
         return nil
+    }
+}
+
+/// Where the last day's value is: 4 over its dot, or as far up as it takes to be over the target's dashed line, which would
+/// go through it.
+nonisolated enum ChartValuePlace {
+    static let room: CGFloat = 4
+    /// The least there is between the value and the line.
+    static let overLine: CGFloat = 2
+
+    /// From the dot up to the value. `targetIsOver` is how far the line is above the dot's middle.
+    static func overDot(targetIsOver line: CGFloat, valueHeight: CGFloat, dotSize: CGFloat) -> CGFloat {
+        let foot = dotSize / 2 + room
+        guard line > foot - overLine, line < foot + valueHeight + overLine else { return room }
+        return line + overLine - dotSize / 2
     }
 }
 

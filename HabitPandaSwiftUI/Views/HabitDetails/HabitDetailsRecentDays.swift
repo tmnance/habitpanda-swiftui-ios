@@ -14,10 +14,12 @@ struct HabitDetailsRecentDays: View {
     let openDayOffset: Int?
     /// What the habit's stars just did, to play on today.
     let effect: PriorityEffect?
+    /// What the habit's last check-in set off, to show here when it was one of these days that was tapped.
+    let celebration: Celebration?
     let grid: HabitGridModel
 
     var body: some View {
-        let metrics = GridMetrics(dynamicTypeSize)
+        let metrics = GridMetrics(dynamicTypeSize).inRecentDays
         let name = habit.name
         ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 0) {
@@ -32,6 +34,7 @@ struct HabitDetailsRecentDays: View {
                             ring: day.isToday ? row.ring(day.offset) : nil, isLowMood: row.isLowMood(day.offset),
                             tapHint: day.isToday ? row.tapHint(day.offset) : nil,
                             isOpen: day.offset == openDayOffset, effect: day.isToday ? effect : nil,
+                            celebration: celebration?.on(day.day, in: .recentDays), place: .recentDays,
                             metrics: metrics, habit: habit, habitName: name, grid: grid)
                     }
                 }

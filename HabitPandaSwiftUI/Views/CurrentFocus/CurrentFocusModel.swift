@@ -78,6 +78,13 @@ final class CurrentFocusModel {
         return plan.isForYesterday ? days.dropLast().last : days.last
     }
 
+    /// What to celebrate in the habit's row: only what was done on the day shown. The last check-in of yesterday moves the
+    /// list on to today, where the same habit may be waiting, and its message is still up.
+    func celebration(of habit: Habit) -> Celebration? {
+        guard let day else { return nil }
+        return grid.celebration(of: habit)?.on(day.day, in: .main)
+    }
+
     /// How many habits are left in the window shown, not counting those just done.
     var left: Int {
         (plan?.habits.count ?? 0) - leaving.count
@@ -112,21 +119,21 @@ final class CurrentFocusModel {
         }
     }
 
-    /// Goes back one window, at any time later in the day.
+    /// Goes back one window, at any time later in the day it was finished, so what shows then is one of today's.
     func undoLastFinish() {
-        guard let entry = store.getMostRecent(calendar: calendar),
+        guard plan?.canUndo == true, let entry = store.getMostRecent(calendar: calendar),
             let undo = CurrentFocusPlan.undo(entry, timeWindows: timeWindows, calendar: calendar)
         else { return }
 
         if case .backTo(let previous, let day) = undo, let previousID = previous.uuid {
             store.markCompleted(timeWindowID: previousID, on: day, calendar: calendar)
-            rebuild(holdingWhatsDone: false)
-            grid.toast = .undone("Back to \(previous.displayName).")
         } else {
             store.reset()
-            rebuild(holdingWhatsDone: false)
-            grid.toast = .undone("No time of day is finished.")
         }
+        rebuild(holdingWhatsDone: false)
+        // Where that leads, which isn't the window that counts as finished now, but the one after it.
+        guard let plan else { return }
+        grid.toast = .undone("Back to \(plan.title).")
     }
 
     // MARK: - Building the plan

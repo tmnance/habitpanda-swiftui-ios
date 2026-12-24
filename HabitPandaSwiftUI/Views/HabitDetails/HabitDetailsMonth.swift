@@ -22,6 +22,8 @@ struct HabitDetailsMonth: View {
     let openDayOffset: Int?
     /// What the habit's stars just did, to play on today.
     let effect: PriorityEffect?
+    /// What the habit's last check-in set off, to show here when it was one of these days that was tapped.
+    let celebration: Celebration?
     let grid: HabitGridModel
     /// Shows another month, whose days have to be read first.
     let show: (HabitMonth) -> Void
@@ -120,7 +122,8 @@ struct HabitDetailsMonth: View {
                         ring: days[offset].isToday ? row.ring(offset) : nil, isLowMood: row.isLowMood(offset),
                         tapHint: days[offset].isToday ? row.tapHint(offset) : nil,
                         isOpen: offset == openDayOffset, effect: days[offset].isToday ? effect : nil,
-                        metrics: metrics, habit: habit, habitName: name, grid: grid)
+                        celebration: celebration?.on(days[offset].day, in: .month), metrics: metrics, habit: habit,
+                        habitName: name, grid: grid)
                 } else {
                     MonthDayNumber(day: day, isToday: false, metrics: metrics) {}
                         .accessibilityHidden(true)
@@ -152,7 +155,7 @@ struct HabitDetailsMonth: View {
 
     private func weekRow(_ week: HabitMonth.Week, today: Date) -> some View {
         let isOpen = openWeeks.contains(week.start)
-        let metrics = GridMetrics(dynamicTypeSize)
+        let metrics = GridMetrics(dynamicTypeSize).onCard
         return VStack(alignment: .leading, spacing: 0) {
             GridRowDivider()
             Button {
@@ -190,7 +193,8 @@ struct HabitDetailsMonth: View {
                             ring: days[offset].isToday ? row.ring(offset) : nil, isLowMood: row.isLowMood(offset),
                             tapHint: days[offset].isToday ? row.tapHint(offset) : nil,
                             isOpen: offset == openDayOffset, effect: days[offset].isToday ? effect : nil,
-                            metrics: metrics, habit: habit, grid: grid)
+                            celebration: celebration?.on(days[offset].day, in: .month), metrics: metrics, habit: habit,
+                            grid: grid)
                     }
                 }
             }
@@ -214,6 +218,7 @@ private struct MonthDay: View {
     let tapHint: String?
     let isOpen: Bool
     let effect: PriorityEffect?
+    let celebration: Celebration?
     let metrics: GridMetrics
     let habit: Habit
     let habitName: String
@@ -223,7 +228,7 @@ private struct MonthDay: View {
         MonthDayNumber(day: day, isToday: gridDay.isToday, metrics: metrics) {
             HabitDayMark(
                 cell: cell, asToday: gridDay.isToday, priority: priority, ring: ring, isLowMood: isLowMood,
-                effect: effect, metrics: metrics)
+                effect: effect, celebration: celebration, metrics: metrics)
         }
         .background {
             if isNotStarted {
@@ -232,9 +237,8 @@ private struct MonthDay: View {
         }
         .modifier(
             DayTaps(
-                cell: cell, priority: priority, day: gridDay, ring: ring, tapHint: tapHint, isOpen: isOpen,
-                habit: habit, habitName: habitName,
-                grid: grid)
+                cell: cell, priority: priority, day: gridDay, place: .month, ring: ring, tapHint: tapHint,
+                isOpen: isOpen, habit: habit, habitName: habitName, grid: grid)
         )
         .background(
             gridDay.isToday ? Color.todayColumn : .clear, in: .rect(bottomLeadingRadius: 8, bottomTrailingRadius: 8))
@@ -276,6 +280,7 @@ private struct WeekDay: View {
     let tapHint: String?
     let isOpen: Bool
     let effect: PriorityEffect?
+    let celebration: Celebration?
     let metrics: GridMetrics
     let habit: Habit
     let grid: HabitGridModel
@@ -289,7 +294,7 @@ private struct WeekDay: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             HabitDayMark(
                 cell: cell, asToday: day.isToday, priority: priority, ring: ring, isLowMood: isLowMood,
-                effect: effect, metrics: metrics
+                effect: effect, celebration: celebration, metrics: metrics
             )
             .frame(width: metrics.cellWidth)
         }
@@ -302,9 +307,8 @@ private struct WeekDay: View {
         }
         .modifier(
             DayTaps(
-                cell: cell, priority: priority, day: day, ring: ring, tapHint: tapHint, isOpen: isOpen, habit: habit,
-                habitName: habit.name,
-                grid: grid)
+                cell: cell, priority: priority, day: day, place: .month, ring: ring, tapHint: tapHint,
+                isOpen: isOpen, habit: habit, habitName: habit.name, grid: grid)
         )
         .background(day.isToday ? Color.todayColumn : .clear, in: .rect)
     }

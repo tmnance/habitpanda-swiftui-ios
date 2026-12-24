@@ -10,7 +10,8 @@ struct FocusMetrics: Hashable {
     /// From the panda's feet to Finish Up.
     static let roomUnderPanda: CGFloat = 4
 
-    /// A row's least height.
+    /// A row's least height, and at the accessibility sizes the height of its first line, which has the picture and the
+    /// ring over the name.
     let row: CGFloat
     /// How many times as large as drawn a stop's disc and sign are.
     let stopScale: CGFloat
@@ -18,6 +19,20 @@ struct FocusMetrics: Hashable {
     init(_ size: DynamicTypeSize) {
         row = GridMetrics.size(size, drawn: 64, 78, 102)
         stopScale = min(GridMetrics.bodySize(size) / GridMetrics.bodySize(.large), 2)
+    }
+}
+
+/// How high Current Focus's page is, and how far above its foot the list's card ends.
+nonisolated struct FocusRoom: Equatable {
+    /// The page's coordinate space.
+    static let space = "focusPage"
+
+    var page: CGFloat = 0
+    var underList: CGFloat = 0
+
+    /// How far above Finish Up the card ends, with the page scrolled this far: less than 0 when it goes on under it.
+    func overFinishUp(visibleHeight: CGFloat, scrolled: CGFloat) -> CGFloat {
+        underList - max(page - visibleHeight - scrolled, 0)
     }
 }
 

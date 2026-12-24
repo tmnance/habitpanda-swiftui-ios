@@ -16,10 +16,12 @@ struct HabitDetailsToday: View {
     let today: GridDay
     /// What the habit's stars just did, to play on today's mark.
     let effect: PriorityEffect?
+    /// What a check-in just made here set off, to show around today's mark.
+    let celebration: Celebration?
     let grid: HabitGridModel
 
     var body: some View {
-        let metrics = GridMetrics(dynamicTypeSize)
+        let metrics = GridMetrics(dynamicTypeSize).onCard
         let cell = row.cell(today.offset)
         let priority = row.priority(today.offset)
         let status = TodayStatus(habit: habit, row: row, today: today, calendar: .current)
@@ -29,7 +31,7 @@ struct HabitDetailsToday: View {
                 // The words say what it shows: VoiceOver would read a letter or a count twice.
                 HabitDayMark(
                     cell: cell, asToday: true, priority: priority, ring: row.ring(today.offset),
-                    isLowMood: row.isLowMood(today.offset), effect: effect, metrics: metrics
+                    isLowMood: row.isLowMood(today.offset), effect: effect, celebration: celebration, metrics: metrics
                 )
                 // As wide as the mark is: a number's pill is wider than the disc.
                 .fixedSize(horizontal: true, vertical: false)
@@ -66,10 +68,7 @@ struct HabitDetailsToday: View {
     private func buttons(_ status: TodayStatus, _ metrics: GridMetrics) -> some View {
         switch status.buttons {
         case .checkInAndDayOptions:
-            let layout =
-                dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
-            layout {
+            ButtonPair(isStacked: dynamicTypeSize.isAccessibilitySize) {
                 Button {
                     grid.checkIn(habit, on: today, value: habit.checkInType.doneValue, context: modelContext)
                 } label: {
@@ -78,12 +77,8 @@ struct HabitDetailsToday: View {
                 .buttonStyle(.main)
                 dayOptions("Day Options")
             }
-            .fixedSize(horizontal: false, vertical: true)
         case .removeAndDayOptions:
-            let layout =
-                dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
-            layout {
+            ButtonPair(isStacked: dynamicTypeSize.isAccessibilitySize) {
                 Button {
                     grid.takeBack(habit, on: today, context: modelContext)
                 } label: {
@@ -92,7 +87,6 @@ struct HabitDetailsToday: View {
                 .buttonStyle(.second)
                 dayOptions("Day Options")
             }
-            .fixedSize(horizontal: false, vertical: true)
         case .change:
             dayOptions("Change")
         case .values:
@@ -112,10 +106,7 @@ struct HabitDetailsToday: View {
                 if !quick.isEmpty {
                     amounts(quick, answer: Amount.read(status.answer), metrics)
                 }
-                let layout =
-                    dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
-                layout {
+                ButtonPair(isStacked: dynamicTypeSize.isAccessibilitySize) {
                     let enter = Button {
                         grid.open(habit, on: today, entersAmount: true)
                     } label: {
@@ -128,7 +119,6 @@ struct HabitDetailsToday: View {
                     }
                     dayOptions("Day Options")
                 }
-                .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -241,6 +231,58 @@ struct HabitDetailsToday: View {
         .buttonStyle(ValueButtonStyle(isAnswer: isAnswer))
         .accessibilityLabel(word ?? value)
         .accessibilityAddTraits(isAnswer ? .isSelected : [])
+    }
+}
+
+/// Two buttons in a row, as tall as each other, with their words on one line: each half the row, or where one's words need
+/// more than that, each as wide as its words with what's left shared out. One goes under the other when even that doesn't
+/// fit, and always at the accessibility text sizes.
+nonisolated struct ButtonPair: Layout {
+    static let spacing: CGFloat = 10
+
+    let isStacked: Bool
+
+    /// Each button's width in the row, from the widths their words need, or nil when they don't fit in it.
+    static func widths(in width: CGFloat, needing needed: (CGFloat, CGFloat)) -> (CGFloat, CGFloat)? {
+        let room = width - spacing
+        let half = room / 2
+        if max(needed.0, needed.1) <= half { return (half, half) }
+        let left = room - needed.0 - needed.1
+        return left < 0 ? nil : (needed.0 + left / 2, needed.1 + left / 2)
+    }
+
+    private func frames(in width: CGFloat?, _ subviews: Subviews) -> [CGRect] {
+        let needed = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let width = width ?? needed.reduce(Self.spacing, +)
+        if !isStacked, let widths = Self.widths(in: width, needing: (needed[0], needed[1])) {
+            let columns = [widths.0, widths.1]
+            let height =
+                zip(subviews, columns).map { $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height }
+                .max() ?? 0
+            return [
+                CGRect(x: 0, y: 0, width: columns[0], height: height),
+                CGRect(x: columns[0] + Self.spacing, y: 0, width: columns[1], height: height),
+            ]
+        }
+        var y: CGFloat = 0
+        return subviews.map { button in
+            let height = button.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+            defer { y += height + Self.spacing }
+            return CGRect(x: 0, y: y, width: width, height: height)
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(in: proposal.width, subviews)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (button, frame) in zip(subviews, frames(in: bounds.width, subviews)) {
+            button.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size))
+        }
     }
 }
 

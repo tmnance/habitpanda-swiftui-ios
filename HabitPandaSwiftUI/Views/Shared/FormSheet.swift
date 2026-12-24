@@ -85,7 +85,7 @@ struct FormFrame<Content: View>: View {
         NavigationStack {
             content
                 .background(.page)
-                .toastView(toast: $toast)
+                .toastView(toast: $toast, place: .inSheet)
                 // The navigation title names the sheet for VoiceOver; the title item draws it, in the app's title type.
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)

@@ -8,21 +8,23 @@
 
 import SwiftUI
 
-/// A toast: a card in the color of what it shows, 12 from the screen's sides, with its mark on a circle, what happened
-/// in bold, what it happened to under it, and Undo, or Close for an error. At the accessibility text sizes the words go
-/// under the mark and the button, so they have the card's width.
+/// A toast: a card in the color of what it shows, 16 from the screen's sides, with its mark on a circle, what happened
+/// in bold, what it happened to under it, and Undo, or Close for an error. After a check-in worth a cheer the panda
+/// stands on it. At the accessibility text sizes the words go under the mark and the button, so they have the card's
+/// width.
 struct FancyToastView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let toast: FancyToast
+    var place = ToastPlace.aboveTabBar
     let close: () -> Void
     var undo: (() -> Void)?
 
     var body: some View {
-        let shape = RoundedRectangle(
-            cornerRadius: dynamicTypeSize.isAccessibilitySize ? Theme.tallToastCorner : Theme.tileCorner)
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let corner = isStacked ? Theme.tallToastCorner : Theme.tileCorner
         Group {
-            if dynamicTypeSize.isAccessibilitySize {
+            if isStacked {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 10) {
                         mark
@@ -42,34 +44,53 @@ struct FancyToastView: View {
         }
         .padding(.leading, 12)
         // Undo's target makes the space at the end, until its words fill it.
-        .padding(.trailing, button == nil || dynamicTypeSize.isAccessibilitySize ? 12 : 6)
+        .padding(.trailing, button == nil || isStacked ? 12 : 6)
         .padding(.vertical, 8)
+        .frame(minHeight: 60)
         .foregroundStyle(text)
-        .background(fill, in: shape)
-        // A faint edge in the text color keeps it apart from a screen of its own color.
-        .overlay { shape.strokeBorder(Color.text.opacity(0.14), lineWidth: 1) }
+        .background(fill, in: .rect(cornerRadius: corner))
+        // A faint edge in the text color, around it, keeps it apart from a screen of its own color.
+        .background {
+            RoundedRectangle(cornerRadius: corner + 1)
+                .fill(Color.text.opacity(0.08))
+                .padding(-1)
+        }
         .compositingGroup()
-        .shadow(color: Theme.floatingShadow, radius: 10, y: 6)
-        .padding(.horizontal, 12)
+        .shadow(color: Theme.floatingShadow, radius: 11, y: 8)
+        .overlay(alignment: .topTrailing) {
+            if ToastPlace.hasPanda(toast, isAccessibilitySize: isStacked) {
+                GeometryReader { geometry in
+                    CheeringPanda(width: place.pandaWidth, offset: place.pandaOffset(toastHeight: geometry.size.height))
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            }
+        }
+        .padding(.horizontal, ToastPlace.margin)
         .accessibilityElement(children: .contain)
     }
 
     private var metrics: GridMetrics { GridMetrics(dynamicTypeSize) }
 
-    /// The mark on a circle of the toast's text color, a little larger than today's ring.
+    /// The mark on a circle of the toast's text color, as large as today's ring, with the mark as large as in it.
     private var mark: some View {
-        let size = metrics.disc + 5
+        let metrics = metrics
+        let size = metrics.disc * 0.68
         return Circle()
             .fill(text.opacity(0.2))
-            .frame(width: size, height: size)
+            .frame(width: metrics.disc, height: metrics.disc)
             .overlay {
                 switch toast.mark {
                 case .check: MarkSymbol(name: "checkmark", size: size, color: text)
                 case .cross: MarkSymbol(name: "xmark", size: size, color: text)
-                case .dayOff: MarkSymbol(name: "zzz", size: size, color: text)
+                case .dayOff: DayOffMark(size: size, color: text)
                 case .warning: MarkSymbol(name: "exclamationmark.triangle", size: size, color: text)
                 case .undo: MarkSymbol(name: "arrow.uturn.backward", size: size, color: text)
-                case .value(let value): Text(value).font(.body.bold())
+                case .value(let value): Text(value).font(.system(size: metrics.disc * 0.56, weight: .bold))
+                case .mood(let mood, let counts):
+                    MoodFace(mood, counts: counts, size: metrics.besideWords.face)
+                        // A check-in's toast is pale in dark, where the gray of a mood too low to count is made for the
+                        // dark grid and can't be told from the circle. The face keeps the colors it has in light.
+                        .environment(\.colorScheme, .light)
                 }
             }
             .accessibilityHidden(true)
@@ -78,9 +99,9 @@ struct FancyToastView: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(toast.title)
-                .font(.subheadline.bold())
+                .font(.body.bold())
             Text(toast.message)
-                .font(.footnote)
+                .font(.subheadline)
         }
         .accessibilityElement(children: .combine)
         // With VoiceOver, a toast with Undo stays until it's closed.
@@ -122,6 +143,23 @@ struct FancyToastView: View {
     }
 }
 
+/// The panda on the toast. On Current Focus its place can change while it's there, as the page scrolls or a habit leaves
+/// the list: it fades from one to the other.
+private struct CheeringPanda: View {
+    let width: CGFloat
+    let offset: CGSize
+
+    var body: some View {
+        ZStack {
+            Panda(.cheering, width: width)
+                .offset(offset)
+                .transition(.opacity)
+                .id(offset.width)
+        }
+        .animation(.easeInOut(duration: 0.2), value: offset.width)
+    }
+}
+
 /// One of each toast, for the previews.
 private func everyToast() -> [FancyToast] {
     let undo: () -> Void = {}
@@ -131,6 +169,7 @@ private func everyToast() -> [FancyToast] {
     toasts.append(.recorded(.success, value: nil, habit: "Meditate", on: .now, undo: undo))
     toasts.append(.recorded(.letterGrade, value: "B", habit: "Deep work block", on: yesterday, undo: undo))
     toasts.append(.recorded(.sentimentEmoji, value: "😄", habit: "Journal", on: .now, undo: undo))
+    toasts.append(.recorded(.sentimentEmoji, value: "😟", counts: false, habit: "Journal", on: .now, undo: undo))
     toasts.append(.recorded(.successOrFailure, value: "❌", habit: "No-TV night", on: .now, undo: undo))
     toasts.append(.recorded(.dayOff, value: nil, habit: "Call family", on: .now, undo: undo))
     toasts.append(.removed(habit: "Meditate", on: lastWeek, undo: undo))

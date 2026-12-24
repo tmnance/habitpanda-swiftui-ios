@@ -212,6 +212,18 @@ extension Habit {
 
         /// Whether the check-in took anything from its day, which Undo brings back.
         var replacedAny: Bool { !replaced.isEmpty }
+
+        /// How much it added toward the target: what it counts for, less what the answers it replaced did. Below 0 when
+        /// they counted for more.
+        func gain(_ whatCounts: WhatCounts) -> Double {
+            let before = replaced.reduce(0) { sum, checkIn in
+                let type = CheckInType.getFromRawValue(checkIn.typeRaw)
+                return sum + whatCounts.contribution(type, value: checkIn.valueRaw)
+            }
+            let gain = whatCounts.contribution(checkIn.type, value: checkIn.value) - before
+            // To a tenth, as amounts are stored: 0.3 less 0.1 isn't quite 0.2.
+            return (gain * 10).rounded() / 10
+        }
     }
 
     private func reinsert(_ checkIns: [DeletedCheckIn], context: ModelContext) {

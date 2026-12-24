@@ -137,10 +137,17 @@ struct HabitForm {
     }
 
     /// The name's field grows with its text, and so does a value's, so the Return key adds a line to it. This takes the
-    /// line out again: Return ends the typing, and text pasted over several lines goes on one.
+    /// line out again: Return ends the typing, and text pasted over several lines goes on one. Typed fast, Return comes in
+    /// one change with the letters before it, so what tells the two apart is where the line is: at the end of what's new,
+    /// and nowhere else in it.
     static func name(typing text: String, over before: String) -> (name: String, isDone: Bool) {
         guard text.contains(where: \.isNewline) else { return (text, false) }
-        if text.filter({ !$0.isNewline }) == before { return (before, true) }
+        let start = zip(text, before).prefix { $0 == $1 }.count
+        let end = zip(text.dropFirst(start).reversed(), before.dropFirst(start).reversed()).prefix { $0 == $1 }.count
+        let typed = text.dropFirst(start).dropLast(end)
+        if let line = typed.firstIndex(where: \.isNewline), typed[line...].allSatisfy(\.isNewline) {
+            return (text.filter { !$0.isNewline }, true)
+        }
         return (text.split(whereSeparator: \.isNewline).joined(separator: " "), false)
     }
 

@@ -1,6 +1,7 @@
-import Foundation
 import SwiftData
+import SwiftUI
 import Testing
+import UIKit
 
 @testable import HabitPandaSwiftUI
 
@@ -223,7 +224,8 @@ import Testing
         #expect(finished.getMostRecent(calendar: calendar) == before)
     }
 
-    /// From today's first window, one back is yesterday's last.
+    /// From today's first window, one back is yesterday's last. The message names the window that shows then, not the one
+    /// that counts as finished.
     @Test func undoLastFinishGoesBackOneWindow() throws {
         finished.markCompleted(timeWindowID: try #require(morning.uuid), on: today, calendar: calendar)
         try load([habit("Read")])
@@ -232,10 +234,90 @@ import Testing
 
         model.undoLastFinish()
 
-        #expect(model.grid.toast?.message == "Back to Afternoon.")
         #expect(finished.getMostRecent(calendar: calendar)?.date == yesterday)
         #expect(model.plan?.window?.name == "Morning")
+        #expect(model.grid.toast?.message == "Back to Morning.")
         #expect(model.plan?.canUndo == false)
+    }
+
+    /// From the end of the day it goes back to the last window.
+    @Test func undoLastFinishFromTheEndOfTheDay() throws {
+        finished.markCompleted(timeWindowID: try #require(afternoon.uuid), on: today, calendar: calendar)
+        try load([habit("Read")])
+        #expect(model.plan?.window == nil)
+
+        model.undoLastFinish()
+
+        #expect(model.plan?.window?.name == "Afternoon")
+        #expect(model.grid.toast?.message == "Back to Afternoon.")
+    }
+
+    /// With no window before the one undone, none counts as finished, and it still says which one shows. Morning is a
+    /// weekend's here, and Afternoon was made for Wednesdays alone, so neither yesterday nor the week before has one.
+    @Test func undoLastFinishWithNoWindowBeforeIt() throws {
+        morning.applicableDayIndexes = [0, 6]
+        afternoon.applicableDayIndexes = [3]
+        finished.markCompleted(timeWindowID: try #require(afternoon.uuid), on: today, calendar: calendar)
+        try load([habit("Read")])
+
+        model.undoLastFinish()
+
+        #expect(finished.getMostRecent(calendar: calendar) == nil)
+        #expect(model.plan?.window?.name == "Afternoon")
+        #expect(model.grid.toast?.message == "Back to Afternoon.")
+    }
+
+    /// It goes back only over what was finished today. Yesterday's is over.
+    @Test func undoLastFinishLeavesYesterdays() throws {
+        try finishYesterday()
+        try load([habit("Read")])
+        #expect(model.plan?.canUndo == false)
+        let before = finished.getMostRecent(calendar: calendar)
+
+        model.undoLastFinish()
+
+        #expect(finished.getMostRecent(calendar: calendar) == before)
+        #expect(model.plan?.isForYesterday == false)
+        #expect(model.grid.toast == nil)
+    }
+
+    // MARK: - The celebration
+
+    /// A tap on a ring is celebrated in the habit's row, with what it added to the week, and yesterday's while it's
+    /// being wrapped up too.
+    @Test(arguments: [true, false]) func aTapOnARingIsCelebrated(isYesterday: Bool) throws {
+        if !isYesterday {
+            try finishYesterday()
+        }
+        let read = habit("Read")
+        let run = habit("Run")
+        try load([read, run])
+        #expect(model.plan?.isForYesterday == isYesterday)
+
+        model.tap(read, context: store.context)
+
+        let day = Day(isYesterday ? yesterday : today, calendar: calendar)
+        let celebration = try #require(model.celebration(of: read))
+        #expect(celebration.badge == "+1 this week")
+        #expect(celebration.on(day, in: .main) == celebration)
+        #expect(model.celebration(of: run) == nil)
+    }
+
+    /// The last of yesterday's habits done moves the list on to today, which has the same habit still to do: its row there
+    /// isn't celebrated, though the message still says yesterday's was done.
+    @Test func yesterdaysIsntCelebratedOnTodaysRow() throws {
+        let read = habit("Read")
+        try load([read])
+        #expect(model.plan?.isForYesterday == true)
+        model.tap(read, context: store.context)
+        #expect(model.celebration(of: read) != nil)
+
+        model.settle()
+
+        #expect(model.plan?.isForYesterday == false)
+        #expect(shown == ["Read"])
+        #expect(model.grid.toast?.message == "Read, yesterday")
+        #expect(model.celebration(of: read) == nil)
     }
 
     // MARK: - Days
@@ -246,5 +328,32 @@ import Testing
         #expect(model.days.count == count)
         #expect(model.days.last?.date == today)
         #expect(model.days.last?.isToday == true)
+    }
+
+    // MARK: - A row
+
+    /// At the accessibility sizes the ring takes no width from the name: one that fits the card's width is on one line, as
+    /// a short one is. It once wrapped beside the ring.
+    @Test func theNameHasTheRowsWidthAtTheLargestText() throws {
+        #expect(try height(ofRow: "Take vitamins") == height(ofRow: "Run"))
+        #expect(try height(ofRow: "Take vitamins every day") > height(ofRow: "Run"))
+    }
+
+    /// As tall as a row is at the largest text on a card in a phone 402 wide.
+    private func height(ofRow name: String) throws -> CGFloat {
+        let habit = habit(name)
+        try store.save()
+        let size = DynamicTypeSize.accessibility5
+        let row = CurrentFocusRow(
+            habit: habit, picture: "💊", isNew: false, cell: .empty, ring: nil, isLowMood: false, tapHint: "",
+            priority: nil, effect: nil, celebration: nil, progress: 5, isLeaving: false, isFirst: true, isLast: true,
+            metrics: FocusMetrics(size), marks: GridMetrics(size).onCurrentFocus, focus: model
+        )
+        .modelContext(store.context)
+        .environment(Router())
+        .dynamicTypeSize(size)
+        .fontDesign(.rounded)
+        return UIHostingController(rootView: row)
+            .sizeThatFits(in: CGSize(width: 370, height: CGFloat.greatestFiniteMagnitude)).height
     }
 }

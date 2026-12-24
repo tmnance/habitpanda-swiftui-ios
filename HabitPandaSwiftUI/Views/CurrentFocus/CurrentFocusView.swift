@@ -29,6 +29,8 @@ struct CurrentFocusView: View {
     @TextScale(.footnote) private var countScale
     /// Whether the time of day's name has scrolled away under the top bar, with the signs over it.
     @State private var isTopGone = false
+    /// The page's height, and the room between the list and its foot, for the panda on a toast.
+    @State private var room = FocusRoom()
     /// The habit VoiceOver is on, which it stays near when that habit leaves the list.
     @AccessibilityFocusState private var voiceOverHabit: PersistentIdentifier?
 
@@ -45,6 +47,9 @@ struct CurrentFocusView: View {
                 page
                     .frame(maxWidth: .infinity, minHeight: visibleHeight, alignment: .top)
             }
+            // What scrolls goes behind Finish Up and stays there: without this it shows again under the button, beside
+            // the tab bar.
+            .clipShape(DownToFinishUp(reach: hasFinishUp ? Theme.buttonHeight(dynamicTypeSize) / 2 : nil))
             // Without the room under the bars, which the container's size leaves out.
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.containerSize.height
@@ -57,10 +62,12 @@ struct CurrentFocusView: View {
             } action: { _, isGone in
                 isTopGone = isGone
             }
-            // The iPhone's own ends in a line, which cuts the card.
-            .scrollEdgeEffectStyle(.soft, for: .top)
             // Inside Finish Up's inset, so the toast shows above it.
-            .toastView(toast: $grid.toast)
+            .modifier(
+                FocusToast(
+                    toast: $grid.toast, hasFinishUp: hasFinishUp,
+                    room: focus.plan?.habits.isEmpty == false ? room : nil, visibleHeight: visibleHeight)
+            )
             .safeAreaInset(edge: .bottom, spacing: 0) { finishUp }
             .skyBackground(.currentFocus, horizon: hasTop ? horizon : nil, isOpen: isOpen)
             // The navigation title names the screen for VoiceOver; the title item draws it, once the stops aren't there
@@ -71,6 +78,7 @@ struct CurrentFocusView: View {
                 ToolbarItem(placement: .title) {
                     Text(title.name)
                         .titleStyle(.bar)
+                        .foregroundStyle(.text)
                         .modifier(Shown(when: !hasTop || isTopGone))
                 }
                 if let count = title.count {
@@ -165,7 +173,9 @@ extension CurrentFocusView {
             VStack(spacing: 0) {
                 top(plan)
                 if !plan.habits.isEmpty {
-                    FocusList(habits: plan.habits, canUndo: plan.canUndo, focus: focus, voiceOverHabit: $voiceOverHabit)
+                    FocusList(
+                        habits: plan.habits, canUndo: plan.canUndo, focus: focus, voiceOverHabit: $voiceOverHabit,
+                        room: $room)
                     Spacer(minLength: 16)
                 } else {
                     Spacer(minLength: 16)
@@ -173,9 +183,10 @@ extension CurrentFocusView {
                     Spacer(minLength: 16)
                 }
                 if let whatsNext = plan.whatsNext {
-                    WhatsNextView(whatsNext: whatsNext)
+                    WhatsNextView(whatsNext: whatsNext, grid: focus.grid)
                 }
             }
+            .coordinateSpace(.named(FocusRoom.space))
         }
     }
 
@@ -238,6 +249,8 @@ extension CurrentFocusView {
         }
     }
 
+    private var hasFinishUp: Bool { !habits.isEmpty && focus.plan?.window != nil }
+
     @ViewBuilder private var finishUp: some View {
         if !habits.isEmpty, let plan = focus.plan, let window = plan.window {
             FinishUpButton(
@@ -263,6 +276,52 @@ private struct Shown: ViewModifier {
     }
 }
 
+/// Everything from far above a view down to the middle of Finish Up, whose top edge is the view's foot, and past the
+/// view's sides. Without Finish Up, past its foot too, to the foot of the screen.
+nonisolated private struct DownToFinishUp: Shape {
+    /// How far under the view's foot the middle of Finish Up is, or nil without the button.
+    let reach: CGFloat?
+
+    func path(in rect: CGRect) -> Path {
+        Path(
+            CGRect(
+                x: rect.minX - 100, y: rect.minY - 400, width: rect.width + 200,
+                height: rect.height + 400 + (reach ?? 400)))
+    }
+}
+
+/// The screen's toasts, just above Finish Up. A view of its own, since where the panda stands on one follows the scroll:
+/// the page isn't drawn again for that.
+private struct FocusToast: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// How far the page is scrolled.
+    @State private var scrolled: CGFloat = 0
+
+    @Binding var toast: FancyToast?
+    let hasFinishUp: Bool
+    /// Nil when there's no list, so nothing is in the panda's way.
+    let room: FocusRoom?
+    let visibleHeight: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                (geometry.contentOffset.y + geometry.contentInsets.top).rounded()
+            } action: { _, scrolled in
+                self.scrolled = scrolled
+            }
+            .toastView(toast: $toast, place: place)
+    }
+
+    private var place: ToastPlace {
+        guard hasFinishUp else { return .aboveTabBar }
+        guard let room else { return .aboveFinishUp(room: .infinity) }
+        // The last ring is a little above the list's end.
+        let underRing = (FocusMetrics(dynamicTypeSize).row - GridMetrics(dynamicTypeSize).onCurrentFocus.disc) / 2
+        return .aboveFinishUp(room: room.overFinishUp(visibleHeight: visibleHeight, scrolled: scrolled) + underRing)
+    }
+}
+
 /// The habits left in the time of day shown, in one card with a line between them, and Undo Last Finish after the last.
 private struct FocusList: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -272,10 +331,17 @@ private struct FocusList: View {
     let canUndo: Bool
     let focus: CurrentFocusModel
     @AccessibilityFocusState.Binding var voiceOverHabit: PersistentIdentifier?
+    @Binding var room: FocusRoom
 
     var body: some View {
         VStack(spacing: 12) {
             card
+                .onGeometryChange(for: FocusRoom.self) { card in
+                    let page = card.bounds(of: .named(FocusRoom.space)) ?? .zero
+                    return FocusRoom(page: page.height, underList: page.maxY - card.size.height)
+                } action: {
+                    room = $0
+                }
             if canUndo {
                 UndoLastFinish(focus: focus)
             }
@@ -297,7 +363,8 @@ private struct FocusList: View {
                     habit: habit, picture: row.picture, isNew: row.isNew, cell: row.cell(dayOffset),
                     ring: row.ring(dayOffset), isLowMood: row.isLowMood(dayOffset),
                     tapHint: row.tapHint(dayOffset), priority: row.priority(dayOffset),
-                    effect: focus.grid.effect(on: habit), progress: row.progress,
+                    effect: focus.grid.effect(on: habit), celebration: focus.celebration(of: habit),
+                    progress: row.progress,
                     isLeaving: focus.leaving.contains(habit.persistentModelID),
                     isFirst: habit.persistentModelID == first, isLast: habit.persistentModelID == last,
                     metrics: metrics, marks: marks, focus: focus
@@ -350,7 +417,8 @@ private struct FocusMessage<Buttons: View>: View {
 }
 
 /// What Finish Up leads to, just above it: the next time of day, the habits due then, and the panda, standing on Finish
-/// Up's edge with an arm out toward them. At the accessibility sizes the words have the page's width, without it.
+/// Up's edge with an arm out toward them. It steps aside for a toast, which is over its place and may have the panda on
+/// it. At the accessibility sizes the words have the page's width, without it.
 private struct WhatsNextView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @TextScale(.subheadline) private var scale
@@ -359,6 +427,7 @@ private struct WhatsNextView: View {
     private static let twoLines: CGFloat = 38
 
     let whatsNext: CurrentFocusPlan.WhatsNext
+    let grid: HabitGridModel
 
     var body: some View {
         let isStacked = dynamicTypeSize.isAccessibilitySize
@@ -367,7 +436,7 @@ private struct WhatsNextView: View {
                 .frame(maxWidth: .infinity, minHeight: Self.twoLines * scale, alignment: .topLeading)
                 .padding(.bottom, isStacked ? 12 : FocusMetrics.roomUnderNext)
             if !isStacked {
-                Panda(.standing, width: 96)
+                StandingPanda(grid: grid)
             }
         }
         .padding(.leading, isStacked ? 16 : 32)
@@ -395,6 +464,19 @@ private struct WhatsNextView: View {
         }
         .font(.subheadline)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The panda beside what's next, which isn't there while a toast shows. Its room is kept, so nothing moves. Apart from the
+/// words, so a toast draws only it again.
+struct StandingPanda: View {
+    let grid: HabitGridModel
+
+    var body: some View {
+        let isAside = grid.toast != nil
+        Panda(.standing, width: 96)
+            .opacity(isAside ? 0 : 1)
+            .animation(.easeInOut(duration: 0.2), value: isAside)
     }
 }
 

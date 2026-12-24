@@ -25,6 +25,11 @@ struct CheckInSparks: View, Equatable {
     /// Around today's ring on a card, where there's less room than in the grid.
     static let cardSpread: CGFloat = 0.72
 
+    /// How far below the mark's middle they reach, at the default text size.
+    static func depth(spread: CGFloat) -> CGFloat {
+        places.map { $0.middle(spread: spread).height + $0.size / 2 }.max() ?? 0
+    }
+
     /// How far out the sparks are: 1 on the grid.
     var spread: CGFloat = 1
     /// How much larger than at the default text size everything is.

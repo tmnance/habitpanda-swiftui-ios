@@ -254,6 +254,15 @@ import Testing
         #expect(FocusMetrics(size).row == row)
     }
 
+    /// At the accessibility sizes a row's first line has the picture and the ring, and the name is under it.
+    @Test(arguments: DynamicTypeSize.allCases.filter(\.isAccessibilitySize))
+    func theRingHasALineToItselfAtTheLargerText(size: DynamicTypeSize) {
+        let line = FocusMetrics(size).row
+        #expect(line >= 44, "what a finger needs")
+        #expect(line >= GridMetrics(size).onCurrentFocus.disc + 16)
+        #expect(line >= GridMetrics.bodySize(size) * HabitPictureMark.widthShare)
+    }
+
     @Test func threeSignsStayInOneRowAtTheLargestText() {
         let scale = FocusMetrics(.accessibility5).stopScale
         #expect(FocusMetrics(.large).stopScale == 1)

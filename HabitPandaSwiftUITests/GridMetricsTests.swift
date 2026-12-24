@@ -49,6 +49,27 @@ import Testing
         #expect([beside.disc, beside.face, beside.mark] == [32, 24, 21])
     }
 
+    /// The sparks are as drawn on the grid, closer in on a card, and on Current Focus as large as the grid's and farther
+    /// out. They grow with the text as the ring does.
+    @Test func theSparksOnEachScreen() {
+        let grid = GridMetrics(.large)
+        #expect(grid.sparkSpread == 1 && grid.sparkScale == 1)
+        #expect(grid.onCard.sparkSpread == 0.72 && grid.onCard.sparkScale == 1)
+        #expect(grid.inMonth.sparkSpread == 0.72 && grid.inMonth.sparkScale < 1)
+        let focus = grid.onCurrentFocus
+        #expect(focus.sparkSpread == 1.2 && abs(focus.sparkScale - 1) < 0.001)
+        #expect(GridMetrics(.xxxLarge).sparkScale == CGFloat(41) / 32)
+    }
+
+    /// The strip of recent days ends with its cells, so its card's foot would cut sparks that go below them.
+    @Test(arguments: DynamicTypeSize.allCases) func theSparksFitInARecentDay(size: DynamicTypeSize) {
+        let metrics = GridMetrics(size).inRecentDays
+        #expect(CheckInSparks.depth(spread: 1) == 35)
+        let below = CheckInSparks.depth(spread: metrics.sparkSpread) * metrics.sparkScale
+        #expect(below <= metrics.cellHeight / 2 + 0.001, "\(below) in half of \(metrics.cellHeight)")
+        #expect(metrics.sparkScale > 0.7 * GridMetrics(size).onCard.sparkScale, "and they still show")
+    }
+
     /// A tile in the day's options, and a row there. At the accessibility sizes a tile is a row, so it's lower than at
     /// the largest standard size.
     @Test func theDayOptionsKeepTheirDrawnSizes() {

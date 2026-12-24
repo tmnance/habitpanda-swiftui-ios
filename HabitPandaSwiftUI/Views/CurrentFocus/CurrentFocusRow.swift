@@ -25,6 +25,8 @@ struct CurrentFocusRow: View {
     let priority: GridReport.Priority?
     /// What the habit's stars just did, to play on its mark.
     let effect: PriorityEffect?
+    /// What the check-in just made in the row set off. The badge is there until the row leaves.
+    let celebration: Celebration?
     let progress: Double
     let isLeaving: Bool
     /// Whether it's at the card's top, or its foot, whose corners the row's fill follows while it's pressed.
@@ -37,12 +39,18 @@ struct CurrentFocusRow: View {
 
     var body: some View {
         let isStacked = dynamicTypeSize.isAccessibilitySize
-        HStack(spacing: 8) {
+        // At the accessibility sizes the ring is at the end of the picture's line, over the name, so the name has the row's
+        // width.
+        let layout =
+            isStacked
+            ? AnyLayout(ZStackLayout(alignment: .topTrailing)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             name
                 .padding(.leading, 16)
-                .padding(.vertical, 8)
+                .padding(.trailing, isStacked ? 4 : 0)
+                .padding(.top, isStacked ? 0 : 8)
+                .padding(.bottom, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .opacity(isLeaving ? 0.55 : 1)
                 .contentShape(.rect)
                 .onTapGesture(perform: openDetails)
                 // Longer than the two-finger feedback hold (0.5 s), as a cell's is.
@@ -54,16 +62,15 @@ struct CurrentFocusRow: View {
 
             HabitDayMark(
                 cell: cell, asToday: true, priority: priority, ring: ring, isLowMood: isLowMood, effect: effect,
-                metrics: marks
+                celebration: celebration, metrics: marks
             )
             .background {
                 Circle()
                     .fill(isRingPressed ? Color.controlFill : .clear)
                     .padding(-8)
             }
-            .padding(.top, isStacked ? 8 : 0)
-            .frame(width: marks.disc + 25)
-            .frame(maxHeight: .infinity, alignment: isStacked ? .top : .center)
+            .frame(width: marks.disc + 25, height: isStacked ? metrics.row : nil)
+            .frame(maxHeight: isStacked ? nil : .infinity)
             .contentShape(.rect)
             .onTapGesture {
                 focus.tap(habit, context: modelContext)
@@ -107,16 +114,18 @@ struct CurrentFocusRow: View {
     }
 
     /// The picture is beside the name and the count, or over them at the accessibility sizes, where the name needs the
-    /// room to keep its words whole.
+    /// room to keep its words whole. Its line is as high as a row there, and is there without a picture too, for the ring.
+    /// They fade once the habit is done, but the badge doesn't.
     private var name: some View {
         let isStacked = dynamicTypeSize.isAccessibilitySize
+        let opacity = isLeaving ? 0.55 : 1
         let layout =
             isStacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
         return layout {
-            if picture != nil || !isStacked {
-                HabitPictureMark(picture: picture, place: .currentFocus)
-            }
+            HabitPictureMark(picture: picture, place: .currentFocus)
+                .frame(height: isStacked ? metrics.row : nil)
+                .opacity(opacity)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 8) {
                     Text(habit.name)
@@ -126,13 +135,19 @@ struct CurrentFocusRow: View {
                         NewTag()
                     }
                 }
+                .opacity(opacity)
                 if isNew, isStacked {
                     NewTag()
+                        .opacity(opacity)
                 }
-                Text(habit.target.progress(progress))
-                    .font(.subheadline)
-                    .monospacedDigit()
-                    .foregroundStyle(.smallText)
+                BadgeAfterWords {
+                    Text(habit.target.progress(progress))
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(.smallText)
+                        .opacity(opacity)
+                    WeekBadge(celebration: celebration, size: .small)
+                }
             }
             .multilineTextAlignment(.leading)
         }

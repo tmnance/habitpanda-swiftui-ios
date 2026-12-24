@@ -1,5 +1,6 @@
-import Foundation
+import SwiftUI
 import Testing
+import UIKit
 
 @testable import HabitPandaSwiftUI
 
@@ -8,8 +9,12 @@ struct FancyToastTests {
     let calendar = Calendar.newYork
     let today = Calendar.newYork.day(2026, 3, 10)
 
-    func recorded(_ type: CheckInType, _ value: String? = nil, on day: Date? = nil) -> FancyToast {
-        .recorded(type, value: value, habit: "Meditate", on: day ?? today, today: today, calendar: calendar) {}
+    func recorded(
+        _ type: CheckInType, _ value: String? = nil, counts: Bool = true, on day: Date? = nil
+    ) -> FancyToast {
+        .recorded(
+            type, value: value, counts: counts, habit: "Meditate", on: day ?? today, today: today, calendar: calendar
+        ) {}
     }
 
     @Test func aCheckInGradeOrMoodIsInTheDoneColorWithItsMark() {
@@ -24,8 +29,15 @@ struct FancyToastTests {
         #expect(grade.title == "B")
         let mood = recorded(.sentimentEmoji, "😟")
         #expect(mood.tone == .done)
-        #expect(mood.mark == .value("😟"))
+        #expect(mood.mark == .mood(.bad, counts: true))
         #expect(mood.title == "Bad")
+    }
+
+    /// A mood too low to count is the gray face the grid gives it, in the same color as any other.
+    @Test func aMoodTooLowToCountIsGray() {
+        let mood = recorded(.sentimentEmoji, "😢", counts: false)
+        #expect(mood.tone == .done)
+        #expect(mood.mark == .mood(.awful, counts: false))
     }
 
     /// A miss is neutral, so it doesn't scold, and so is a removal.
@@ -79,6 +91,39 @@ struct FancyToastTests {
         #expect(FancyToast.couldNotSave(Failure()) != FancyToast.couldNotSave(Failure()))
     }
 
+    /// Undo closes the toast and takes the check-in back in one step for whatever draws them. The toast once closed in
+    /// an animation, which SwiftUI drew as the check-in went, before it had gone, and a row of the grid drawn then stayed
+    /// done.
+    @Test func undoIsDrawnOnce() async throws {
+        let store = TestStore()
+        let habit = store.makeHabit()
+        try store.save()
+        let grid = HabitGridModel(calendar: calendar, refreshReminders: {})
+        let days = GridDay.days(from: calendar.day(2026, 3, 1), through: today, calendar: calendar)
+        grid.load(habits: [habit], days: days, context: store.context)
+        grid.tap(habit, on: try #require(days.last), context: store.context)
+        let undo = try #require(grid.toast?.undo)
+
+        let log = DrawingLog()
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: GridReaders(grid: grid, log: log))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(log.drawn.last == .init(hasToast: true, leftToday: 0))
+
+        log.drawn = []
+        Binding {
+            grid.toast
+        } set: {
+            grid.toast = $0
+        }.close(undoing: undo)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!log.drawn.isEmpty)
+        #expect(log.drawn.allSatisfy { $0 == .init(hasToast: false, leftToday: 1) }, "\(log.drawn)")
+    }
+
     @Test func theDayIsSaidAsInASentence() {
         func said(_ day: Date) -> String {
             FancyToast.habitAndDay("Meditate", day, today: today, calendar: calendar)
@@ -90,5 +135,46 @@ struct FancyToastTests {
         // 2026-03-08 is 23 hours long in New York.
         #expect(said(calendar.day(2026, 3, 8)) == "Meditate, Mar 8")
         #expect(said(calendar.day(2025, 12, 12)) == "Meditate, Dec 12, 2025")
+    }
+}
+
+/// What was drawn, each time.
+private final class DrawingLog {
+    struct Drawing: Equatable {
+        var hasToast: Bool
+        var leftToday: Int
+    }
+
+    var drawn: [Drawing] = []
+}
+
+/// Two views that read the grid's model, as its rows and the title over them do.
+private struct GridReaders: View {
+    let grid: HabitGridModel
+    let log: DrawingLog
+
+    var body: some View {
+        VStack {
+            Row(grid: grid, log: log)
+            Title(grid: grid)
+        }
+    }
+
+    private struct Row: View {
+        let grid: HabitGridModel
+        let log: DrawingLog
+
+        var body: some View {
+            let _ = log.drawn.append(.init(hasToast: grid.toast != nil, leftToday: grid.report.leftToday))
+            Color.clear
+        }
+    }
+
+    private struct Title: View {
+        let grid: HabitGridModel
+
+        var body: some View {
+            Text("\(grid.report.leftToday) left today")
+        }
     }
 }

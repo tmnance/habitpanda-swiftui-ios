@@ -76,6 +76,33 @@ struct Picture {
         self.bytes = bytes
     }
 
+    /// The box around every pixel that isn't the same in another picture of the same size, in points, or nil when they're
+    /// the same. With a box to look in, only there.
+    func difference(from other: Picture, in box: CGRect = .infinite) -> CGRect? {
+        guard width == other.width, height == other.height else { return .infinite }
+        let box = box.applying(CGAffineTransform(scaleX: CGFloat(scale), y: CGFloat(scale)))
+        var left = width
+        var right = -1
+        var top = height
+        var bottom = -1
+        for y in 0..<height {
+            for x in 0..<width
+            where box.contains(CGPoint(x: x, y: y))
+                && bytes[((y * width + x) * 4)...].prefix(3) != other.bytes[((y * width + x) * 4)...].prefix(3)
+            {
+                left = min(left, x)
+                right = max(right, x)
+                top = min(top, y)
+                bottom = y
+            }
+        }
+        guard right >= 0 else { return nil }
+        let point = CGFloat(scale)
+        return CGRect(
+            x: CGFloat(left) / point, y: CGFloat(top) / point, width: CGFloat(right + 1 - left) / point,
+            height: CGFloat(bottom + 1 - top) / point)
+    }
+
     /// Whether the pixel is the color, as it is in the picture's look, within what drawing it rounds off.
     func shows(_ color: ColorResource, x: Int, y: Int) -> Bool {
         var red: CGFloat = 0
