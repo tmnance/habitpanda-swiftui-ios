@@ -52,6 +52,9 @@ SWIFT_RULES = [
     # With strings blanked, Color("page") reads as Color( and spaces.
     ("Structure, a color is a theme role, used through its generated symbol, never looked up by name",
      lambda f: f.startswith((APP, TESTS)), re.compile(r"\b(?:UI)?Color\((?:named:)?\s+[,)]")),
+    ("Structure, a typeface is named only in Theme.swift, where a title or a large number takes its TitleStyle",
+     lambda f: f.startswith(APP) and not f.endswith("/Shared/Theme.swift"),
+     re.compile(r"\bFont\.custom\(|\.font\(\.custom\(|\bUIFont\(name:")),
     ("Testing, XCTest is only for Benchmarks/; tests use Swift Testing",
      lambda f: not f.startswith(BENCHMARKS), re.compile(r"\bimport\s+(?:\w+\s+)?XCTest\b")),
     ("Testing 2, dates come from Calendar.newYork and fixed days",

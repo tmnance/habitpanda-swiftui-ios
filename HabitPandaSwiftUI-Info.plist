@@ -6,6 +6,10 @@
 	<array>
 		<string>nyc.tmn.HabitPandaSwiftUI.reminders</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Rubik.ttf</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

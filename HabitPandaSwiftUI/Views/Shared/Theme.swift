@@ -5,12 +5,19 @@ import SwiftUI
 /// Its colors are roles in the asset catalog: the `Bamboo` folder, and `AccentColor` for the tint. Views use them
 /// through the symbols Xcode generates, as in `.foregroundStyle(.smallText)` or `.background(.page)`, never by a
 /// string or a value. `ThemeContrastTests` holds each pair a role is drawn on at its contrast floor. The type is
-/// SF Rounded, set once at the app's root, and the shared controls are the styles below.
+/// SF Rounded, set once at the app's root, but for titles and large numbers, which are Rubik (`TitleStyle`). The shared
+/// controls are the styles below.
 enum Theme {
-    /// A tinted button's fill is the tint at this opacity. It's mixed from a role, so it isn't one.
-    static let tintedFillOpacity = 0.14
+    /// A tinted button's fill is this much of the tint in the card's color. It's mixed from roles, so it isn't one.
+    static let tintedFillShare = 0.14
+    /// Today's ring with part of the day's share done is filled with this much of the tint in the card's color.
+    static let partFillShare = 0.23
     /// A control's fill (the stepper, a segment, and a pressed control) is the text at this opacity.
     static let controlFillOpacity = 0.09
+    /// What a tap on today's ring does, drawn faintly in the tint inside it: the check, and the face. The check has no
+    /// contrast floor: it's a pale hint, and the ring around it is the mark that's held to 3 to 1.
+    static let ringCheckOpacity = 0.5
+    static let ringFaceOpacity = 0.8
     /// A control that can't be tapped.
     static let disabledOpacity = 0.45
     /// A control while a finger is on it.
@@ -27,8 +34,12 @@ enum Theme {
     static let tileCorner: CGFloat = 20
     /// A toast's corner at the accessibility text sizes, where it's taller.
     static let tallToastCorner: CGFloat = 28
-    /// The shadow under what floats, the toast and Finish Up: the same in light and dark, so not a role.
-    static let floatingShadow = Color.black.opacity(0.28)
+    /// A shadow's color, a black with a little green in it: the same in light and dark, so not a role.
+    private static let shadow = Color(red: 10 / 255, green: 30 / 255, blue: 16 / 255)
+    /// The shadow under what floats, the toast and Finish Up.
+    static let floatingShadow = shadow.opacity(0.26)
+    /// The one under a tag stuck on a card.
+    static let tagShadow = shadow.opacity(0.18)
     /// The ring around the day's answer among the tiles: how far out it reaches, past a gap of 2, and how thick it is.
     static let answerRingOutset: CGFloat = 4.5
     static let answerRingWidth: CGFloat = 2.5
@@ -42,14 +53,125 @@ enum Theme {
     }
 }
 
+/// The fills mixed from roles. The solid ones are the color they have on a card wherever they're drawn, so they hide what's
+/// behind them: the sky, the page, or today's column.
 extension ShapeStyle where Self == Color {
-    /// A control's fill: the stepper's, a segment's, and a pressed control's.
+    /// A control's fill: the stepper's, a segment's, and a pressed control's. See-through, so what's pressed still shows.
     static var controlFill: Color { .text.opacity(Theme.controlFillOpacity) }
+    /// The same fill, solid, for a control or a tag that isn't on a card.
+    static var solidControlFill: Color { .card.mix(with: .text, by: Theme.controlFillOpacity, in: .device) }
+    /// A tinted button's fill. Solid.
+    static var tintedFill: Color { .card.mix(with: .accent, by: Theme.tintedFillShare, in: .device) }
+    /// Today's ring, inside, when part of the day's share is done. Solid.
+    static var partFill: Color { .card.mix(with: .accent, by: Theme.partFillShare, in: .device) }
 }
 
-extension ShapeStyle where Self == AnyShapeStyle {
-    /// A tinted button's fill, from the tint in the environment.
-    static var tintedFill: AnyShapeStyle { AnyShapeStyle(.tint.opacity(Theme.tintedFillOpacity)) }
+// MARK: - Type
+
+/// The text set in Rubik, a title or a large number, and how large each is. Everything else is SF Rounded: a heading over
+/// a card, a habit's name in a list, a grade's letter, an amount in a cell, a button, and a toast. A view says which of
+/// these its text is, as in `Text(habit.name).titleStyle(.page)`, and never names a typeface.
+enum TitleStyle: CaseIterable {
+    /// An amount as it's typed, the largest number in the app.
+    case entry
+    /// A habit's name at the top of its page.
+    case page
+    /// The count over a habit's chart, "2 of 5".
+    case count
+    /// What a screen says in place of a list, "No Habits Yet".
+    case message
+    /// A sheet's title, such as the habit's name over a day's options, and a month's name over its days.
+    case sheet
+    /// The title in a top bar, and the time of day over Current Focus's list.
+    case bar
+
+    /// Its point size at the default text size: 0.98 of a text style's, since Rubik looks a little larger than SF Rounded
+    /// at the same size.
+    var size: CGFloat {
+        switch self {
+        case .entry: 0.98 * 34
+        case .page, .count: 0.98 * 28
+        case .message: 0.98 * 22
+        case .sheet: 0.98 * 20
+        case .bar: 0.98 * 17
+        }
+    }
+
+    /// The text style it grows with. A bar's title is as large as Headline, which is as large as Body at every text size,
+    /// but what's scaled with Headline falls behind it at the second largest.
+    fileprivate var textStyle: Font.TextStyle {
+        switch self {
+        case .entry: .largeTitle
+        case .page, .count: .title
+        case .message: .title2
+        case .sheet: .title3
+        case .bar: .body
+        }
+    }
+}
+
+/// A title style's typeface at the phone's text size, and with its Bold Text. `titleStyle(_:)` sets it on a view. A view
+/// whose title starts a longer line, such as the count before what counts, needs it as a `Text`, which can't read the
+/// phone's settings: the view keeps one of these, as in `private let count = TitleType(.count)`, and sets
+/// `Text("2 of 5").titleStyle(count)` in the line.
+struct TitleType: DynamicProperty {
+    @Environment(\.legibilityWeight) private var legibilityWeight
+    @TextScale private var scale: CGFloat
+    private let style: TitleStyle
+
+    init(_ style: TitleStyle) {
+        self.style = style
+        _scale = TextScale(style.textStyle)
+    }
+
+    private var size: CGFloat { style.size * scale }
+
+    /// Rubik at one weight for every title, with digits of one width. The iPhone's Bold Text makes its own typefaces
+    /// heavier but not a bundled one, so this one's heavier weight is chosen here. The size is already scaled, since a font
+    /// that scales itself is drawn at a whole point. Only for the functions below, which take the root's rounded design
+    /// off: with it, the iPhone's typeface is drawn in this one's place.
+    fileprivate var font: Font {
+        .custom("Rubik", fixedSize: size)
+            .weight(legibilityWeight == .bold ? .bold : .medium)
+            .monospacedDigit()
+    }
+
+    /// The space added between letters.
+    fileprivate var tracking: CGFloat { size * -0.01 }
+}
+
+extension View {
+    /// Sets a title or a large number in Rubik.
+    func titleStyle(_ style: TitleStyle) -> some View {
+        modifier(TitleModifier(type: TitleType(style)))
+    }
+}
+
+extension Text {
+    /// The same for words that start a longer line.
+    func titleStyle(_ type: TitleType) -> Text {
+        font(type.font).tracking(type.tracking).fontDesign(nil)
+    }
+}
+
+private struct TitleModifier: ViewModifier {
+    let type: TitleType
+
+    func body(content: Content) -> some View {
+        content.font(type.font).tracking(type.tracking).fontDesign(nil)
+    }
+}
+
+/// How many times as large as at the default text size something is that grows with a text style: exactly 1 there. A
+/// `ScaledMetric` of the size itself is rounded to a third of a point, which is a lot for a small one.
+@propertyWrapper struct TextScale: DynamicProperty {
+    @ScaledMetric private var hundred: CGFloat
+
+    init(_ style: Font.TextStyle) {
+        _hundred = ScaledMetric(wrappedValue: 100, relativeTo: style)
+    }
+
+    var wrappedValue: CGFloat { hundred / 100 }
 }
 
 // MARK: - Buttons
@@ -185,7 +307,7 @@ private struct CapsuleButton: View {
     private var fill: AnyShapeStyle {
         switch kind {
         case .main: AnyShapeStyle(isDestructive ? Color.delete : Color.mainButton)
-        case .second: .tintedFill
+        case .second: AnyShapeStyle(.tintedFill)
         case .outlined: AnyShapeStyle(.card)
         }
     }
@@ -326,6 +448,15 @@ private struct StylesPreview: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Group {
+                    Text("HabitPanda").titleStyle(.bar)
+                    Text("Deep work block").titleStyle(.sheet)
+                    Text("No Habits Yet").titleStyle(.message)
+                    Text("Deep work block").titleStyle(.page)
+                    Text("2 of 5").titleStyle(.count)
+                    Text("120").titleStyle(.entry)
+                }
+                .foregroundStyle(.text)
                 Button("Check In") {}.buttonStyle(.main)
                 // Side by side, or stacked once they don't fit.
                 ViewThatFits(in: .horizontal) {

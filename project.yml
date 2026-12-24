@@ -50,7 +50,8 @@ targets:
         CODE_SIGN_IDENTITY: Apple Development
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES
-        # The keys that have no build setting, the reminders' background refresh. The rest are generated from here.
+        # The keys that have no build setting: the reminders' background refresh, and the bundled font. The rest are
+        # generated from here.
         INFOPLIST_FILE: HabitPandaSwiftUI-Info.plist
         # The name under the icon and in notifications. The target, module and bundle ID stay HabitPandaSwiftUI:
         # the bundle ID is where the phone keeps the app's data.

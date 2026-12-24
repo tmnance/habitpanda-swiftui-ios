@@ -6,17 +6,15 @@ import UIKit
 
 /// Every pair `docs/THEME-GUIDELINES.md` lists under "Contrast": a role, against what it's drawn on, in light and in
 /// dark, and again with Increase Contrast, where the shaded days are stronger. Text needs 4.5 to 1 and a mark or border
-/// 3 to 1 (`docs/UX.md`), so a changed value that falls under its floor fails here. The colors are read from the asset
-/// catalog, as the app draws them.
+/// 3 to 1 (`docs/UX.md`), so a changed value that falls under its floor fails here. The faint check in today's ring has
+/// no floor, so it isn't one of them: the ring is the mark. The colors are read from the asset catalog, as the app draws
+/// them.
 @Suite struct ThemeContrastTests {
-    /// A color as it's drawn: a role, or a fill mixed from one over what's behind it.
+    /// A color as it's drawn: a role, a solid fill mixed from roles, or a see-through one over what's behind it.
     enum Swatch {
         case role(Color)
         /// `color` at `opacity` over `base`, blended as the screen blends it, in gamma-encoded sRGB.
         indirect case mixed(Color, opacity: Double, over: Swatch)
-
-        /// A tinted button's fill, on a card.
-        static let tintedFill = mixed(.accent, opacity: Theme.tintedFillOpacity, over: .role(.card))
 
         /// A control's fill, on what's behind it.
         static func controlFill(on base: Color) -> Swatch {
@@ -31,6 +29,14 @@ import UIKit
 
         /// A habit's line on the grid, over today's column, the fill that shows through it most.
         static let nameLine = mixed(.grid, opacity: Theme.nameLineOpacity, over: .role(.todayColumn))
+
+        /// The circle a toast's mark is on, in the color of the toast's text.
+        static let toastCircle = mixed(.onCheckInToast, opacity: 0.2, over: .role(.checkInToast))
+
+        /// The faint face in today's ring, on what's behind it.
+        static func ringFace(on base: Color) -> Swatch {
+            .mixed(.accent, opacity: Theme.ringFaceOpacity, over: .role(base))
+        }
     }
 
     struct Pair {
@@ -64,7 +70,10 @@ import UIKit
         text("The tint on the grid", .role(.accent), on: .role(.grid)),
         text("The tint on a card", .role(.accent), on: .role(.card)),
         text("The tint on the page", .role(.accent), on: .role(.page)),
-        text("The tint on a tinted button's fill", .role(.accent), on: .tintedFill),
+        text("The tint on a tinted button's fill", .role(.accent), on: .role(.tintedFill)),
+        text("The words in today's ring, on today's column", .role(.accent), on: .role(.todayColumn)),
+        text(
+            "The words in today's ring, on its fill with part of the day done", .role(.accent), on: .role(.partFill)),
         text("The text on the main button", .role(.onMainButton), on: .role(.mainButton)),
         text("The text on today's date", .role(.onTodayDate), on: .role(.todayDate)),
         text("The text on the day's answer among the tiles", .role(.onDoneFilled), on: .role(.doneFilled)),
@@ -74,6 +83,7 @@ import UIKit
         text("The white text the iPhone puts on a swipe's button", .role(.white), on: .role(.deleteSwipe)),
         text("Text on a control's fill, on a card", .role(.text), on: .controlFill(on: .card)),
         text("Text on a control's fill, on the page", .role(.text), on: .controlFill(on: .page)),
+        text("Small text on a tag's solid fill", .role(.smallText), on: .role(.solidControlFill)),
         text("The text on the check-in toast", .role(.onCheckInToast), on: .role(.checkInToast)),
         text("The text on the miss toast", .role(.onMissToast), on: .role(.missToast)),
         text("The text on the day off toast", .role(.onDayOffToast), on: .role(.dayOffToast)),
@@ -85,17 +95,31 @@ import UIKit
         mark("A past check on a card", .role(.doneDrawn), on: .role(.card)),
         mark("The ring on today's column", .role(.ring), on: .role(.todayColumn)),
         mark("The ring on a card, on Current Focus", .role(.ring), on: .role(.card)),
+        mark("The ring on its fill with part of the day done", .role(.ring), on: .role(.partFill)),
+        mark("The faint face in the ring, on today's column", .ringFace(on: .todayColumn), on: .role(.todayColumn)),
+        mark("The faint face in the ring, on a card", .ringFace(on: .card), on: .role(.card)),
+        mark("The mark on a check-in toast's circle", .role(.onCheckInToast), on: .toastCircle),
+        mark("The chart's line on its fill", .role(.doneDrawn), on: .role(.chartFill)),
+        mark("The chart's target on its fill", .role(.smallText), on: .role(.chartFill)),
         mark("A miss on the grid", .role(.missed), on: .role(.grid)),
         mark("A miss on a weekend", .role(.missed), on: .role(.weekend)),
         mark("A miss on today's column", .role(.missed), on: .role(.todayColumn)),
         mark("The cross on today's miss mark", .role(.grid), on: .role(.missed)),
         mark("A day off on the grid", .role(.dayOff), on: .role(.grid)),
         mark("A day off on a weekend", .role(.dayOff), on: .role(.weekend)),
+        mark("A day off on a card", .role(.dayOff), on: .role(.card)),
         mark("A day off on today's column", .role(.dayOff), on: .role(.todayColumn)),
+        mark("A low mood on the grid", .role(.lowMood), on: .role(.grid)),
+        mark("A low mood on a weekend", .role(.lowMood), on: .role(.weekend)),
+        mark("A low mood on a card", .role(.lowMood), on: .role(.card)),
+        mark("A low mood on today's column", .role(.lowMood), on: .role(.todayColumn)),
+        mark(
+            "A low mood's eyes and mouth on its face", .role(.lowMood), on: .role(.lowMoodFace)),
         mark("A dot on the grid", .role(.dot), on: .role(.grid)),
         mark("A dot on a weekend", .role(.dot), on: .role(.weekend)),
         mark("A control's border on a card", .role(.controlBorder), on: .role(.card)),
         mark("A control's border on the grid", .role(.controlBorder), on: .role(.grid)),
+        mark("A control's border on the page", .role(.controlBorder), on: .role(.page)),
         mark("A priority's stars on today's column", .role(.priorityEdge), on: .role(.todayColumn)),
         mark("A priority's stars on a card", .role(.priorityEdge), on: .role(.card)),
         mark("A past priority's star on the grid", .role(.pastPriority), on: .role(.grid)),
@@ -110,31 +134,31 @@ import UIKit
         mark("A past check on a shaded day", .role(.doneDrawn), on: .shadedDay(on: .grid)),
         mark("A miss on a shaded day", .role(.missed), on: .shadedDay(on: .grid)),
         mark("A day off on a shaded day", .role(.dayOff), on: .shadedDay(on: .grid)),
+        mark("A low mood on a shaded day", .role(.lowMood), on: .shadedDay(on: .grid)),
         mark("A dot on a shaded day", .role(.dot), on: .shadedDay(on: .grid)),
         mark("A past priority's star on a shaded day", .role(.pastPriority), on: .shadedDay(on: .grid)),
         mark("A day off on a shaded day, on a card", .role(.dayOff), on: .shadedDay(on: .card)),
+        mark("A low mood on a shaded day, on a card", .role(.lowMood), on: .shadedDay(on: .card)),
         mark("A dot on a shaded day, on a card", .role(.dot), on: .shadedDay(on: .card)),
         mark("A past priority's star on a shaded day, on a card", .role(.pastPriority), on: .shadedDay(on: .card)),
     ]
 
-    @Test(arguments: [false, true]) func everyPairMeetsItsFloor(increasedContrast: Bool) {
-        #expect(Self.pairs.count == 63)
-        for scheme in [ColorScheme.light, .dark] {
-            for pair in Self.pairs {
-                let ratio = Self.contrast(
-                    Self.resolve(pair.drawn, in: scheme, increasedContrast: increasedContrast),
-                    Self.resolve(pair.on, in: scheme, increasedContrast: increasedContrast))
-                #expect(
-                    ratio >= pair.floor,
-                    "\(pair.name), in \(scheme == .dark ? "dark" : "light")\(increasedContrast ? " with Increase Contrast" : ""): \(ratio.formatted(.number.precision(.fractionLength(2)))) to 1, under \(pair.floor)"
-                )
-            }
+    @Test(arguments: Picture.Look.allCases) func everyPairMeetsItsFloor(look: Picture.Look) {
+        #expect(Self.pairs.count == 81)
+        for pair in Self.pairs {
+            let ratio = Self.contrast(
+                Self.resolve(pair.drawn, in: look.scheme, increasedContrast: look.increasedContrast),
+                Self.resolve(pair.on, in: look.scheme, increasedContrast: look.increasedContrast))
+            #expect(
+                ratio >= pair.floor,
+                "\(pair.name), \(look): \(ratio.formatted(.number.precision(.fractionLength(2)))) to 1, under \(pair.floor)"
+            )
         }
     }
 
     /// With Increase Contrast, the shaded days and the stripes before a first check-in are stronger, and the dot and a
-    /// past priority's star lighter in dark, so they still stand out on the stronger shade. The values are read, so
-    /// the pairs above are checked against them.
+    /// past priority's star lighter in dark, so they still stand out on the stronger shade. A day off and a low mood stand
+    /// out more in both. The values are read, so the pairs above are checked against them.
     @Test func increaseContrastStrengthensTheShadesAndStripes() {
         for scheme in [ColorScheme.light, .dark] {
             let opacity = { (color: Color, increased: Bool) in
@@ -149,6 +173,16 @@ import UIKit
             }
             #expect(dark(true) > dark(false))
         }
+        for role in [Color.dayOff, .lowMood] {
+            for scheme in [ColorScheme.light, .dark] {
+                let onGrid = { (increased: Bool) in
+                    Self.contrast(
+                        Self.resolve(.role(role), in: scheme, increasedContrast: increased),
+                        Self.resolve(.role(.grid), in: scheme, increasedContrast: increased))
+                }
+                #expect(onGrid(true) > onGrid(false))
+            }
+        }
         // Read in dark, not as light.
         #expect(Self.luminance(Self.resolve(.role(.grid), in: .dark, increasedContrast: true)) < 0.02)
     }
@@ -161,13 +195,17 @@ import UIKit
         }
     }
 
-    /// The two mixed fills come out as the values the guidelines give for them on a card, so they're blended as drawn.
+    /// The mixed fills come out as the values the guidelines give for them on a card, so they're blended as drawn.
     @Test func mixedFillsMatchTheGuidelines() {
         let fills: [(String, Swatch, ColorScheme, Int)] = [
-            ("A tinted button's fill", .tintedFill, .light, 0xE0EAE3),
-            ("A tinted button's fill", .tintedFill, .dark, 0x26392A),
+            ("A tinted button's fill", .role(.tintedFill), .light, 0xDBEBE0),
+            ("A tinted button's fill", .role(.tintedFill), .dark, 0x273A28),
+            ("The ring's fill with part of the day done", .role(.partFill), .light, 0xC5DECC),
+            ("The ring's fill with part of the day done", .role(.partFill), .dark, 0x314B32),
             ("A control's fill", .controlFill(on: .card), .light, 0xEAEBEA),
             ("A control's fill", .controlFill(on: .card), .dark, 0x2B332C),
+            ("A control's solid fill", .role(.solidControlFill), .light, 0xEAEBEA),
+            ("A control's solid fill", .role(.solidControlFill), .dark, 0x2B332C),
         ]
         for (name, fill, scheme, hex) in fills {
             let resolved = Self.resolve(fill, in: scheme)
