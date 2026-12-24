@@ -2,11 +2,15 @@ import XCTest
 
 /// Opens every screen of the HabitPanda that scripts/screens.sh installed and saves a screenshot of each, for
 /// `make screens`. The script sets the simulator's appearance and text size between runs, and each run seeds the
-/// same synthetic data, so runs before and after a change show the same thing. The walk only looks: every menu,
-/// sheet, form, swipe, and alert it opens, it closes without acting. Its exceptions are the first launch, which adds a
-/// habit and a reminder before anything is seeded, Finish Up on Current Focus, which it undoes, and the end, where it
-/// shows four toasts and undoes each at once. The app runs in a time zone where it's afternoon, whenever the walk does,
-/// so its sky is the same from run to run and midnight doesn't pass in the middle.
+/// same synthetic data, with the walk's own habits after the benchmarks' (`-screensHabits`), so runs before and after a
+/// change show the same thing. The walk only looks: every menu, sheet, form, swipe, and alert it opens, it closes
+/// without acting. Its exceptions are the first launch, which adds a habit and a reminder before anything is seeded,
+/// Finish Up on Current Focus, which `testEveryScreen` undoes and `testEveryMark` ends with, and the end of
+/// `testEveryScreen`, where it shows seven toasts and undoes each at once. The app runs in a time zone where it's
+/// afternoon, whenever the walk does, so its sky is the same from run to run and midnight doesn't pass in the middle.
+///
+/// What's longer than the screen is saved in parts, the later ones numbered: `05b`, then `05b2`. So a larger text size
+/// can have pictures the others don't.
 @MainActor
 final class ScreensWalk: XCTestCase {
     private let app = XCUIApplication(bundleIdentifier: "nyc.tmn.HabitPandaSwiftUI")
@@ -51,13 +55,20 @@ final class ScreensWalk: XCTestCase {
     }
 
     func testEveryScreen() {
-        AppDriver(timeZone: timeZone).seed()
+        AppDriver(timeZone: timeZone).seed(forScreens: true)
         launch()
         capture("01-grid")
-        // The room above the grid folds away, and the last habits come up, one of them with no picture.
+        // The room above the grid folds away, and the last habits come up, one of them with no picture. At the accessibility
+        // sizes that picture is of the ones between: `40a` has the last.
         app.swipeUp()
-        capture("01b-grid-lower")
-        app.swipeDown()
+        if isAccessibilitySize {
+            capture("01b-grid-lower")
+            scrollToTheGridsEnd()
+        } else {
+            scrollToTheGridsEnd()
+            capture("01b-grid-lower")
+        }
+        scrollToTheGridsTop()
 
         line("Meditate").press(forDuration: 1)
         let dayOff = app.buttons["Day Off"]
@@ -84,15 +95,13 @@ final class ScreensWalk: XCTestCase {
         tap(app.buttons["Day Options"])
         capture("07-details-day-options", after: app.buttons["Close"])
         closeSheet()
-        app.swipeUp()
-        capture("05b-details-lower")
-        // At the larger sizes, the recent days and the month are each a screen of their own, above the next heading.
-        for (next, name) in [("By Month", "05c-details-recent-days"), ("Reminders", "05d-details-by-month")] {
-            let heading = app.staticTexts[next]
-            for _ in 0..<8 where heading.frame.minY > app.frame.maxY * 0.8 {
-                app.swipeUp(velocity: .slow)
-            }
-            capture(name)
+        // Each card under the top bar in its turn, whole.
+        for (heading, next, number, title) in [
+            ("Last 7 Days", "Recent Days", "05b", "details-lower"),
+            ("Recent Days", "By Month", "05c", "details-recent-days"),
+            ("By Month", "Reminders", "05d", "details-by-month"),
+        ] {
+            capture(number, title, from: app.staticTexts[heading], upTo: app.staticTexts[next])
         }
         let deleteHabit = app.buttons["Delete Habit"]
         scroll(to: deleteHabit)
@@ -106,10 +115,15 @@ final class ScreensWalk: XCTestCase {
         cancel()
         tap(app.buttons.matching(identifier: "reminderRow").firstMatch)
         capture("11b-reminder-edit", after: app.buttons["Cancel"])
-        // It scrolls only at the accessibility sizes. From under the time wheel, which a swipe would turn.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
-        capture("11c-reminder-edit-lower")
+        // The rest of it, at the accessibility sizes, where it's longer than the screen. From under the time wheel, which a
+        // swipe would turn.
+        let removeReminder = app.buttons["Remove Reminder"]
+        for number in ["11c", "11c2"] where removeReminder.frame.maxY > app.frame.maxY {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+            capture("\(number)-reminder-edit-lower")
+        }
+        XCTAssertLessThanOrEqual(removeReminder.frame.maxY, app.frame.maxY, "the form's end")
         cancel()
         tap(app.buttons["All Check-Ins"])
         let deleteCheckIns = app.buttons["Delete Check-Ins"]
@@ -193,6 +207,18 @@ final class ScreensWalk: XCTestCase {
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Zzyzx ")
         let noMatch = app.staticTexts["No picture matches this name. Tap to choose one."]
         capture("15d-habit-add-no-match", after: noMatch)
+        // Ready to save, with the keyboard down: the panda stands under it, but not at the accessibility sizes. Return is
+        // typed right behind the name, so it can reach the form in one change with the last letters.
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "Water the plants\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard closes")
+        XCTAssertTrue(noMatch.waitForNonExistence(timeout: 5), "a picture is suggested")
+        if !isAccessibilitySize {
+            let ready = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label BEGINSWITH 'Ready when you are'")).firstMatch
+            XCTAssertTrue(ready.waitForExistence(timeout: 5), "the panda beside what a new habit is ready for")
+            XCTAssertLessThan(ready.frame.maxY, app.frame.maxY, "the panda is in view")
+        }
+        capture("15e-habit-add-ready")
         app.buttons["Cancel"].firstMatch.tap()
         tap(discard)
         XCTAssertTrue(app.staticTexts["Add Habit"].waitForNonExistence(timeout: 5), "the form closes")
@@ -261,13 +287,34 @@ final class ScreensWalk: XCTestCase {
             capture("23-toast-removed", after: app.buttons["Undo"])
         }
 
+        // A name too long for the badge to be beside it, with the badge under it, and a mood too low to count, which has
+        // no badge and no panda.
+        waitForNoToast()
+        _ = find(Self.longName)
+        cell(Self.longName, "today").tap()
+        toast("25-toast-long-name")
+        openDay("Energy level", "today")
+        tap(app.buttons["Bad"])
+        toast("26-toast-low-mood")
+
+        // A check-in on a habit's page: the badge is on the Last 7 Days card, and the panda in the message's corner. At the
+        // accessibility sizes the page is scrolled until only the button's foot is under the top bar, so that the card's
+        // top is above the message.
+        scrollToTheGridsTop()
+        line("Make the bed").tap()
+        let checkIn = app.buttons["Check In"].firstMatch
+        XCTAssertTrue(checkIn.waitForExistence(timeout: 10), "the habit's page")
+        if isAccessibilitySize {
+            scroll(checkIn, toStartAt: app.navigationBars.firstMatch.frame.maxY + 30 - checkIn.frame.height)
+        }
+        checkIn.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: -12)).tap()
+        toast("27-toast-details")
+        back()
+
         // A check-in from Current Focus, whose toast shows above Finish Up.
         tab("Current Focus")
+        waitForNoToast()
         let undo = app.buttons["Undo"]
-        if undo.exists {
-            // The last toast, from the grid, would be taken for this one.
-            XCTAssertTrue(undo.waitForNonExistence(timeout: 10), "the grid's toast closes")
-        }
         // The page is still where the walk left it, and a row above the screen would be scrolled to as it's tapped.
         XCTAssertTrue(focusRow.waitForExistence(timeout: 10), "a habit to check in")
         clearTheBar(focusRow)
@@ -284,11 +331,65 @@ final class ScreensWalk: XCTestCase {
         toast("24-toast-focus")
     }
 
+    /// The marks only the walk's own habits have, each on the grid, on its habit's page, and in a day's options, then all of
+    /// them on Current Focus. Yesterday has the one to see, since the largest text size shows only two or three days.
+    func testEveryMark() {
+        AppDriver(timeZone: timeZone).seed(forScreens: true)
+        launch()
+        // At the default text size, the end of the grid has them all, which is `01b`. At the largest, it's the last few
+        // screens, and the last habit isn't there yet.
+        if isAccessibilitySize {
+            let last = lastCell
+            capture("40a", "marks-grid", from: find(Self.longName), through: last, under: datesBottom)
+        }
+
+        // An amount a day toward a weekly total: today's quick amounts, then the page.
+        openDay("Practice guitar", "today")
+        capture("42a-number-day-options", after: app.buttons["Other Amount"])
+        closeSheet()
+        captureDetails(of: "Practice guitar", "42b-number-details", days: "42c-number-details-days")
+
+        // Aiming above 7 a week, with a day done twice.
+        openDay("Drink water", yesterday)
+        capture("43a-several-day-options", after: app.buttons["Day Off"])
+        closeSheet()
+        captureDetails(of: "Drink water", "43b-several-details", days: "43c-several-details-days")
+
+        // A mood too low to count.
+        openDay("Energy level", yesterday)
+        capture("44a-low-mood-day-options", after: app.buttons["Bad"])
+        closeSheet()
+        captureDetails(of: "Energy level", "44b-low-mood-details", days: "44c-low-mood-details-days")
+
+        // A miss, by a habit whose name takes two lines.
+        openDay(Self.longName, yesterday)
+        capture("45a-miss-day-options", after: app.buttons["Missed"])
+        closeSheet()
+        captureDetails(of: Self.longName, "45b-long-name-details", days: "45c-miss-details-days")
+
+        // Never checked in.
+        captureDetails(of: "Floss", "46a-new-details", days: "46b-new-details-days")
+
+        // The evening has the most habits, so it scrolls, and the top bar's title takes over from the stops.
+        tab("Current Focus")
+        for window in ["Morning", "Afternoon"] {
+            tap(app.buttons["Finish Up \(window)"])
+            XCTAssertTrue(app.buttons["Undo"].waitForNonExistence(timeout: 15), "the toast closes")
+        }
+        let rows = app.buttons.matching(identifier: "focusRow")
+        XCTAssertTrue(rows["Floss"].waitForExistence(timeout: 5), "the evening's habits")
+        XCTAssertFalse(app.navigationBars.staticTexts["Evening"].isHittable, "the stops say it's the evening")
+        capture(
+            "41a", "marks-focus-scrolled", from: rows["Drink water"], through: rows["Floss"],
+            above: app.buttons["Finish Up Evening"].frame.minY)
+        XCTAssertTrue(app.navigationBars.staticTexts["Evening"].exists, "the top bar says it's the evening")
+    }
+
     /// The skies of the other hours, on the screens that show the most of them.
     func testTheSkies() {
         for (hour, name) in [(8, "morning"), (20, "evening")] {
             timeZone = Self.timeZone(atHour: hour)
-            AppDriver(timeZone: timeZone).seed()
+            AppDriver(timeZone: timeZone).seed(forScreens: true)
             launch()
             capture("30-\(name)-grid")
             line("Deep work block").tap()
@@ -299,12 +400,26 @@ final class ScreensWalk: XCTestCase {
             capture("32-\(name)-checkins", after: app.buttons["Delete Check-Ins"])
             tab("Current Focus")
             capture("33-\(name)-focus", after: app.buttons.matching(identifier: "focusRow").firstMatch)
+            // A name on two lines, which ends before the sun or moon.
+            tab("All Habits")
+            back()
+            back()
+            find(Self.longName).tap()
+            capture("34-\(name)-details-long-name", after: app.staticTexts["Last 7 Days"])
         }
     }
 
     // MARK: - Steps
 
     private var gridTitle: XCUIElement { app.staticTexts["HabitPanda"] }
+
+    /// The walk's own habit whose name takes two lines on its page.
+    private static let longName = "No phone for an hour before bed"
+
+    /// Whether the text is at one of the accessibility sizes, where some screens leave the panda out.
+    private var isAccessibilitySize: Bool {
+        UITraitCollection.current.preferredContentSizeCategory.isAccessibilityCategory
+    }
 
     /// Launches the app to the grid, over the data it has.
     private func launch() {
@@ -336,12 +451,60 @@ final class ScreensWalk: XCTestCase {
         }
     }
 
+    /// Saves what's from `first` on, under the top bar, or under `top`: through `last`, or up to the heading `next`. What
+    /// doesn't fit above the tab bar, or above `bottom`, is in more pictures, as far as the page goes: `05b-…`, then
+    /// `05b2-…`.
+    private func capture(
+        _ number: String, _ title: String, from first: XCUIElement, through last: XCUIElement? = nil,
+        upTo next: XCUIElement? = nil, under top: CGFloat? = nil, above bottom: CGFloat? = nil
+    ) {
+        let top = top ?? underTheBar
+        let bottom = bottom ?? aboveTheTabs
+        guard let end = last ?? next else { return XCTFail("\(number): where it ends") }
+        // A card ends some way above the next heading.
+        let room: CGFloat = last == nil ? 26 : 0
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "\(number): \(first)")
+        scroll(first, toStartAt: top)
+        capture("\(number)-\(title)")
+        for part in 2..<8 {
+            // The grid has only the habits near the screen.
+            if end.exists {
+                let left = (last == nil ? end.frame.minY : end.frame.maxY) - room - bottom
+                let start = end.frame.minY
+                guard left > 1 else { return }
+                scroll(end, toStartAt: start - max(3, min(left, bottom - top - 60)))
+                guard abs(end.frame.minY - start) > 1 else { return }
+            } else {
+                drag(by: -min(bottom - top - 60, 440))
+            }
+            capture("\(number)\(part)-\(title)")
+        }
+        XCTFail("\(number): it doesn't end")
+    }
+
+    /// Saves a habit's page from its top, and from its recent days on, with the month under them, unless the first picture
+    /// has the recent days whole. Then goes back to the grid.
+    private func captureDetails(of habit: String, _ name: String, days: String) {
+        find(habit).tap()
+        capture(name, after: app.staticTexts["Last 7 Days"])
+        if app.staticTexts["Reminders"].frame.minY > aboveTheTabs {
+            scroll(app.staticTexts["Recent Days"], toStartAt: underTheBar)
+            capture(days)
+        }
+        back()
+    }
+
     /// Saves the toast an action showed, then undoes the action with the toast's Undo.
     private func toast(_ name: String) {
         let undo = app.buttons["Undo"]
         capture(name, after: undo)
         undo.tap()
         XCTAssertTrue(undo.waitForNonExistence(timeout: 5), "\(name): the toast closes")
+    }
+
+    /// Waits until no toast shows, since the last one's Undo would be taken for the next one's.
+    private func waitForNoToast() {
+        XCTAssertTrue(app.buttons["Undo"].waitForNonExistence(timeout: 10), "the last toast closes")
     }
 
     /// A habit's line on the grid, scrolled out from under the top bar, which would take a tap meant for it.
@@ -351,6 +514,86 @@ final class ScreensWalk: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 10), habit)
         clearTheBar(line)
         return line
+    }
+
+    /// A habit's line on the grid, wherever it is, brought right under the dates, or as near to them as the grid's end
+    /// allows. The grid has only the habits near the screen.
+    private func find(_ habit: String) -> XCUIElement {
+        let line = app.buttons[habit]
+        XCTAssertTrue(gridTitle.waitForExistence(timeout: 10), "the grid")
+        for _ in 0..<12 where !line.exists {
+            app.swipeUp()
+        }
+        XCTAssertTrue(line.exists, habit)
+        scroll(line, toStartAt: datesBottom)
+        return line
+    }
+
+    /// Today's cell of the grid's last habit.
+    private var lastCell: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Floss, today,'")).firstMatch
+    }
+
+    /// Scrolls the grid as far as it goes, where the last habit's days are clear of the tab bar.
+    private func scrollToTheGridsEnd() {
+        var end: CGFloat?
+        for _ in 0..<20 {
+            app.swipeUp()
+            guard lastCell.exists else { continue }
+            let now = lastCell.frame.maxY
+            if let end, abs(now - end) < 1 { break }
+            end = now
+        }
+        XCTAssertTrue(lastCell.isHittable, "the last habit can be tapped")
+        XCTAssertLessThanOrEqual(lastCell.frame.maxY, aboveTheTabs + 1, "the last habit is clear of the tab bar")
+    }
+
+    private func scrollToTheGridsTop() {
+        let first = app.buttons["Make the bed"]
+        for _ in 0..<20 where !first.exists || first.frame.minY < datesBottom {
+            app.swipeDown()
+        }
+        XCTAssertTrue(first.isHittable, "the first habit")
+    }
+
+    /// Opens a day's options from the grid with a tap, for a past day, or for today when the habit's tap asks for a value.
+    private func openDay(_ habit: String, _ day: String) {
+        _ = find(habit)
+        cell(habit, day).tap()
+    }
+
+    /// Where a page is clear of the top bar, and of the blur under it.
+    private var underTheBar: CGFloat { app.navigationBars.firstMatch.frame.maxY + 24 }
+
+    /// Where the tab bar starts.
+    private var aboveTheTabs: CGFloat { app.frame.maxY - 84 }
+
+    /// Where the grid's dates end, which its habits scroll under.
+    private var datesBottom: CGFloat {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Today, '")).firstMatch.frame
+            .maxY
+    }
+
+    /// Scrolls until `element` starts at `top`, or as near to it as the page's ends allow.
+    private func scroll(_ element: XCUIElement, toStartAt top: CGFloat) {
+        for _ in 0..<15 {
+            let start = element.frame.minY
+            guard abs(top - start) > 2 else { return }
+            drag(by: min(max(top - start, -440), 440))
+            if abs(element.frame.minY - start) < 1 { return }
+        }
+        XCTFail("\(element) isn't at \(top)")
+    }
+
+    /// Scrolls the page by exactly `distance`, down the side, clear of the cards. The page starts to move once the finger
+    /// has gone 10 points, and a drag much faster than this leaves it going on by itself, whatever the hold at its end.
+    private func drag(by distance: CGFloat) {
+        let travel = distance + (distance < 0 ? -10 : 10)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.52))
+            .withOffset(CGVector(dx: 8, dy: -travel / 2))
+        start.press(
+            forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: travel)), withVelocity: 200,
+            thenHoldForDuration: 0.3)
     }
 
     /// Scrolls `element` down out from under the top bar.

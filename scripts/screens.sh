@@ -2,7 +2,8 @@
 # Captures every screen of HabitPanda in the simulator, in light, dark, and the largest text size, into
 # Design/Screens/<date>-<label>/, with an index.html that shows the three side by side: the before and after of the
 # look and feel work. The app is installed afresh, so the first launch is a real one (an empty store, and the
-# notification prompt after the first reminder), and each pass then seeds the same synthetic data (BenchmarkData).
+# notification prompt after the first reminder), and each pass then seeds the same synthetic data (BenchmarkData), with
+# the walk's own habits added (ScreensData).
 # This replaces the simulator app's data; the phone is never touched.
 # Usage: screens.sh <simulator name> <label>
 set -euo pipefail
@@ -53,10 +54,13 @@ walk() {
 }
 walk light light large testFirstLaunch
 walk light light large testEveryScreen
+walk light light large testEveryMark
 walk light light large testTheSkies
 walk dark dark large testEveryScreen
+walk dark dark large testEveryMark
 walk dark dark large testTheSkies
 walk largest-text light accessibility-extra-extra-extra-large testEveryScreen
+walk largest-text light accessibility-extra-extra-extra-large testEveryMark
 
 sets=(light dark largest-text)
 {
@@ -67,8 +71,9 @@ sets=(light dark largest-text)
   echo "<h1>HabitPanda screens, $(date +%Y-%m-%d) $label</h1><table><tr><th>Screen</th>"
   for set in "${sets[@]}"; do echo "<th>$set</th>"; done
   echo "</tr>"
-  for shot in "$dest"/light/*.png; do
-    name=$(basename "$shot" .png)
+  # Every name any of the sets has: the first launch is only in light, and what's longer than the screen at the largest
+  # text size has more pictures there.
+  find "$dest" -name '*.png' -exec basename {} .png \; | LC_ALL=C sort -u | while read -r name; do
     echo "<tr><th>$name</th>"
     for set in "${sets[@]}"; do
       if [[ -f "$dest/$set/$name.png" ]]; then

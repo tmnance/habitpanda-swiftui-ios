@@ -15,9 +15,11 @@ struct AppDriver {
 
     private let marker = Logger(subsystem: "nyc.tmn.HabitPandaBenchmarks", category: "marker")
 
-    /// Replaces the app's data with `years` of synthetic data, then quits it, so the next launch is a plain one.
-    func seed() {
-        app.launchArguments = ["-benchmarkSeedYears", String(years)]
+    /// Replaces the app's data with `years` of synthetic data, then quits it, so the next launch is a plain one. The walk
+    /// through every screen adds habits of its own to it, which nothing measured should have.
+    func seed(forScreens: Bool = false) {
+        app.launchArguments =
+            ["-benchmarkSeedYears", String(years)] + (forScreens ? ["-screensHabits", "YES"] : [])
         app.launchEnvironment = Self.environment(timeZone)
         app.launch()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]

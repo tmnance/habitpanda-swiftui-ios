@@ -69,7 +69,7 @@ bench: $(PROJECT)/project.pbxproj ## Measure SQL, CPU time and memory per action
 	$(STRICT) scripts/bench.sh "$(SIM)" "$(BENCH_YEARS)" "$(BENCH_LABEL)"
 
 # Reinstalls the simulator's app, so its data is replaced: first an empty store, then BenchmarkData's synthetic year.
-# The phone is never touched. Takes about 20 minutes; open the folder's index.html to see the screens side by side.
+# The phone is never touched. Takes about 35 minutes; open the folder's index.html to see the screens side by side.
 screens: $(PROJECT)/project.pbxproj ## Screenshot every screen in light, dark, and the largest text into Design/Screens/
 	$(STRICT) scripts/screens.sh "$(SIM)" "$(SCREENS_LABEL)"
 
