@@ -1,6 +1,6 @@
 # HabitPanda UX: Screens and Flows
 
-**Status:** agreed by the owner on 2026-12-15, and brought to the new look, which the owner settled on 2026-12-23. Nothing here is built unless it says "as now" or "Built". What the new look adds or changes is listed under "What the New Look Changes", and is built once its line there says so.
+**Status:** agreed by the owner on 2026-12-15, and brought to the new look, which the owner settled on 2026-12-23. Every screen is built. Two parts of the new look are still to come: the toast in its one place, and the celebration after a check-in. Where this file describes them, it says so, and "What the New Look Changes" lists what's built.
 
 **What this covers:** which screens exist, what each is for, what each must always show, and how many taps each task may take. It says what the app does, not how it looks: the colors, type, marks, and art are in `docs/THEME-GUIDELINES.md`. Where that differs from the app as it is, the change is listed under "What Changes from the App as It Is".
 
@@ -87,8 +87,8 @@ Four things the drawings didn't settle, confirmed by the owner on 2026-12-23.
 
 The drawings didn't say these either, and the owner hasn't been asked. Each is filled in as simply as the rest of the app allows:
 
-* **The sky:** the hours it changes at, and that every screen in the tabs has it and no sheet does.
-* **All Habits:** what a number habit's ring says, and that a habit with some of its day's share isn't counted as left. The New tag and the count on Current Focus's tab were in every drawing and are new, but nobody asked about them.
+* **The sky:** the hours it changes at, and which screens have it: the grid, Current Focus, a habit's page, and All Check-Ins, but not Settings, Backup, or a sheet.
+* **All Habits:** what a number habit's ring says, and that a habit with some of its day's share isn't counted as left. The New tag and the count on Current Focus's tab were in every drawing, and are built, though no question asked about them.
 * **Current Focus:** that "Now" is the time of day the walk is at, not the clock's; the stops with more or fewer than three times of day, while wrapping up yesterday, and once the day is finished; how many of the next habits are named; and that the toast stays above Finish Up.
 * **Outside the app:** that the check-ins exported as CSV have the picture before the name, so a name there reads as it did before.
 * **The form:** which few pictures are offered, what Save does with a last word that hasn't been looked up, when a picture that no longer fits goes away, what an answer does when it comes while the choices are open, and the line under the field once None is chosen.
@@ -140,12 +140,13 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 
 ### What the Screens Share
 
-**The sky** is behind every screen in the two tabs: the sky of the hour, over far peaks.
+**The sky** is behind four screens: All Habits, Current Focus, a habit's page, and All Check-Ins. It's the sky of the hour, over far peaks. Settings and Backup have the page's plain color, as a sheet does.
 * It's morning from 5 AM, afternoon from noon, and evening from 6 PM until 5 AM, by the iPhone's clock where it is.
 * Only the background follows the hour. No mark, button, count, or word changes with it, and nothing is said by the sky alone. VoiceOver skips it.
 * It isn't Current Focus's time of day, which the owner moves by hand: finish the afternoon at 3 PM, and the sky is still the afternoon's.
 * While a screen is up, one sky fades into the next as its hour comes. After time away, or a change to the iPhone's clock or time zone, the right one is there at once.
-* It stays still while a screen scrolls over it. A sheet has the page's plain color, and so does the screen for data the app can't open.
+* It stays still while a screen scrolls over it. The screen for data the app can't open has the page's plain color too.
+* The grid, or the first card, stands on its horizon. With neither, as with no habits, the land fades into mist there.
 
 **The panda** keeps to one place on each screen. It's never a button, it takes no taps, so what's behind it can still be tapped, and VoiceOver skips it.
 
@@ -155,12 +156,13 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 | Current Focus | Stands beside what's next, above Finish Up |
 | Habit details | Looks over the top edge of today's card, at the right |
 | Add Habit | Stands under the last card, once the habit is ready to save |
-| A toast, after a check-in | Stands on it and cheers ("The Celebration") |
+| A toast, after a check-in | Stands on it and cheers ("The Celebration"). Not built yet |
 
 Its face is also beside the app's name on All Habits, and a mood's five marks are its faces. At the accessibility text sizes, words need its room, so it steps aside everywhere but on today.
 
 **A habit's picture** is one emoji, or none, right before the habit's name: on the grid, on Current Focus, in Reorder Habits, on the habit's own page, and in a day's options.
 * **On a list, a habit with none keeps its room,** so every name starts on one line. That's the grid, Current Focus, and Reorder Habits. On its own page and in a day's options there's nothing to line up with, so the name starts where the picture would.
+* **At the accessibility text sizes the name needs the width.** The picture is above it on Current Focus, on the habit's own page, and in a day's options, and at the start of its first line in Reorder Habits, and no room is kept for one that isn't there. Only the grid keeps it beside the name.
 * **It isn't part of the name.** A toast, a question, and VoiceOver say the name alone.
 * **Outside the app it goes with the name:** a notification's title is the picture, a space, and the name, and one that lists several habits lists each that way. The check-ins exported as CSV have it too. Built.
 * It's chosen in the habit form, where it's suggested from the name ("The Picture in the Name's Field").
@@ -179,7 +181,7 @@ Its face is also beside the app's name on All Habits, and a mood's five marks ar
 
 **Arrangement:** chosen by the owner from six wireframes on 2026-12-15 (Name Above).
 * The grid runs from edge to edge, under a top bar: Settings at the left, the app's name with the panda's face in the middle, and Reorder and Add Habit at the right.
-* 32 points of sky are between the top bar and the dates, and the panda rests there on today's column. As the habits scroll, the room folds away with the panda, and the dates stay under the top bar. Back at the top of the list, it's there again. The panda goes with today's column when the days scroll sideways.
+* 32 points of sky are between the top bar and the dates, and the panda rests there on today's column. As the habits scroll, the room folds away: the dates rise over the panda, which stays where it is behind them, and then stay under the top bar. Back at the top of the list, it's there again. The panda goes with today's column when the days scroll sideways.
 * Each habit is two lines: its name on a line of its own, above a full-width strip of days.
 * The habit's picture and name start at the left edge. A habit never checked in has a small "New" after its name, until its first check-in. Its time windows and progress ("4 of 5") are at the right end of the same line. The line stays in view while the days scroll sideways.
 * Days run from the oldest to today, at the right edge. At the default text size 8 show. Today scrolls away with the rest.
@@ -196,7 +198,7 @@ Its face is also beside the app's name on All Habits, and a mood's five marks ar
 | :---- | :---- |
 | Done | Plain, and pass or fail habits |
 | Some of the day's share | Today only, for a plain habit aiming above 7 a week: its target over its days, rounded up, so 14 a week is 2 a day. The ring is part filled, and still says "+1". From the full share on, it's done |
-| Done more than once | Plain habits aiming above 7 a week only (Q21). A small number beside the mark says how many. A day of any type from before Q21 can still hold several, and shows the number too |
+| Done more than once | Plain habits aiming above 7 a week only (Q21). A small number beside the mark says how many. On a past day the two are centered together, and today's mark stays in the middle, where its ring was. A day of any type from before Q21 can still hold several, and shows the number too |
 | Missed | Pass or fail habits only |
 | A grade, A to F | One a day (Q21). One too low to count looks the same (Q23) |
 | A mood, one of five | One a day. The panda's face, five ways. One too low to count is the same face in gray (Q23) |
@@ -233,7 +235,7 @@ One check-in is enough for a habit to leave "7 left today", as now, so a habit w
 
 **Large text:** fewer days show, and the text stays its full size. The arrangement stays the same: about 6 days at the largest standard size, and 3 at the largest accessibility size, where progress and the time windows go on a line under the name. The picture grows with the name, and what the ring says grows with the ring. The room above the grid doesn't grow.
 
-**VoiceOver:** each habit is one heading, so a swipe with the headings rotor goes from habit to habit. It reads the name, today's state, "priority" when it's one, and progress, and it has Check In, Make Priority, Day Options, Edit, and Reminders as actions. Check In is Remove Check-In once a done-or-not habit is done today. What the ring says is read as the hint on today: "Checks in", or "Opens the grades". The days follow as their own stops, a day before the first check-in as "not started". Now every habit is about 32 stops, with today's the last.
+**VoiceOver:** each habit is one heading, so a swipe with the headings rotor goes from habit to habit. It reads the name, "new" for a habit never checked in, today's state, "priority" when it's one, progress, and its times of day, and it has Check In, Make Priority, Day Options, Edit, and Reminders as actions. Check In is Remove Check-In once a done-or-not habit is done today. What the ring says is read as the hint on today: "Checks in", or "Opens the grades". Some of the day's share is read as "checked in, 1 of 2". The days follow as their own stops, a day before the first check-in as "not started". Now every habit is about 32 stops, with today's the last.
 
 ### Day Options (Sheet)
 
@@ -266,7 +268,7 @@ Today's also has Make Priority, or Remove Priority for one that is, for every ty
 
 **States:** nothing that day; one check-in; several, for a plain habit or an older day; a day off taken by hand; a scheduled or cooldown day off.
 
-**Large text:** the sheet grows with the text. At the accessibility sizes every tile is a row, with its mark beside its name, the month is shortened, and the sheet scrolls. The picture stays beside the name.
+**Large text:** the sheet grows with the text. At the accessibility sizes every tile is a row, with its mark beside its name, and the sheet scrolls. The picture and Close are on the first row, and the name and the date are under them, at the sheet's width, with the weekday and the month shortened.
 
 **VoiceOver:** moods are read as words ("Great", "Good", "Okay", "Bad", "Awful"), not as the emoji's description. A grade or mood with a line is read with it: "B, two hours, with a break".
 
@@ -285,17 +287,17 @@ One page, without tabs (Q13).
 **Arrangement:** chosen by the owner from five wireframes on 2026-12-15 (Grouped List).
 * The system's grouped list, with a card for each part below. Last 7 Days, Recent Days, By Month, and Reminders have a heading above their card.
 * The picture and the name are above the first card, on the sky. The name takes a second line when it needs one, so it ends before the sky's sun or moon at the right, and its time windows are under it. Once they scroll away, the top bar shows them, without the time windows.
-* The panda looks over the top edge of today's card, at the right. The words beside it wrap before they reach it. No other card or button on the page has one, though the choice said cards and buttons ("Left Open").
+* The panda looks over the top edge of today's card, at the right. The words beside it, the time windows or a name with none under it, wrap before they reach it. No other card or button on the page has one, though the choice said cards and buttons ("Left Open").
 * Recent Days is the grid's strip, with today at the right edge. At the default text size 7 whole days show, the ones the progress counts.
 * By Month was chosen from three drawings on 2026-12-20 (Month). The others, six months of small squares and a bar a week, were only to look at. Built.
 * All Check-Ins and Delete Habit are each in a card of their own, and the space above Delete Habit is larger.
-* Built, as a scrolling page of cards in the grouped list's shape. Check In and a value record at once, with Undo, and Day Options and Change open the grid's day options. The recent days are the grid's cells, with its taps. Last 7 Days says "4 of 5" and "3 the week before", over the chart, or "B or better, 3 the week before" for a habit with a lowest grade. A reminder's row opens its form, which now has Remove Reminder. All Check-Ins opens the history, a screen of its own.
+* Built, as a scrolling page of cards in the grouped list's shape. Check In and a value record at once, with Undo, and Day Options and Change open the grid's day options. The recent days are the grid's cells, with its taps. Last 7 Days says "4 of 5" and "3 the week before", over the chart, or "B or better, 3 the week before" for a habit with a lowest grade. When that doesn't fit beside the count, it goes whole under it. A reminder's row opens its form, which now has Remove Reminder. All Check-Ins opens the history, a screen of its own.
 
 **Holds, in this order**
 1. **Today:** today's mark, what today holds, in words, then the buttons its type needs. The mark is the grid's, ring and all, but it isn't a button here: what it offers is in the buttons under it. A priority has its stars on it.
    * Plain: Check In and Day Options. One aiming at 7 a week or fewer is done or not, so once today is done it has Remove Check-In in place of Check In, which takes the check-in back, with Undo. Built.
    * Pass or fail: Check In and Day Options, then only Change once today has its answer (Q24).
-   * Grade or mood: the five values in a row, with today's marked, and Day Options under them (Q22). With a line on what any of them means, a row for each, as in the day's options (Q39).
+   * Grade or mood: the five values in a row, with today's marked, and Day Options under them (Q22). A mood's faces are never gray on these buttons, as in the day's options. With a line on what any of them means, a row for each, as in the day's options (Q39).
    * Number: what today holds ("7.5 hours today"), the quick amounts, each a button that records it, then Other Amount and Day Options. With no quick amounts, Enter Amount is the filled button. Both open the day's options on the field. Built.
 2. **Progress:** the last 7 days against the target, over time. The chart keeps its 14 days and its way back and forward. Its name says what it counts ("Last 7 days"), not "7-Day Rolling Sum".
 3. **Recent days:** the habit's own days, with the grid's cells and the grid's taps, so a past day is filled in here as it is there.
@@ -303,13 +305,13 @@ One page, without tabs (Q13).
    * The month's name is at the top, with a way back as far as the first check-in's month and forward as far as this one.
    * Every week is whole, so the first and the last can hold days of the months beside it, with their numbers in gray. Days after today have a number and no mark.
    * Each week ends with how many count toward the target, and the target is under the weeks: "The target is 5 a week, B or better." A week before the first check-in, or after today, has no count.
-5. **Reminders:** each reminder's time and days. Tap one to change it. Add Reminder.
+5. **Reminders:** each reminder's time and days. Tap one to change it. Add Reminder. A note, such as what a reminder does, or that they won't arrive, is inside the card, at its foot.
 6. **All check-ins:** the count, and the way to the full history.
 7. **Delete Habit:** at the end of the page, visible without opening Edit. It asks first.
 
 **States**
 * **Never checked in:** progress says there's nothing to show yet, without a chart; Check In, or the values, are still first.
-* **Just checked in:** today's mark and its words change at once, and the count under Last 7 Days goes up, with the badge on that card's corner ("The Celebration").
+* **Just checked in:** today's mark and its words change at once, and the count under Last 7 Days goes up. The badge on that card's corner is still to come ("The Celebration").
 * **Each type:** tapping a grade or mood records it at once, with Undo, and tapping another replaces it. A grade or mood counts as one toward the target, unless it's below the habit's lowest that counts (Q20). Progress then names it: "4 of 5, B or better". One below it says that it's saved, and what counts: "Saved. B or better counts toward the target." Built.
 * **Only grades or moods too low to count:** the chart shows, at 0, with "None that count in these days." It isn't a habit never checked in.
 * **A number habit:** an amount a day counts a day that reaches it, "7 hours or more" or "2 coffees or fewer" (Q56), and one that doesn't says it's saved and what counts, as a grade does. A weekly total adds up its amounts: progress is "60 of 100 pages", the chart's line is the last 7 days' amounts added up (Q58), and By Month's weeks end with their totals. Built.
@@ -318,7 +320,7 @@ One page, without tabs (Q13).
 * **No reminders:** Add Reminder and one line on what a reminder does.
 * **Notifications off for the app:** the reminders stay listed, with a line that they won't arrive and a button to the iPhone's settings.
 
-**Large text:** one column. At the accessibility sizes the buttons stack and the five values take two lines. Recent Days shows 5 whole days at the largest standard size, and 2 at the largest accessibility size. By Month has a row a week at the accessibility sizes, the latest first ("This week", "Dec 6 to 12", each over "4 of 5"), and a row opens its days in place. Days of a reminder are words ("Weekdays", "Mon, Wed, Fri") that wrap. Built.
+**Large text:** one column. At the accessibility sizes the picture is above the name, which has the page's width and stays above the sun or moon, and there's no panda and no birds in the sky. The buttons stack, and the five values take two lines. Recent Days shows 5 whole days at the largest standard size, and 2 at the largest accessibility size. By Month has a row a week at the accessibility sizes, the latest first ("This week", "Dec 6 to 12", each over "4 of 5"), and a row opens its days in place. Days of a reminder are words ("Weekdays", "Mon, Wed, Fri") that wrap. Built.
 
 **VoiceOver:** the values are read as in Day Options, with today's as selected. The chart has a one-sentence summary ("5 in the last 7 days, target 5, up from 3 the week before"), which names the lowest that counts, and can be explored by day. In By Month each day reads as a grid cell does, and each count says its week: "Dec 6 to 12, 4 of 5". A reminder reads as "7 AM, every day", with Edit and Remove as actions.
 
@@ -329,7 +331,8 @@ One page, without tabs (Q13).
 **Always shows:** for each, the day and what was recorded, newest first. The time it was added, and that it was added later, when it was.
 
 **Arrangement:** chosen by the owner from three wireframes on 2026-12-17 (By Month).
-* The grouped list chosen for details, with one card a month, headed by the month and its count.
+* The grouped list chosen for details, with one card a month, headed by the month and its count: "December 2026", then "17 check-ins", on one line that ends before the sky's sun or moon. At the accessibility sizes the count is under the month.
+* It has the sky, a habit's page's without the birds, since its title is where they'd fly. The first month's card stands on the horizon.
 * Two lines a check-in: the day, then the mark with its word beside it, so nothing has to be decoded. A mood's mark is the panda's face, gray when it's too low to count, as on the grid. The second line holds the time it was added and, when it was, "Added 2 days later".
 * Delete Check-Ins is in the top bar, in reach however long the list.
 
@@ -337,7 +340,7 @@ One page, without tabs (Q13).
 
 **States:** none yet; hundreds, with no wait to scroll; several in one day, each on its own row; days off among them.
 
-**Built**, as a grouped list of months, with the habit's name and count under the title. Each check-in has the grid's mark at its start, above its words at the accessibility sizes, then its day ("Yesterday", "Sat, Dec 12") and "Done, 7:05 AM" or "Done, added 2 days later at 9:12 PM". VoiceOver reads a check-in as one line, with Remove as an action, and a month's heading with its count. Delete Check-Ins starts on Through a Date at the first check-in's day, which deletes the least, and its question names what stays ("The 21 after November 14 stay. It can't be undone."). With none, it says "No Check-Ins Yet", and Delete is dimmed.
+**Built**, as a grouped list of months, with the habit's name and count under the title ("Meditate, 284"). Each check-in has the grid's mark at its start, above its words at the accessibility sizes, then its day ("Yesterday", "Sat, Dec 12") and "Done, 7:05 AM" or "Done, added 2 days later at 9:12 PM". VoiceOver reads a check-in as one line, with Remove as an action, and a month's heading with its count. Delete Check-Ins starts on Through a Date at the first check-in's day, which deletes the least, and its question names what stays ("The 21 after November 14 stay. It can't be undone."). With none, it says "No Check-Ins Yet", over "Each check-in shows here, newest first.", and Delete is dimmed.
 
 ### Add or Edit Habit (Sheet)
 
@@ -368,7 +371,7 @@ One page, without tabs (Q13).
 
 Name and Target are enough to save. The rest have defaults and come after.
 
-**The picture in the name's field.** The picture has a place at the start of the field, before the name: a dashed outline with small arrows while there's none, and the picture once there is one. The outline is as wide as a picture, so the name doesn't move when one comes. The line under the field says what's going on.
+**The picture in the name's field.** The picture has a place at the start of the field, before the name: a dashed outline with small arrows while there's none, and the picture once there is one. The outline is as wide as a picture, so the name doesn't move when one comes. The line under the field says what's going on. It keeps the room of the tallest it can be, so nothing below it moves as it changes. Only the choices move what's below.
 
 | When | The place | The line under the field |
 | :---- | :---- | :---- |
@@ -392,12 +395,12 @@ Name and Target are enough to save. The rest have defaults and come after.
 * A row opens under the field, in the line's place, and what's below moves down. It has four pictures, then None, then a button for any emoji. The keyboard stays up if it was.
 * The four are the ones the list of words has for this name, the likeliest first, then ones like them, and then general ones, so there are always four. The one in the place is marked. When it isn't among them, it takes the first spot.
 * A tap on one puts it in the place and closes the row. So does a tap on the marked one, which keeps it. None is the marked one after it was chosen. A second tap on the place, or typing in the name, closes the row and chooses nothing.
-* The button for any emoji opens the iPhone's emoji keyboard. An emoji tapped there takes the place, the row closes, and the name has its keyboard again. Anything else typed there is ignored.
+* The button for any emoji opens the iPhone's emoji keyboard. With that keyboard turned off in the iPhone's Settings, the button isn't there, and None takes its room. An emoji tapped there takes the place, the row closes, and the name has its keyboard again. Anything else typed there is ignored.
 * None empties the place, and it stays empty: it's a choice like any other.
 * An emoji typed at the start of the name moves into the place at once, out of the name with any space after it, and counts as chosen by hand. It does so typed alone, too, before there's a name, and the form still says "Needs a name". It takes the place of one already there. Only the first one moves: a second right after it stays, and so does one further along. A saved name that's nothing but emoji keeps it until words are typed after it.
 * Any of these turns suggesting off, so what's typed next changes nothing.
 
-*Suggest Again* is after the line, at least 44 × 44 to touch. It empties the place first, then looks up the name as it stands, and suggesting is on again, so the picture follows the name. The place is dashed until there's an answer, which the list of words gives at once. The line goes back to what the table says.
+*Suggest Again* is after the line, or under it when the two don't fit side by side, and at least 44 × 44 to touch. It empties the place first, then looks up the name as it stands, and suggesting is on again, so the picture follows the name. The place is dashed until there's an answer, which the list of words gives at once. The line goes back to what the table says.
 
 *Editing a saved habit,* a new name leaves its picture alone, or its having none, until Suggest Again is tapped or another is chosen. An emoji typed at the start of the name is a choice.
 
@@ -411,7 +414,7 @@ The picture is part of the form like any field: changing it is a change that Can
 * The type was changed and the target came down to 7: "Was 14. A grade habit takes one answer a day, so 7 is the most."
 * The days can't reach the target (Q26): "It has 2 days a week, so 5 can't be reached."
 
-**Large text:** scrolls, and no label is longer than two lines. At the accessibility sizes each value goes on a line under its label, and the stepper under the target. The picture grows with the name and stays at the start of its first line, the choices wrap, Suggest Again goes under its line, and the panda and its words aren't there.
+**Large text:** scrolls, and no label is longer than two lines. At the accessibility sizes each value goes on a line under its label, and the stepper under the target. The picture grows with the name and stays at the start of its first line, None and the button for any emoji go on a line under the four pictures, Suggest Again goes under its line, and the panda and its words aren't there.
 
 **VoiceOver:** the place is a button, "Choose a picture" while it's empty and "Change the picture" once it has one, with the picture as its value. It opens the choices, each a button, with the marked one as selected. A suggestion isn't announced while the name is typed. It's heard on the place.
 
@@ -439,11 +442,11 @@ The picture is part of the form like any field: changing it is a change that Can
 
 **Always shows:** every habit's picture and name, with its handle. Cancel and Save. A habit with no picture keeps its room, as on the grid.
 
-**Arrangement:** as drawn on 2026-12-15, and good as drawn (owner, 2026-12-17): the system's list with handles, in a sheet. A habit's times of day are at the right of its name, where the grid has them, and under it at the largest text. A swipe down closes it, and a change asks first. Its button on the grid is dimmed until there are two habits.
+**Arrangement:** as drawn on 2026-12-15, and good as drawn (owner, 2026-12-17): the system's list with handles, in a sheet. A habit's times of day are at the right of its name, where the grid has them, and under it at the accessibility sizes, where the picture is at the start of the name's first line. A swipe down closes it, and a change asks first. Its button on the grid is dimmed until there are two habits.
 
 **VoiceOver:** each row is one stop: the name and its times of day. Move Up and Move Down are its actions, and each says the habit's new place ("2 of 10").
 
-Built, but for the pictures.
+Built.
 
 ### Current Focus
 
@@ -457,8 +460,9 @@ Built, but for the pictures.
 * A priority has its stars around its ring (Q51), in the owner's order with the rest. Wrapping up yesterday, yesterday's has the one faint star. Built.
 * Undo Last Finish is after the last habit.
 * What's next is under that, with the panda beside it.
+* The count on the tab is how many habits are left in the time of day the walk is at, yesterday's while that's being wrapped up. It's right before the screen is opened, and after a check-in anywhere.
 * Finish Up names the time of day ("Finish Up Morning") and stays above the tab bar while the rest scrolls under it. It's filled once nothing is left.
-* Built, but for what the new look changes. A habit's name opens its details on this tab, so Back comes back, and a hold on its row opens the grid's day options (the same sheet). Wrapping up yesterday, the title is "Yesterday", with "3 left" under it, and Finish Up says "Finish Up Yesterday".
+* Built. A habit's name opens its details on this tab, so Back comes back, and a hold on its row opens the grid's day options (the same sheet). Wrapping up yesterday, the title is "Yesterday", with "3 left" under it, and Finish Up says "Finish Up Yesterday".
 
 **The stops** are the times of day that today has, in their order, with a line from each to the next.
 
@@ -472,17 +476,17 @@ Built, but for the pictures.
 * **Each keeps its place.** With three, the first is at the left, the second in the middle, and the third at the right, whichever one you're in. Two are at the left and the right, and one is in the middle. With more than three, three show: the one you're in and the ones beside it.
 * **They aren't buttons.** Only Finish Up and its undo move the day.
 * **The sign is drawn** for a time of day whose emoji is the one Morning, Afternoon, or Evening came with. One with any other emoji shows that emoji, and its name is always the owner's.
-* **They scroll with the page.** Once they're gone, the top bar shows the time of day and the count: "Afternoon", over "5 left".
+* **They scroll with the page.** Once the name of the one you're in has gone under the top bar, the bar shows it and the count in its place: "Afternoon", over "5 left". So one of the two can always be read.
 * **Wrapping up yesterday there are no stops,** since today hasn't started: only the title, "Yesterday", and "3 left".
-* **Once every time of day is finished,** every stop has its check, and none is larger.
+* **Once every time of day is finished,** every stop has its check, and none is larger. The top bar then says "Today".
 * With no habits there are none, and none on a day that has no times of day.
 
 **What's next** says where Finish Up goes, above it: "Evening is next:", over the habits that are due then and aren't already in the list above, in the owner's order.
-* Two are named, "Read before bed and Journal". With more, the rest are a number: "Read before bed, Journal, and 2 more".
+* Two are named, "Read before bed and Journal". With more, the rest are a number: "Read before bed, Journal, and 2 more". Words that need another line grow upward, so they stay clear of the trees on the hills.
 * With none, it's "Evening is next." On the day's last, it's "Finish Up ends the day." Wrapping up yesterday, it's today's first time of day.
 * It's at the bottom of the page, just above Finish Up, when the list is short. When it's long, it comes after the list and scrolls with it.
-* The panda beside it steps aside while a toast shows, since the toast is in the same place.
-* Once every time of day is finished, or with no habits at all, neither is there.
+* The panda beside it will step aside while a toast shows, since the toast is in the same place. That comes with the toast's one place.
+* Once every time of day is finished, or with no habits at all, neither the words nor the panda is there.
 
 **Also holds:** progress against the target on each row (Q14), without the habit's times of day (Q27). Tapping a habit's name opens its details. Undo Last Finish, once something is finished today.
 
@@ -499,9 +503,9 @@ Built, but for the pictures.
 
 **Each type:** plain and pass or fail habits check in with one tap, and a pass or fail habit's tap is a pass. Grade and mood habits open their values, and a number habit its quick amounts or its field. Missed and Day Off are in the day's options, reached by holding the row or from details. A habit with only some of its day's share leaves the list too, as now: the rest of it is on the grid.
 
-**Large text:** the ring stays beside the name, which wraps. At the accessibility sizes the stops' signs stay in one row, without the names of the ones you aren't in, and the title and the count go under them, across the page. What's next has the page's width, without the panda, and the button says only "Finish Up".
+**Large text:** the ring stays beside the name, which wraps. At the accessibility sizes the stops' signs stay in one row, and only the one you're in has its name: it and the count go under the signs, across the page. Wrapping up yesterday, "Yesterday" and its count are there too, since the top bar's text stops growing. Each habit's picture is above its name, and its New under it. What's next has the page's width, without the panda, and the button says only "Finish Up".
 
-**VoiceOver:** the stops are one heading: "Afternoon, now, 5 left. Morning is finished. Evening is next." Each row is one stop: name, progress, "not checked in", and "priority" when it's one. Check In is its main action, with Day Options and Details as the others.
+**VoiceOver:** the stops are one heading: "Afternoon, now, 5 left. Morning is finished. Evening is next." Each row is one stop: name, "New" for a habit never checked in, progress, "not checked in", or "checked in, 1 of 2" with some of the day's share, and "priority" when it's one. What the ring says is its hint, as on the grid. Check In is its main action, with Day Options and Details as the others.
 
 ### Settings
 
@@ -567,7 +571,7 @@ Taps are counted from the tab's first screen. Typing, scrolling, and setting a t
 ### 1. Check In Today
 
 1. Tap today's cell on the grid, or Check In on Current Focus or details.
-2. The check-in is saved and shows at once. A toast names the habit and the day, with Undo, and the panda cheers on it ("The Celebration").
+2. The check-in is saved and shows at once. A toast names the habit and the day, with Undo. The panda cheering on it is still to come ("The Celebration").
 3. On Current Focus the row shows its mark for about a second, then leaves the list. Until it does, another tap on it does nothing, so a quick second tap can't check in the habit that takes its place. Undo brings it back to its place. Built: its name fades while it waits. When it was the last of yesterday's habits, all of yesterday waits with it before Current Focus moves on to today; when it was the last of a window today, the window then says nothing is left, and Finish Up moves on. With VoiceOver, the focus goes to the habit that takes its place.
 
 Tapping a plain habit again takes its check-in back, with Undo, when it aims at 7 a week or fewer, since a day is done or not. One aiming higher adds another check-in, since it can be done more than once a day. Built. Tapping a pass or fail habit that already has today's answer opens the day's options, to change it (Q21, as now).
@@ -575,7 +579,7 @@ Tapping a plain habit again takes its check-in back, with Undo, when it aims at 
 ### 2. Check In with a Grade or Mood
 
 1. On the grid and Current Focus, the same tap opens the day's options, with the values first.
-2. Tap a value. The sheet closes, and the toast says what was recorded. One that counts is celebrated once the sheet is out of the way.
+2. Tap a value. The sheet closes, and the toast says what was recorded. One that counts will be celebrated once the sheet is out of the way ("The Celebration").
 
 On details the values are on the page, so it's one tap there (Q22).
 
@@ -689,11 +693,13 @@ They hold for any theme. Sizes are in points on the owner's screen, 402 × 874.
 
 1. **Every check-in, day off, miss, and swipe or tap that deletes** says what it did and offers Undo, from any screen. So does Finish Up.
 2. **What asks first, and has no Undo:** deleting a habit, deleting several check-ins, and restoring a backup. The question says what will be lost, with numbers, and the button names the action.
-3. **A toast shows just above the tab bar,** for 4.5 seconds, or until it's tapped. It's as wide as a card, 16 from each side, and centered, on every screen. On Current Focus it's above Finish Up. On All Habits it covers part of today's column while it shows, so a habit under it takes a scroll, or a tap that closes it, first (chosen by the owner on 2026-12-23, for one place everywhere). With VoiceOver on, one with Undo stays until it's closed.
+3. **A toast shows just above the tab bar,** for 4.5 seconds, or until it's tapped. It's as wide as a card, 16 from each side, and centered, on every screen. On Current Focus it's above Finish Up. On All Habits it covers part of today's column while it shows, so a habit under it takes a scroll, or a tap that closes it, first (chosen by the owner on 2026-12-23, for one place everywhere). With VoiceOver on, one with Undo stays until it's closed. The one width and place aren't built yet: a toast is 12 from each side, and on All Habits it ends before today's column.
 4. **A toast is a card** (chosen by the owner from two wireframes on 2026-12-17, Card): the mark that was recorded, as the grid draws it; what happened, in bold; the habit and the day under it; and Undo. It takes the color of what it shows, a check-in's for a check-in, so it stands out from the screen behind it (the owner's note). The colors are in `docs/THEME-GUIDELINES.md`, where a miss's is neutral, so it doesn't scold. Built, on every screen, but for its place: "Checked In", "B", "Great", "Missed", "Day Off", or "Removed", over "Meditate, today", "yesterday", or "Dec 12".
 5. **An error stays until it's closed,** says what happened in plain words, and that nothing was changed. Built: "Couldn't Save" with "Nothing was changed. Try again.", and "Couldn't Load" when a screen keeps what it showed.
 
 ### The Celebration
+
+Not built yet. Until it is, a check-in has the toast alone, and a priority its stars.
 
 A check-in that adds to the habit's last 7 days is celebrated, wherever it was made: All Habits, Current Focus, or details. It has three pieces, and none of them takes a tap.
 
@@ -788,21 +794,21 @@ In the order they'd be noticed. Anything not listed stays.
 
 ## What the New Look Changes
 
-Settled on 2026-12-23, and being built. The colors, type, sky, and art are ready, in `docs/THEME-GUIDELINES.md`, and so is what's under the form: a habit's stored picture, and the rules for suggesting one. The screens don't use them yet, and each line says "Built" once they do.
+Settled on 2026-12-23. All of it is built but the toast's one place (11) and the celebration (12). The colors, type, sky, and art are in `docs/THEME-GUIDELINES.md`.
 
-1. The sky of the hour is behind every screen in the two tabs.
-2. All Habits has 32 points of room above the grid, where the panda rests on today, and it folds away as the habits scroll.
-3. From nine habits on, the grid's rows are closer. A cell is still 44 high.
-4. Today's ring says what a tap will do, for every kind of habit, on the grid and Current Focus. A habit done several times a day fills its ring as the day's share is reached.
-5. A mood's marks are the panda's faces, and one too low to count is gray (Q23).
-6. A habit can have a picture beside its name: on the grid, Current Focus, its own page, a day's options, Reorder Habits, and in notifications. A name that starts with an emoji gives it to the picture. Built in notifications, and for the habits already there.
-7. The habit form suggests a picture as the name is typed, at the start of the name's field, with a few to choose from, None, any emoji, and Suggest Again.
-8. Current Focus starts with the day's three stops, and says what's next above Finish Up, with the panda beside it.
-9. A habit's page has its picture beside its name, and the panda looks over today's card.
-10. A habit never checked in has a small "New" after its name, and Current Focus's tab has a count of what's left there.
-11. A toast is one width and centered on every screen. On All Habits it now covers part of today's column.
-12. A check-in that counts is celebrated: sparks, the week's badge, and the panda cheering on the toast.
-13. Add Habit says when the habit is ready to save, with the panda.
+1. The sky of the hour is behind All Habits, Current Focus, a habit's page, and All Check-Ins. Built.
+2. All Habits has 32 points of room above the grid, where the panda rests on today, and it folds away as the habits scroll. Built.
+3. From nine habits on, the grid's rows are closer. A cell is still 44 high. Built.
+4. Today's ring says what a tap will do, for every kind of habit, on the grid and Current Focus. A habit done several times a day fills its ring as the day's share is reached. Built.
+5. A mood's marks are the panda's faces, and one too low to count is gray (Q23). Built.
+6. A habit can have a picture beside its name: on the grid, Current Focus, its own page, a day's options, Reorder Habits, and in notifications. A name that starts with an emoji gives it to the picture. Built.
+7. The habit form suggests a picture as the name is typed, at the start of the name's field, with a few to choose from, None, any emoji, and Suggest Again. Built.
+8. Current Focus starts with the day's three stops, and says what's next above Finish Up, with the panda beside it. Built, but for the panda stepping aside for a toast.
+9. A habit's page has its picture beside its name, and the panda looks over today's card. Built.
+10. A habit never checked in has a small "New" after its name, and Current Focus's tab has a count of what's left there. Built.
+11. A toast is one width and centered on every screen, and on All Habits covers part of today's column. Not built yet.
+12. A check-in that counts is celebrated: sparks, the week's badge, and the panda cheering on the toast. Not built yet.
+13. Add Habit says when the habit is ready to save, with the panda. Built.
 
 ## What the Grid's Wireframes Were Scored On
 

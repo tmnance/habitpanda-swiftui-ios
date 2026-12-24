@@ -1,6 +1,6 @@
 # HabitPanda Theme Guidelines
 
-**Status:** Bamboo was agreed by the owner on 2026-12-18 and built on every screen. On 2026-12-23 the owner settled a new look for it, part by part, and this file describes that one. Its colors, type, sky, and drawn art are built. The screens don't all use them yet, so until they do a screen may still show the look before. Admin, in debug builds only, keeps the system's look.
+**Status:** Bamboo was agreed by the owner on 2026-12-18 and built on every screen. On 2026-12-23 the owner settled a new look for it, part by part, and this file describes that one. It's built on every screen, but for two parts: the message's one width and place ("Toasts"), and what celebrates a check-in ("Celebrating a Check-In"). Until they're built, a toast has the look before. Admin, in debug builds only, keeps the system's look.
 
 **What this covers:** how the app looks. First the rules that hold for any theme, then Bamboo, the one theme the app has: its colors, sky, type, marks, panda, shapes, and motion. `docs/UX.md` says what each screen holds and does, and this file never changes that. A theme changes only what's listed under "What a Theme May Change".
 
@@ -85,7 +85,7 @@ Nothing else. A theme never changes what a screen holds, its order, its words, h
 1. **Text styles only,** so every size follows the iPhone's text setting. No text has a fixed size (`docs/UX.md`). A bundled face is set relative to a text style, so it follows too.
 2. **The theme's face is set once,** for the whole app, as a font design, not view by view. The titles' face is one shared style.
 3. **Counts and dates use digits of one width,** so "10 of 14" doesn't shift as it changes.
-4. **What the iPhone draws stays the iPhone's.** The alert, the time wheel, the calendar, the keyboard, menus, and the status bar keep SF Pro and take only the tint.
+4. **What the iPhone draws stays the iPhone's.** The alert, the time wheel, the calendar, the keyboard, menus, and the status bar keep SF Pro and take only the tint. The calendar takes it on the month's arrows, and on the chosen day only when that's today.
 
 ### Shape, Size, and Depth
 
@@ -115,8 +115,8 @@ The green is Clover in light and Young Bamboo in dark. In light it's two greens:
 | Card | `card` | A card, a row, and a tile | `#FFFFFF` | `#182019` |
 | Grid | `grid` | Behind the grid's rows | `#FFFFFF` | `#0D120E` |
 | Text | `text` | Names, values, and a grade's letter | `#17211A` | `#E9F0E8` |
-| Small text | `smallText` | Dates, counts, footers, and a row's current choice | `#556259` | `#A2B0A4` |
-| Small text on the sky | `skySmallText` | Small words right on the sky, and not on a card: "7 left today", "Now, 5 left", the other stops' names, what's next, and the times of day under a habit's name | `#525F56` | `#BFCBC1` |
+| Small text | `smallText` | Dates, counts, footers, a row's current choice, and the dots to the stops ahead | `#556259` | `#A2B0A4` |
+| Small text on the sky | `skySmallText` | Small words right on the sky, and not on a card: "7 left today", "Now, 5 left", the other stops' names, what's next, the times of day under a habit's name, and the habit's name and count under All Check-Ins' title | `#525F56` | `#BFCBC1` |
 | Hairline | `hairline` | Between rows, in the grid and in a card | `#DCE4DA` | `#2A352C` |
 | Control border | `controlBorder` | An unchosen day, an unchosen value, a picture's dashed place, a stop still to come, and Finish Up before it's filled | `#748378` | `#6E7D71` |
 | Weekend | `weekend` | A weekend's column on the grid, from its date down, and in Recent Days on details | `#EEF1F6` | `#1A2028` |
@@ -216,7 +216,7 @@ Every pair of roles the look puts together, with its ratio in light and in dark,
 | | The delete color, on a button and an error's toast | 8.39 | 9.93 |
 | White, as the iPhone draws it | A swipe's button | 8.39 | 5.35 |
 | The delete color | A card | 8.39 | 9.76 |
-| | A control's fill on a card, where the iPhone's alert puts it | 7.02 | 7.65 |
+| | A control's fill on a card, as Delete Habit is while it's pressed | 7.02 | 7.65 |
 
 **Marks and borders, at 3 to 1**
 
@@ -312,7 +312,7 @@ Every pair of roles the look puts together, with its ratio in light and in dark,
 
 **What the test doesn't hold, but is well over.** A mood's face in color stands out by its line in light, 11.8 or more on every cell, and by its cream in dark, 9.8 or more. Its eyes and mouth on it are 15.5 and 4.9. The mark on the other toasts' circles is 4.4 or more.
 
-**On the sky.** `SkyContrastTests` draws each of the six skies on five sizes of iPhone, and holds the words right on it at 4.5 to 1 at the points behind them. It leaves out the hardest one in a hundred, since a star or the tip of a fir may be behind a letter. This is the lowest of the three hours and the five sizes, at the default text size:
+**On the sky.** Two tests draw each of the six skies on five sizes of iPhone, and hold the words right on it at 4.5 to 1 at the points behind them: `FocusContrastTests` for Current Focus, with a card and without one, and `SkyContrastTests` for All Habits, a habit's page, and All Check-Ins. They leave out the hardest one in a hundred, since the tip of a fir or a tree's edge may be behind a letter, but not for the habits named in what's next, which are held at every point. This is the lowest of the three hours and the five sizes, at the default text size:
 
 | Words | In | Light | Dark |
 | :---- | :---- | :---- | :---- |
@@ -327,11 +327,15 @@ Every pair of roles the look puts together, with its ratio in light and in dark,
 | Its times of day, under it | Small text on the sky | 4.8 | 5.1 |
 | A heading between the cards | Text | 10.0 | 11.4 |
 
-**Still under 3 to 1, and in no test:** three lines right on the sky, as the page drew them. The dotted line to the stops ahead is 2.8 in light and 2.0 in dark, and so is the border of a stop still to come. Finish Up's border is 1.8 and 2.7 against the hills. Both borders pass against their own fill, 3.99 and 3.84, and each stop has its name.
+The tests hold more than the table has: All Habits' title and a habit's name in larger text, a name on two lines, yesterday's title and count, Undo Last Finish in the tint, what Current Focus says in the list's place, and All Check-Ins' title, its months, and its words with no check-ins.
+
+**The lines between the stops** are held at 3 to 1 by `FocusContrastTests`. The dots ahead are 4.46 in light and 3.81 in dark. The page drew them in the control border's color, where they were 2.8 and 2.0.
+
+**Still under 3 to 1, and in no test:** two borders right on the sky, as the page drew them. A stop still to come has one that's 2.8 in light and 2.0 in dark, and Finish Up's is 1.8 and 2.7 against the hills. Both pass against their own fill, 3.99 and 3.84. The sign in the stop is in the small text color, and its name is under it, but at the accessibility sizes, where only the stop you're in has its name.
 
 ### The Sky
 
-Every screen in the two tabs has a sky behind it, set with `skyBackground(_:horizon:)`: All Habits, Current Focus, a habit's page, and All Check-Ins, which wasn't drawn and has it as a habit's page does. Every sheet has the page's color: the forms, a day's options, Reorder, Settings, and Backup. So does the screen for a store that won't open.
+Four screens have a sky behind them, set with `skyBackground(_:horizon:isOpen:)`: All Habits, Current Focus, a habit's page, and All Check-Ins, which wasn't drawn and has it as a habit's page does, without the birds. Every sheet has the page's color: the forms, a day's options, and Reorder. So do Settings, Backup, and the screen for a store that won't open.
 
 **Only the background follows the hour.** No mark, control, or word changes with it. There are three hours, each drawn for light and for dark:
 
@@ -339,19 +343,21 @@ Every screen in the two tabs has a sky behind it, set with `skyBackground(_:hori
 | :---- | :---- | :---- |
 | Morning | 5 AM | A low sun, long bars of cloud, two of them lit, and two small clouds |
 | Afternoon | Noon | A higher sun, and six round clouds |
-| Evening | 6 PM | A crescent moon, bars of cloud, sixteen stars, and three with four points |
+| Evening | 6 PM | A crescent moon, bars of cloud, and 14 to 17 stars, by screen, two or three of them with four points |
 
-The times are the iPhone's clock where it is, and evening lasts until 5 AM. While a screen with a sky is up, one sky fades into the next as its hour comes, over 1.5 seconds. That's the only time it fades: after time away, on another tab or out of the app, and when the iPhone's clock or time zone changes, the right one is there at once. A habit's page has two birds as well, in the morning and the afternoon. No other screen does, since words or peaks are where they'd fly.
+The times are the iPhone's clock where it is, and evening lasts until 5 AM. While a screen with a sky is up, one sky fades into the next as its hour comes, over 1.5 seconds. That's the only time it fades: after time away, on another tab or out of the app, and when the iPhone's clock or time zone changes, the right one is there at once. A habit's page has two birds as well, in the morning and the afternoon. No other screen does, since words or peaks are where they'd fly, and neither does a habit's page at the accessibility sizes, where its own words are.
 
-**What's drawn, from the back,** on a phone 402 by 874. On another width only the land, the mist, and the long bars of cloud stretch sideways. The sun, the round clouds, the stars, and the trees keep their size and move with them. Heights are never stretched: the upper sky hangs from the top edge of the grid or the first card, the hills lie along the foot of the screen, and the page's color between them takes up the difference.
+**What's drawn, from the back,** on a phone 402 by 874. On another width only the land, the mist, and the long bars of cloud stretch sideways. The sun, the round clouds, the stars, and the trees keep their size and move with them. No shape is stretched in height. The stars and the birds hang from the top bar, and the sun or the moon, the clouds, and the peaks from the top edge of the grid or the first card. The hills lie along the foot of the screen, and the page's color between them takes up the difference. Where larger text or a longer name puts the first card lower, the sky's gradient still starts at the top and ends that much lower.
 
 1. **The sky:** a gradient from its top color at 0, to its middle at 130, to its low color, mixed with the page's at 70 percent, at 300, to the page's color at 520.
 2. **A breath of the horizon** low on the page, from 470 to 720: nothing, to the low color over the page's at 90 percent in light and 80 in dark, at 665, to nothing.
 3. **The glow,** an ellipse 380 by 300 that fades from its middle to nothing, centered on the sun. In the evening it's the last light, centered at the right, 372 across, level with the foot of the strip below.
 4. **The sun or the moon.** The morning's sun is 26 across in two halos, 42 and 60. The afternoon's is 29 in halos of 46 and 66. The halos are at 80 and 55 percent in light and 60 and 50 in dark. The moon is a crescent 33 across in one halo of 54, at 60 and 55 percent.
-5. **The clouds, the stars, and on a habit's page the two birds,** in the first 240 points. A round cloud has its shaded side behind it, a little lower and to the right. The stars are 1.4 to 2.4 across, white at 95 percent in light and `#E8E6F6` at 80 in dark.
+5. **The clouds, the stars, and on a habit's page the two birds,** in the first 240 points. A round cloud has its shaded side behind it, a little lower and to the right. The stars are 1.4 to 2.4 across, white at 95 percent in light and `#E8E6F6` at 80 in dark. Those with four points are 7 or 10 across, white in light and `#F1EEDC` at 70 to 90 percent in dark.
 6. **The far peaks,** in a strip 150 high whose foot sits on the top edge of the grid or of the first card: three rows, the farthest first, with bars of mist between them, a rim of light on the slopes of the first two that face the sun, and a tree line with small firs along its last 9 points.
 7. **The foot,** the last 300 points of the screen: the first two rows of peaks again, at 0.7 of their height, and in dark at 60 percent, then four low hills, each nearer and deeper, with mist between them and a few round trees and firs on their crests.
+
+**With no grid and no card** nothing stands on the horizon: with no habits, with nothing left on Current Focus, and on All Check-Ins with none. The land then goes on down from the tree line in its color, and fades into mist over 90 points. The clouds and the stars stop at the horizon, so none is cut by the land.
 
 | | Morning, light | Afternoon, light | Evening, light | Morning, dark | Afternoon, dark | Evening, dark |
 | :---- | :---- | :---- | :---- | :---- | :---- | :---- |
@@ -390,12 +396,13 @@ The exact shapes are in `SkyShapes.swift`, taken from the settled drawing's sour
 **How words stay readable on it**
 
 1. The peaks are pale in light and deep in dark, so words can sit on all three rows. No words sit on the tree line.
-2. The sun and the moon stand clear of the title, of the buttons, and of the panda. On a habit's page they're at the right, where words can't be read across them in dark, so the habit's name and its times of day end 80 from that side and go on to another line.
-3. A bird flies only where no words are: on a habit's page, under the top bar.
-4. What's next on Current Focus is written on the first hill and the mist, which is why the peaks there are low.
-5. Small words right on the sky are in its own small text color, a step stronger than the theme's, and are nowhere but in the places listed under "Contrast". A heading, in the text color, can pass over any of it as the page scrolls.
+2. The sun and the moon stand clear of the title, of the buttons, and of the panda. On a habit's page and All Check-Ins they're at the right, where words can't be read across them in dark. So on a phone 402 wide a habit's name, and a month's with its count, end 80 from that side and go on to another line. A habit's times of day, or a name with none under it, end 114 from it, before the panda. At the accessibility sizes the name has the page's width, 20 from each side, and is above the sun or the moon, not beside it.
+3. All Habits' title is in the middle of the top bar at the default text size. The iPhone puts it beside Settings at the larger ones, so there it starts 26 farther in, past the morning's sun and the evening's moon.
+4. A bird flies only in the open sky of a habit page's top bar, and at the accessibility sizes there are none. The stars are placed screen by screen, clear of the places words sit, of the status bar's clock and signs, and of the moon. `SkyStarsTests` holds each one to that, on six sizes of iPhone.
+5. What's next on Current Focus is written on the first hill and the mist, which is why the peaks there are low.
+6. Small words right on the sky are in its own small text color, a step stronger than the theme's, and are nowhere but in the places listed under "Contrast". A heading, in the text color, can pass over any of it as the page scrolls.
 
-**It stays where it is as the page scrolls,** and the cards pass over it. On All Habits the grid covers it from the dates down through the last habit, and with few habits the foot shows under them.
+**It stays where it is as the page scrolls,** and the cards pass over it. On All Habits the grid covers it from the dates down through the last habit, and with few habits the foot shows under them. At the top bar, Current Focus, a habit's page, and All Check-Ins have the iPhone's soft edge effect, since its usual one ends in a line that cuts the cards. All Habits has none: its habits pass under the dates and stop at the bar's edge.
 
 **The sky's colors aren't roles.** They're the table above, kept in one place beside the drawing, `SkyColors.swift`. The small text on it is one.
 
@@ -416,7 +423,7 @@ Rubik on titles and large numbers, and SF Rounded for everything else the app dr
 
 The page drew `.bar`, `.page`, `.count`, and the name over a day's options. The messages, the amount being typed, a month's name, and the titles of the screens that weren't drawn follow the rule.
 
-**A title is set with `titleStyle(_:)`, never with `.font` alone.** The root's rounded design would put the iPhone's own typeface in Rubik's place, and nothing would say so. The modifier takes that design off, and sets the size, the weight, and the tracking. A title at the start of a longer line, such as the count before what it counts, is set the same way, with a `TitleType`.
+**A title is set with `titleStyle(_:)`, never with `.font` alone.** The root's rounded design would put the iPhone's own typeface in Rubik's place, and nothing would say so. The modifier takes that design off, and sets the size, the weight, and the tracking. A title at the start of a longer line would be set the same way, with a `TitleType`. None is now.
 
 **SF Rounded**
 
@@ -432,12 +439,13 @@ The page drew `.bar`, `.page`, `.count`, and the name over a day's options. The 
 | An amount on a tile or a button, with its unit under it | Title 3, with the unit in Caption 2 | Bold, with the unit in medium |
 | The unit beside the amount being typed | Title 3 | Regular, in the small text color |
 | A chip, None among the pictures, Remove, Undo Last Finish, and a tile's name | Subheadline | Semibold |
+| The count after a month's name on All Check-Ins, in the text color as the name is | Subheadline | Regular |
 | The line under a name: times of day, a reminder's days, progress on Current Focus, the date over a day's options | Subheadline | Regular |
 | What the count beside the chart is of, and what's next on Current Focus | Subheadline | Regular, with "Evening is next:" in semibold and the text color |
-| A toast: what happened, then the habit and the day, then Undo | Body, then Subheadline, then Subheadline | Bold, then regular, then bold and underlined |
+| A toast: what happened, then the habit and the day, then Undo | Body, then Subheadline, then Subheadline. Until the message is built, the first two are a step smaller | Bold, then regular, then bold and underlined |
 | The weekday above a day's number, and progress at the end of a habit's line | Footnote | Regular, with the month and the count in semibold |
-| "7 left today" under the title, and "Now, 5 left" under the stop you're in | Footnote | Regular |
-| The names of the other stops | Footnote | Semibold |
+| "7 left today" under the title, "Now, 5 left" under the stop you're in, and "Meditate, 284" under All Check-Ins' title | Footnote | Regular |
+| The names of the other stops, and Suggest Again | Footnote | Semibold |
 | A footer, a note under a field, and the version | Footnote | Regular |
 | "Today" on its chip | Caption | Bold |
 | A week's count in a month | Subheadline | Semibold |
@@ -445,14 +453,14 @@ The page drew `.bar`, `.page`, `.count`, and the name over a day's options. The 
 | The chart's labels | Caption | Regular, with the last day's count in semibold and the text color |
 | The count beside a past day's check | Caption 2 | Bold |
 | "+1 this week" on the grid | Caption 2 | Heavy, and in Caption on a habit's page |
-| "New" after a habit's name, and the count on Current Focus's tab | Caption 2 | Bold |
+| "New" after a habit's name | Caption 2 | Bold |
 | What today's ring says | A third of the ring's width: 11 at the default, and 13 on Current Focus | Heavy |
 
 * **Small print is in the small text color,** or right on the sky, in the sky's. Progress on the grid has its count in the text color, and the dates have their number and their month in it.
 * **Counts and dates use digits of one width.**
-* **A heading above a card isn't a title,** so it stays SF Rounded, a month's over its card of check-ins too.
+* **A heading above a card isn't a title,** so it stays SF Rounded, a month's over its card of check-ins too. On a habit's page and on All Check-Ins it starts 32 from the side, which is 16 in from the card's.
 * **The top bar's title** is drawn by the iPhone, and the root's rounded design doesn't reach it. A screen's title takes the title style from that screen, with a title toolbar item beside its navigation title, which still names the screen for VoiceOver and the back button.
-* **The tab bar's labels** stay in SF Pro: the only setting is UIKit's, at a fixed size that doesn't follow the text size.
+* **The tab bar's labels** stay in SF Pro: the only setting is UIKit's, at a fixed size that doesn't follow the text size. So does the count on Current Focus's tab, in bold at 11, as large as Caption 2 is at the default.
 * **Emoji stay where they're data:** a habit's picture, and a time of day's emoji. A mood is stored as its emoji and drawn as the panda's face. The app's own marks are SF Symbols, but for the Zs, which are drawn.
 
 ### Marks
@@ -462,7 +470,7 @@ A mark is drawn with a round-ended line about an eighth as thick as the mark is 
 | State | On a past day | On today |
 | :---- | :---- | :---- |
 | Done | A check, in done, drawn | A check on a filled disc, in done, filled |
-| Done more than once | The same, with the count beside it, small and bold, in the text color | The same |
+| Done more than once | The same, with the count beside it, small and bold, in the text color. The two are centered together | The same. The disc stays in the middle, where its ring was, so a tap doesn't move it, and the count is in the room at its side |
 | Some of the day's share done | A check, as above | The ring, filled inside, with "+1" still in it |
 | Missed | A cross, in missed | A cross on a filled disc, in missed |
 | A grade | Its letter, in the text color. One too low to count looks the same | Its letter on a filled disc, in done, filled |
@@ -511,7 +519,7 @@ Five faces of the panda, one for each mood, told apart by the ears and the whole
 | Bad | Ears low, sad eyes, a frown, no blush |
 | Awful | Tilted, ears hanging, eyes squeezed shut, a wail, no blush |
 
-A face is 28 across in a cell, on a tile, and on a value button, and 24 in a row beside a line of words. **One below the lowest mood the habit counts is in gray:** its black and its line are the low mood's gray, its cream is the low mood's face, and it has no blush. A habit that counts any mood has none in gray.
+A face is 28 across in a cell, on a tile, and on a value button, and 24 beside a line of words: in a row for a value and its line, and on All Check-Ins. **One below the lowest mood the habit counts is in gray:** its black and its line are the low mood's gray, its cream is the low mood's face, and it has no blush. A habit that counts any mood has none in gray. Neither has a face that's a button, on a tile or among the values, since gray would look like one that can't be chosen.
 
 #### A Priority's Stars
 
@@ -530,11 +538,12 @@ They're added to any of the states above, and change none of them. They're drawn
 #### The Grid's Columns and Rows
 
 * **The columns' fills** run from the dates through the last habit, behind each habit's line too, with square corners, in Recent Days as well: a weekend's has the weekend's fill, and Tuesday's and Thursday's are shaded, so a cell lines up with its date without lines between the days. The hairline between habits stays, and there's one along the grid's top edge.
-* **Today's column** has today's fill, and its date is "Today" over its number, in bold on a filled chip.
+* **A column is 50 wide,** and 50.25 on a phone 402 wide, so eight fill it and no sliver of the day before shows at the side. On the other sizes of iPhone part of a day shows, and the columns stay as drawn.
+* **Today's column** has today's fill, and its date is "Today" over its number, in bold on a filled chip, 46 wide in the column's 50.
 * **Before a habit's first check-in** each past day has the stripes, rising to the right, 3.5 wide every 8, laid over the whole row, so they line up from day to day and read as one block. They're on the grid, in Recent Days, and in By Month, over the column's fill. Today never has them, and neither does a day with a past priority's star, which they'd fade.
-* **32 points above the grid,** between the top bar and the dates, show the sky, and give the panda room to rest on today. As the habits scroll, the room folds away with the panda, and the dates stay under the top bar.
+* **32 points above the grid,** between the top bar and the dates, show the sky, and give the panda room to rest on today. As the habits scroll, the dates rise over the panda, which stays where it is behind them, until the room has folded away. They then stay under the top bar.
 * **Rows are closer past eight habits.** Up to eight, a habit's line is 44 high over a cell of 44. From nine, its line is 34 and the cell is still 44, so a habit takes 79 with its hairline in place of 89, and one more shows. The picture beside the name is 17 in place of 18. It's by how many habits there are, not how many fit.
-* **"New"** is after the name of a habit never checked in, on the grid and on Current Focus: small text on a control's fill, with a corner of 7, 3 of room above and below and 6 at the sides, 8 after the name.
+* **"New"** is after the name of a habit never checked in, on the grid and on Current Focus: small text on a control's solid fill, with a corner of 7, 2 of room above and below and 6 at the sides, so it's 17 high, 8 after the name. On Current Focus it's under the name at the accessibility sizes.
 * **An amount fits its cell.** From 1,000 it's in thousands, "8.4k", and from 10,000 with no decimal, "12k". Today's capsule hugs the number and stops 4 points short of the cell's width, and the number gets smaller before the capsule would outgrow it. The unit is never in a cell.
 * **A pressed habit's line** takes a control's fill. A pressed cell takes it with a 2 point border in the tint, since the fill alone is faint on a shaded day. A day whose options are open keeps both, and its date has the border too.
 
@@ -549,17 +558,17 @@ Storybook Cutout: a panda cut from paper, with a big forehead, its small face se
 | Pose | Where | Size | How it sits |
 | :---- | :---- | :---- | :---- |
 | Its face | All Habits' title, after the name | 22 by 22 | 5 after the word |
-| At rest, lying down | All Habits, on today | 68 by 45 | On the grid's top edge, at the right, over today's chip. It's drawn in front of the top bar |
+| At rest, lying down | All Habits, on today | 68 by 45 | On the grid's top edge, at the right, over today's chip. The top of its box is empty, so its bird is just clear of the top bar |
 | Standing, one arm out | Current Focus, beside what's next | 96 by 112 | 28 from the right edge, its feet 4 above Finish Up |
 | Standing, the same | A New Habit, beside "Ready when you are" | 100 by 117 | 32 from the left edge, 34 under the last card. Its words are 16 to its right |
 | Looking over an edge | A habit's page, over its first card | 76 by 38 | 22 in from the card's right side, behind the card, 2 below its top edge, so the card cuts it |
-| Cheering, arms up | On the message after a check-in | 70 by 80, or 56 by 64 on a habit's page | In front of the message, its feet 6 below its top edge. See "Celebrating a Check-In" |
+| Cheering, arms up | On the message after a check-in | 70 by 80, or 56 by 64 on a habit's page | In front of the message, its feet 6 below its top edge. Not built yet. See "Celebrating a Check-In" |
 | A mood's faces | Wherever a mood is shown | 28, or 24 in a row | Under "Marks" |
 
 * **It rests on All Habits, Current Focus, and A New Habit,** and only on a habit's page does it look over things. The choice said cards and buttons, and the page drew it over the first card alone, which is what's here.
 * **It's never in Current Focus's top.** The three stops are all that's there.
 * **On A New Habit** it's there once the habit can be saved and the keyboard is down, and not when editing one.
-* **One place on a screen,** but for the cheering one, which joins it while a message shows. On Current Focus the one beside what's next steps aside then, since the message is in the same place.
+* **One place on a screen,** but for the cheering one, which joins it while a message shows. On Current Focus the one beside what's next steps aside then, since the message is in the same place. Both come with the message, which isn't built yet.
 * **On All Habits it goes with today's column** when the days scroll sideways, since it's resting on it.
 * **It isn't on Settings, Backup, Reorder, All Check-Ins, a day's options, or a reminder's form.**
 * **It's never tapped, and VoiceOver skips it,** apart from a mood's face, which is read as its word. It doesn't grow with the text, apart from a mood's face, which does. At the accessibility sizes the words need its room, so only the one at rest on today stays.
@@ -568,7 +577,7 @@ Storybook Cutout: a panda cut from paper, with a big forehead, its small face se
 
 ### Current Focus's Three Stops
 
-The time of day at the top is a line with three stops, in place of a title in the top bar. The list's card starts 6 under it.
+The time of day at the top is a line with three stops, in place of a title in the top bar. The list's card starts 11 under the names, which is 40 under the top bar at the default text size. Once the name of the stop you're in has gone under the bar, the bar's own title takes its place.
 
 | Stop | Drawn as | Its name |
 | :---- | :---- | :---- |
@@ -576,9 +585,11 @@ The time of day at the top is a line with three stops, in place of a title in th
 | The one you're in | A disc 40 across in the main button's color, with its sign in the color of text on it, and a halo 4 wide in the same color at 22 percent | In the title style `.bar`, with "Now, 5 left" under it in Footnote, in the sky's small text color |
 | Still to come | A disc 34 across in the card's color, with a control border and its sign in the small text color | As the first |
 
-* **The line** is 3 thick and runs between the discs, with a gap at each end. Behind you it's solid, in done, drawn. Ahead it's dotted, in the control border's color.
+* **The line** is 3 thick and runs between the discs, with a gap at each end. The gap is 4, from a disc or its halo. Behind you it's solid, in done, drawn. Ahead it's dotted, in the small text color, since the control border's, which the page drew, is under 3 to 1 on the sky.
 * **The signs** are a sun coming up, a sun, and a moon, drawn flat: 19 across, and 23 in the stop you're in. They're drawn for a time of day whose emoji is the one Morning, Afternoon, or Evening came with. Any other emoji is shown itself, in the sign's place.
 * **The outer two are centered 62 from the sides,** and the middle one in the middle. The page drew the afternoon, with one stop behind and one ahead. In the morning the first stop is the one marked, and in the evening the last, each in its own place. How many show with more or fewer than three times of day, while wrapping up yesterday, and once the day is finished is in `docs/UX.md`.
+* **As the text grows** the discs and signs grow with it, to twice their size at most, so three stay in one row. At the accessibility sizes the signs alone are in that row. The name of the stop you're in and its count are under them, across the page, 16 from the sides, and the other stops have no names.
+* **What's next** is above Finish Up, 32 from the left: its time of day's sign, 17 across, before "Evening is next:", and the habits under it. It ends 64 above the panda's feet, clear of the trees on the hills, and more words go up from there. At the accessibility sizes it has the page's width, 16 from the sides, and no panda.
 
 ### A Habit's Picture
 
@@ -592,32 +603,32 @@ An emoji, in front of the habit's name, with no tile behind it. It's optional.
 | On a habit's page, in front of the name and its times of day | 34 | 12 |
 | In the form, in the name's field | 24 | Under "In the Form" |
 
-* **By text size,** it keeps its proportion to the words beside it. At the accessibility sizes it's no larger than the body text on any screen, so it doesn't push the name off its line.
-* **A habit with no picture keeps the picture's room on the lists,** so every name starts on one line: All Habits, Current Focus, and Reorder. The room is as wide as an emoji, about 1.2 times its size. Where the habit is alone, on its page and over a day's options, the name moves over.
+* **By text size,** it keeps its proportion to the words beside it. At the accessibility sizes it's no larger than the body text on any screen, and it's above the name on Current Focus, on a habit's page, and over a day's options, so the name has the width. In Reorder it's at the start of the name's first line. Only on All Habits is it still beside the name.
+* **A habit with no picture keeps the picture's room on the lists,** so every name starts on one line: All Habits, Current Focus, and Reorder. The room is as wide as an emoji, about 1.2 times its size. At the accessibility sizes only All Habits keeps it. Where the habit is alone, on its page and over a day's options, the name moves over.
 * **VoiceOver reads the name without it.**
 
 #### In the Form
 
-The picture is at the start of the name's field, as a button 44 high and at least 44 wide, with two small arrows, up and down, after it, and a hairline 26 high between it and the name. The arrows are 13, in the control border's color, and are the form's own sign that a tap offers others.
+The picture is at the start of the name's field, as a button as high as the field's first line with its room, 52 at the default size, 64 at the largest standard, and 88 at the largest accessibility size, and at least 44 wide, with two small arrows, up and down, after it, and a hairline 26 high between it and the name. The arrows are in a space 13 wide, in the control border's color, and are the form's own sign that a tap offers others.
 
 * **Until there's a picture** its place is a dashed outline: 26 square with a corner of 9, in the control border's color, 1.5 thick, with the same arrows and the same spacing, so nothing moves as a picture comes.
-* **The line under the field** says where the picture came from, in Footnote, in the small text color, 7 under it. After a choice by hand it has "Suggest Again", a text button in the tint, with a 44 high target.
+* **The line under the field** says where the picture came from, in Footnote, in the small text color, 7 under it. After a choice by hand it has "Suggest Again", a text button in the tint, with a 44 high target: 8 after the line, or under it when both don't fit, and always under it at the accessibility sizes. The line keeps the room of the tallest it can be, so nothing below it moves as it changes.
 * **It pops in:** see "Motion". One picture taking another's place pops in too.
-* **A tap opens the tray,** in place of the line under the field, 8 under it: four pictures for this name, None, and a button for any emoji, in one line, 6 apart. It closes when one is picked.
+* **A tap opens the tray,** in place of the line under the field, 8 under it: four pictures for this name, None, and a button for any emoji, in one line, 6 apart, and in two at the accessibility sizes, the pictures over the other two. It closes when one is picked.
 
 | In the tray | Drawn as |
 | :---- | :---- |
 | A picture | 25, in the middle of a square of 44 with a corner of 14, and no fill |
 | The one that's chosen | The same, in the tinted button's fill, with an edge in the tint, 2.5 thick |
 | None | A capsule 44 high with a control border, as wide as the room left |
-| Any emoji | A circle of 44 in a control's fill, with a round smiling face, 26 across, in the text color |
+| Any emoji | A circle of 44 in a control's solid fill, with a round smiling face half as wide, 22, in the text color. It isn't there while the iPhone's emoji keyboard is off, and None takes its room |
 
 ### Buttons and Controls
 
 | Control | Drawn as |
 | :---- | :---- |
 | The main button: Check In, Add Habit, and Finish Up once nothing is left | A capsule filled with the main button's color, 50 high |
-| The second button: Day Options, Change, Remove Check-In on details, and Remove in the day's options | A capsule in the tinted button's fill, with its words in the tint |
+| The second button: Day Options, Change, Remove Check-In on details, Remove in the day's options, and All Habits once the day is finished | A capsule in the tinted button's fill, with its words in the tint |
 | Finish Up while habits are left | A capsule in the card's color with a control border, floating 10 above the tab bar with a shadow |
 | A text button: Undo Last Finish, Add Reminder, Suggest Again | The tint, in semibold, with a 44 high target |
 | Save, in a form's top bar | The system's round button, filled with the main button's color, with a check in the color of text on it |
@@ -636,7 +647,10 @@ The picture is at the start of the name's field, as a button 44 high and at leas
 | Delete Habit, and Remove Reminder | A row of its own, with its words in the delete color, in semibold |
 | Delete Check-Ins' button | Filled with the delete color |
 | A swipe's Remove or Delete | The system's, filled with the swipe's delete color. The iPhone draws its text in white and takes no other color |
-| A segmented control, the time wheel, the calendar, and an alert | The system's, with the tint. An alert's Delete is in the delete color |
+| A segmented control, the time wheel, and an alert | The system's, with the tint |
+| The calendar, in Delete Check-Ins | The system's, with the month's arrows in the tint. The chosen day is the iPhone's own black disc, white in dark, unless it's today, which is in the tint. iOS 27.3 draws it so in any app, and there's no public way to change it |
+
+**On the forms,** chips, the seven days, and the quick amounts start 16 in from the card's side, where the rows' words do. On a phone 375 wide the seven days start 3 in, since they don't fit a line otherwise.
 
 Save, a chosen day, and the day's answer are all filled green. They're told apart by where they are and by their shape.
 
@@ -646,7 +660,7 @@ As drawn at the default text size, in points.
 
 | What | Corner |
 | :---- | :---- |
-| A card | The grouped list's own, drawn at 26 |
+| A card | The grouped list's own, drawn at 26. A row swiped aside on All Check-Ins has it too, at its trailing end |
 | A sheet | The system's, drawn at 38 |
 | A button and a chip | A capsule |
 | A tile, and a toast | 20. A toast is 28 at the accessibility sizes |
@@ -670,6 +684,8 @@ A blur here is the drawing's, in CSS. SwiftUI's shadow radius is half of it.
 
 A toast is a card in the color of what it shows (`docs/UX.md`). It's the message after a check-in, and everything else the app has to say.
 
+**The place, the sizes, the shadow, and the edge given for it aren't built yet.** Until they are, a toast is 12 from each side, and on All Habits it stops short of today's column.
+
 **Its place is the same on every screen:** 16 from each side, as wide as a card, centered, and 30 above the tab bar. It's 60 high with two lines. It's never cut short to show today's column, and it covers what's under it, Finish Up included, while it shows. In it, from the left: the mark, 12 in; the words, 10 after it; and Undo at the end.
 
 | After | Toast | Its mark |
@@ -685,6 +701,8 @@ A toast is a card in the color of what it shows (`docs/UX.md`). It's the message
 The mark is on a circle of the toast's text color at 20 percent, 32 across, as today's ring is. Undo is bold and underlined, with a 44 high target; an error has Close in its place. At the accessibility text sizes the words go under the mark and Undo, so they have the toast's width.
 
 ### Celebrating a Check-In
+
+Not built yet. The art is, `CheckInSparks`, `WeekTag`, and the cheering panda, and no screen uses it. A priority's stars fly already.
 
 Four things happen when a check-in lands, at once: today's mark fills, sparks fly from it, a badge says what it added, and the panda cheers on the message.
 
@@ -716,7 +734,7 @@ The page drew the grid and a habit's page, after a grade that counts. The points
 
 ### Motion
 
-Only the picture's was settled in time. The celebration was judged as a still, so its times here are a starting point, taken from what the app already does, and are to be judged on the iPhone.
+Only the picture's was settled in time. The celebration was judged as a still, so its times here are a starting point, taken from what the app already does, and are to be judged on the iPhone. Built: the picture, and a priority's stars.
 
 | What | How it moves | Time |
 | :---- | :---- | :---- |
@@ -744,6 +762,7 @@ In points. The first column is as drawn. The rest grow with the text: the text s
 | A habit's line, past eight habits | 34 | 44 | As tall as its two lines |
 | A mark, and a day off's Zs | 21 | 27 | 54 |
 | A mood's face | 28 | 36 | 72 |
+| The same, beside a line of words | 24 | 31 | 62 |
 | Today's ring and disc | 32 | 41 | 72 |
 | The same, on Current Focus | 38 | 49 | 86 |
 | A dot | 5 | 6 | 10 |
@@ -753,6 +772,7 @@ In points. The first column is as drawn. The rest grow with the text: the text s
 | A button's height | 50 | 60 | 88 |
 | A row's least height | 52 | 64 | 88 |
 | A row's least height on Current Focus | 64 | 78 | 102 |
+| A stop on Current Focus, and the one you're in | 34, and 40 | 46, and 54 | 68, and 80 |
 | A tile's height | 86 | 104 | 88, as a row |
 | The room above the grid | 32 | 32 | 32 |
 
@@ -784,18 +804,20 @@ The icon is `HabitPandaSwiftUI/SupportFiles/AppIcon.icon`, an Icon Composer file
 
 ## To Confirm When Building
 
-1. **Three lines on the sky under 3 to 1:** the dotted line to the stops ahead, the border of a stop still to come, and Finish Up's border. Their numbers are under "Contrast".
-2. **The celebration in time,** and on Current Focus and for a past day. It has never been seen moving. The times are under "Motion".
+Everything here is built unless it says it isn't. These are the choices the page didn't settle, still to be seen or agreed to on the iPhone.
+
+1. **Two borders on the sky under 3 to 1:** a stop's that's still to come, and Finish Up's. Their numbers are under "Contrast". The dots to the stops ahead were the third, and are now in the small text color, which passes.
+2. **The celebration in time,** and on Current Focus and for a past day. It isn't built, and has never been seen moving. The times are under "Motion".
 3. **When each hour starts.** It's built as 5 AM, noon, and 6 PM. The page didn't say.
-4. **The sky as the page scrolls, under few habits, and on All Check-Ins.** The page was a still, with nine habits. Here it stays in place, and its foot shows under the last habit.
-5. **The panda as the days scroll sideways.** Here it goes with today's column.
-6. **The panda over a button on a habit's page.** The choice said cards and buttons, and the page drew the first card alone. Over a button it would be 60 by 30.
-7. **A number habit's ring** with a unit longer than three letters, or none.
-8. **Current Focus's stops** in the morning, in the evening, when wrapping up yesterday, and with times of day the owner has added, renamed, or removed.
-9. **The larger text sizes.** None of the new look was drawn at them, so every size past the default is worked out from the drawn one.
-10. **The screens that weren't drawn:** All Check-Ins, Settings, Backup, Reorder, a reminder's form, By Month, and a day's options with tiles. Here they take the new colors, the title style, and the marks.
-11. **"Suggest Again"** was decided after the page, and isn't drawn.
-12. **"New" and the count on Current Focus's tab.** They're in every drawing and the app doesn't have them, but no round asked about them.
+4. **The sky as the page scrolls, under few habits, on All Check-Ins, and with no grid or card.** The page was a still, with nine habits. Here it stays in place, its foot shows under the last habit, and with nothing on the horizon the land fades into mist.
+5. **The panda as the grid scrolls.** Here it goes with today's column as the days scroll sideways, and the dates rise over it as the habits scroll.
+6. **The panda over a button on a habit's page.** The choice said cards and buttons, and the page drew the first card alone, which is what's built. Over a button it would be 60 by 30.
+7. **A number habit's ring** with a unit longer than three letters, or none. It's built as "#".
+8. **Current Focus's stops** in the morning, in the evening, when wrapping up yesterday, and with times of day the owner has added, renamed, or removed. They're built as `docs/UX.md` says.
+9. **The larger text sizes.** None of the new look was drawn at them, so every size past the default is worked out from the drawn one, and so is what moves at the accessibility sizes: the picture above the name, the stops without their names, and the pandas that step aside.
+10. **The screens that weren't drawn:** All Check-Ins, Settings, Backup, Reorder, a reminder's form, By Month, and a day's options with tiles. They have the new colors, the title style, and the marks. All Check-Ins has the sky as well, and the others have the page's color, but for By Month, which is a card on a habit's page.
+11. **"Suggest Again"** was decided after the page, and wasn't drawn. It's built as "In the Form" says.
+12. **"New" and the count on Current Focus's tab.** They were in every drawing, though no question asked about them, and are built.
 13. **The colors on the iPhone itself,** in bright light and in a dark room. They've only been judged on a Mac's screen.
 14. **The icon's dark, tinted, and clear looks,** on the iPhone's Home Screen and in Settings' list, where it's 29 points and the face is small. A drawing with the eye patches, eyes, nose, and mouth a seventh larger was made for that size and not chosen. Built: all six looks were judged in Icon Composer's own renderer, and the default look on the simulator's Home Screen. They're still to be seen on the iPhone.
 
@@ -803,8 +825,10 @@ Settled in the first build, and still so: the tab bar's labels stay in SF Pro. T
 
 ## What Changes from the App as It Is
 
+All of it is built but 10, and in 3 a toast's words, which come with it.
+
 1. The green becomes Clover in light and Young Bamboo in dark. Every neutral but a day off's gray stays, and three are new: a low mood's two, and the small text on the sky.
-2. The sky of the hour comes in behind every screen in the two tabs.
+2. The sky of the hour comes in behind All Habits, Current Focus, a habit's page, and All Check-Ins.
 3. Titles and large numbers become Rubik. A toast's words, the weekdays, and the progress on a habit's line each go up a step in size.
 4. Today's column gets deeper, and its ring larger, with what a tap does inside.
 5. A day off becomes two cut-paper Zs in place of the system's three. In light its gray is nearly the one before, and in dark a hair fainter.
