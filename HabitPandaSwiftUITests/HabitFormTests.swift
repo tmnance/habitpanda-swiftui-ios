@@ -372,7 +372,7 @@ import Testing
         #expect(habit.picture == nil)
 
         var again = HabitForm(habit: habit)
-        again.picture.suggestAgain()
+        again.picture.startSuggesting()
         try again.save(context: store.context)
         #expect(habit.picture == "🏃")
     }

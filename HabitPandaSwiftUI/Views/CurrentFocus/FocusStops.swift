@@ -17,6 +17,10 @@ struct FocusTop: View {
     /// What VoiceOver reads, as one heading.
     let spoken: String
 
+    /// Whether it stays put while the list scrolls under it. At the accessibility sizes it would leave the list too little
+    /// of the screen, so there it scrolls with the page.
+    static func stays(at size: DynamicTypeSize) -> Bool { !size.isAccessibilitySize }
+
     /// How far above the top bar's lower edge it starts, over the bar, whose title only shows once this has scrolled
     /// away.
     static let rise: CGFloat = 55

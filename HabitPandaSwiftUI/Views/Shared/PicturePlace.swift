@@ -87,16 +87,17 @@ private struct DashedPlace: View {
     }
 }
 
-/// The line under the name's field: where the picture came from, with Suggest Again after a choice by hand. It keeps the
-/// room of the tallest it can be at the text size, so nothing below it moves as a picture comes or goes.
+/// The line under the name's field: where the picture came from, with a button to have one suggested
+/// when the picture doesn't follow the name. It keeps the room of the tallest it can be at the text size, so nothing below it moves as a picture comes or goes.
 struct PictureNote: View {
     let note: PictureField.Note
-    let suggestAgain: () -> Void
+    let offer: PictureField.Offer?
+    let suggest: () -> Void
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             PictureNoteRoom()
-            PictureNoteLine(note: note, suggestAgain: suggestAgain)
+            PictureNoteLine(note: note, offer: offer, suggest: suggest)
         }
         .padding(.horizontal, FormRowMetrics.inset)
         .padding(.top, 7)
@@ -107,23 +108,27 @@ struct PictureNote: View {
 private struct PictureNoteRoom: View {
     var body: some View {
         ZStack {
-            ForEach(PictureField.Note.allCases, id: \.self) { PictureNoteLine(note: $0) {} }
+            ForEach(PictureField.Note.allCases, id: \.self) {
+                // The longer of the two buttons.
+                PictureNoteLine(note: $0, offer: $0.canOffer ? .again : nil) {}
+            }
         }
         .hidden()
     }
 }
 
-/// Suggest Again is after the line where both fit, and under it where they don't.
+/// The button is after the line where both fit, and under it where they don't.
 private struct PictureNoteLine: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let note: PictureField.Note
-    let suggestAgain: () -> Void
+    let offer: PictureField.Offer?
+    let suggest: () -> Void
 
     nonisolated private static let gap: CGFloat = 8
 
     var body: some View {
-        if !note.offersSuggestAgain {
+        if offer == nil {
             line
         } else if dynamicTypeSize.isAccessibilitySize {
             stacked
@@ -155,14 +160,14 @@ private struct PictureNoteLine: View {
     }
 
     private var words: some View {
-        Text("Suggest Again")
+        Text(offer?.words ?? "")
             .font(.footnote.weight(.semibold))
             .fixedSize(horizontal: false, vertical: true)
     }
 
     /// At least 44 high, most of it under its words, clear of the name's field.
     private var button: some View {
-        Button(action: suggestAgain) { words.padding(.bottom, 14) }
+        Button(action: suggest) { words.padding(.bottom, 14) }
             .buttonStyle(.text)
     }
 
@@ -305,7 +310,7 @@ private struct PicturePreview: View {
         VStack(alignment: .leading, spacing: 0) {
             FormCard { PicturePlace(field: field, height: 52) { field.placeTapped() } }
             if let note = field.note {
-                PictureNote(note: note) { field.suggestAgain() }
+                PictureNote(note: note, offer: field.offer) { field.startSuggesting() }
             } else {
                 PictureTray(
                     field: field, choose: { field.choose($0) }, chooseNone: { field.chooseNone() }, chooseAny: {}

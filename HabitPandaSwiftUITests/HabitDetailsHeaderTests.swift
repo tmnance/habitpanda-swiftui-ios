@@ -78,6 +78,33 @@ import Testing
         #expect(long.lastText <= 322)
     }
 
+    /// A name that would take a third line is set smaller, so it's no higher than one of two lines.
+    @Test func aLongerNameIsSetSmallerToKeepToTwoLines() throws {
+        let twoLines = try header(name: "Call family and catch up with old friends", timesOfDay: "🌙 Evening")
+        let longer = try header(name: "Under 20m of content checking after 9pm", timesOfDay: "🌙 Evening")
+        #expect(try #require(longer.horizon) < #require(twoLines.horizon))
+        #expect(try #require(longer.horizon) > 80, "it still takes two")
+        #expect(longer.lastText <= 322)
+    }
+
+    /// One too long for that takes the lines it needs, and isn't cut short.
+    @Test func aNameTooLongForTwoLinesTakesMore() throws {
+        let long = "Under twenty minutes of scrolling on the phone or the tablet"
+        let some = try header(name: long, timesOfDay: "")
+        let more = try header(name: "\(long) after eight in the evening on a weeknight", timesOfDay: "")
+        #expect(try #require(more.horizon) > #require(some.horizon) + 20)
+    }
+
+    /// At the accessibility sizes a name is never smaller than another.
+    @Test func atAnAccessibilitySizeALongNameIsAsLargeAsAShortOne() throws {
+        let height = { (name: String) in
+            try #require(try header(name: name, timesOfDay: "", size: .accessibility1).horizon)
+        }
+        let line = try height("Read\nRead") - height("Read")
+        #expect(line > 30)
+        #expect(abs(try height("Read\nRead\nRead\nRead") - height("Read") - 3 * line) <= 2)
+    }
+
     @Test func withNoPictureTheNameStartsAtTheSide() throws {
         #expect(try header(name: "Deep work block", timesOfDay: "", picture: nil).firstText < 24)
         #expect(try header(name: "Deep work block", timesOfDay: "").firstText > 64)
@@ -85,7 +112,7 @@ import Testing
 
     /// A header on a page 402 wide: how far down it puts the horizon, and where its name's letters start and end.
     private func header(
-        name: String, timesOfDay: String, picture: String? = "📞"
+        name: String, timesOfDay: String, picture: String? = "📞", size: DynamicTypeSize = .large
     ) throws -> (horizon: CGFloat?, firstText: Int, lastText: Int) {
         var height: CGFloat = 0
         let page = ScrollView {
@@ -97,6 +124,7 @@ import Testing
                 }
         }
         .background(.page)
+        .dynamicTypeSize(size)
         let drawn = try Picture(of: page, width: 402, height: 120)
         // A letter's strokes are thicker than these steps.
         let columns = stride(from: 0, to: drawn.width, by: 2).filter { x in

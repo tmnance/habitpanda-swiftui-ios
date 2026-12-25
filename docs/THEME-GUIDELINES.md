@@ -417,7 +417,7 @@ Rubik on titles and large numbers, and SF Rounded for everything else the app dr
 | :---- | :---- | :---- | :---- | :---- | :---- |
 | `.bar` | HabitPanda in the top bar, Add Habit and the other forms' titles, any other screen's title, and the stop you're in on Current Focus | 16.66 | Medium | -0.17 | Body |
 | `.sheet` | The habit's name over a day's options, and a month's name over its days | 19.6 | Medium | -0.20 | Title 3 |
-| `.page` | A habit's name on its own page | 27.44 | Medium | -0.27 | Title |
+| `.page` | A habit's name on its own page, smaller when it would take a third line, to 20.58 at the least | 27.44 | Medium | -0.27 | Title |
 | `.count` | The large count beside the chart, "4 of 5" | 27.44 | Medium | -0.27 | Title |
 | `.message` | "No Habits Yet", and Current Focus's messages when nothing's left | 21.56 | Medium | -0.22 | Title 2 |
 | `.entry` | The amount being typed in the day's options | 33.32 | Medium | -0.33 | Large Title |
@@ -446,7 +446,7 @@ The page drew `.bar`, `.page`, `.count`, and the name over a day's options. The 
 | A toast: what happened, then the habit and the day, then Undo | Body, then Subheadline, then Subheadline | Bold, then regular, then bold and underlined |
 | The weekday above a day's number, and progress at the end of a habit's line | Footnote | Regular, with the month and the count in semibold |
 | "7 left today" under the title, "Now, 5 left" under the stop you're in, and "Meditate, 284" under All Check-Ins' title | Footnote | Regular |
-| The names of the other stops, and Suggest Again | Footnote | Semibold |
+| The names of the other stops, and Suggest One or Suggest Again | Footnote | Semibold |
 | A footer, a note under a field, and the version | Footnote | Regular |
 | "Today" on its chip | Caption | Bold |
 | A week's count in a month | Subheadline | Semibold |
@@ -578,7 +578,7 @@ Storybook Cutout: a panda cut from paper, with a big forehead, its small face se
 
 ### Current Focus's Three Stops
 
-The time of day at the top is a line with three stops, in place of a title in the top bar. The list's card starts 11 under the names, which is 40 under the top bar at the default text size. Once the name of the stop you're in has gone under the bar, the bar's own title takes its place.
+The time of day at the top is a line with three stops, in place of a title in the top bar. The list's card starts 11 under the names, which is 40 under the top bar at the default text size. The stops stay put, and the card scrolls under them, cut off at the tree line where it starts. At the accessibility sizes they scroll with the page, and once the name of the stop you're in has gone under the bar, the bar's own title takes its place.
 
 | Stop | Drawn as | Its name |
 | :---- | :---- | :---- |
@@ -613,7 +613,7 @@ An emoji, in front of the habit's name, with no tile behind it. It's optional.
 The picture is at the start of the name's field, as a button as high as the field's first line with its room, 52 at the default size, 64 at the largest standard, and 88 at the largest accessibility size, and at least 44 wide, with two small arrows, up and down, after it, and a hairline 26 high between it and the name. The arrows are in a space 13 wide, in the control border's color, and are the form's own sign that a tap offers others.
 
 * **Until there's a picture** its place is a dashed outline: 26 square with a corner of 9, in the control border's color, 1.5 thick, with the same arrows and the same spacing, so nothing moves as a picture comes.
-* **The line under the field** says where the picture came from, in Footnote, in the small text color, 7 under it. After a choice by hand it has "Suggest Again", a text button in the tint, with a 44 high target: 8 after the line, or under it when both don't fit, and always under it at the accessibility sizes. The line keeps the room of the tallest it can be, so nothing below it moves as it changes.
+* **The line under the field** says where the picture came from, in Footnote, in the small text color, 7 under it. After a choice by hand it has "Suggest Again", or "Suggest One" when none was suggested yet, a text button in the tint, with a 44 high target: 8 after the line, or under it when both don't fit, and always under it at the accessibility sizes. The line keeps the room of the tallest it can be, so nothing below it moves as it changes.
 * **It pops in:** see "Motion". One picture taking another's place pops in too.
 * **A tap opens the tray,** in place of the line under the field, 8 under it: four pictures for this name, None, and a button for any emoji, in one line, 6 apart, and in two at the accessibility sizes, the pictures over the other two. It closes when one is picked.
 
@@ -631,7 +631,7 @@ The picture is at the start of the name's field, as a button as high as the fiel
 | The main button: Check In, Add Habit, and Finish Up once nothing is left | A capsule filled with the main button's color, 50 high |
 | The second button: Day Options, Change, Remove Check-In on details, Remove in the day's options, and All Habits once the day is finished | A capsule in the tinted button's fill, with its words in the tint |
 | Finish Up while habits are left | A capsule in the card's color with a control border, floating 10 above the tab bar with a shadow. The list ends at the button's middle, so nothing shows between it and the tab bar |
-| A text button: Undo Last Finish, Add Reminder, Suggest Again | The tint, in semibold, with a 44 high target |
+| A text button: Undo Last Finish, Add Reminder, Suggest One, Suggest Again | The tint, in semibold, with a 44 high target |
 | Save, in a form's top bar | The system's round button, filled with the main button's color, with a check in the color of text on it |
 | The other top bar buttons, and the tab bar | The system's, with the tint on the selected tab. Current Focus's tab has a badge with how many are left there, in the main button's color, with the text on it |
 | A day's chip, and a time of day's, on the forms | A capsule 44 high: a control border when unchosen, filled with the main button's color when chosen. Seven days fit a line at the default text size, as circles, and take two at the largest standard size |

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What's right on the sky at the top of a habit's page: its picture, its name, which goes on to another line when it
-/// needs one, and its times of day. `HabitHeaderRoom` says where each of them stops.
+/// What's right on the sky at the top of a habit's page: its picture, its name, which takes two lines when it
+/// needs them, and its times of day. `HabitHeaderRoom` says where each of them stops.
 struct HabitDetailsHeader: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -21,10 +21,7 @@ struct HabitDetailsHeader: View {
             HabitPictureMark(picture: picture, place: .page)
             VStack(alignment: .leading, spacing: HabitHeaderRoom.betweenLines) {
                 HStack(spacing: 0) {
-                    Text(name)
-                        .titleStyle(.page)
-                        .foregroundStyle(.text)
-                        .accessibilityAddTraits(.isHeader)
+                    PageName(name: name)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     room { $0.besideName }
                 }
@@ -58,6 +55,53 @@ struct HabitDetailsHeader: View {
                     HabitHeaderRoom(
                         width: width, hasTimesOfDay: hasTimesOfDay, isAccessibilitySize: isAccessibilitySize))
             }
+    }
+}
+
+/// The habit's name, set smaller when it would take more than two lines: by as little as fits, and to three quarters of
+/// its size at the least. One that's too long even so takes the lines it needs at that size, so it's never cut short. At
+/// the accessibility sizes it's always whole, since being large is what they're for.
+private struct PageName: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @TextScale(.title) private var scale
+
+    let name: String
+
+    private static let shares: [CGFloat] = [1, 0.95, 0.9, 0.85, 0.8, 0.75]
+    /// Room for two lines at the full size and not for three at the smallest: 2.37 and 2.67 times its size.
+    private static let room: CGFloat = 2.5
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            text(share: 1)
+        } else {
+            RoomAtMost(height: TitleStyle.page.size * scale * Self.room) {
+                ViewThatFits(in: .vertical) {
+                    ForEach(Self.shares, id: \.self) { text(share: $0) }
+                }
+            }
+        }
+    }
+
+    private func text(share: CGFloat) -> some View {
+        Text(name)
+            .titleStyle(.page, share: share)
+            .foregroundStyle(.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Offers a view this much height to fit in, whatever there is, and is as large as the view turns out.
+nonisolated private struct RoomAtMost: Layout {
+    let height: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: height)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: height))
     }
 }
 

@@ -127,12 +127,37 @@ import UIKit
         try expectStops("back on screen")
     }
 
+    /// A tap on All Habits while the grid shows brings back today and the first habit, from wherever it was.
+    @Test func aTapOnItsTabTakesTheGridToItsStart() async throws {
+        for index in 0..<15 { store.makeHabit(name: "Habit \(index)").order = Int32(index) }
+        try store.save()
+        let router = Router()
+        let window = try showGrid(
+            from: Calendar.newYork.day(2026, 3, 1), through: Calendar.newYork.day(2026, 3, 30), at: .large,
+            router: router)
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        let scroll = try #require(Self.scrollView(in: window))
+        let start = scroll.contentOffset
+        #expect(start.x > window.bounds.width)
+        scroll.contentOffset = CGPoint(x: 100, y: start.y + 200)
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(scroll.contentOffset != start)
+
+        router.tabTapped(.allHabits)
+        try await Task.sleep(for: .milliseconds(1000))
+        #expect(abs(scroll.contentOffset.x - start.x) < 1)
+        #expect(abs(scroll.contentOffset.y - start.y) < 1)
+    }
+
     /// The grid in a window of its own, as large as the screen. Hide the window when done.
-    private func showGrid(from start: Date, through end: Date, at size: DynamicTypeSize) throws -> UIWindow {
+    private func showGrid(from start: Date, through end: Date, at size: DynamicTypeSize, router: Router = Router())
+        throws -> UIWindow
+    {
         let host = UIHostingController(
             rootView: HabitListCheckInGridView(startDate: start, endDate: end)
                 .modelContext(store.context)
-                .environment(Router())
+                .environment(router)
                 .dynamicTypeSize(size))
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)

@@ -128,13 +128,16 @@ struct TitleType: DynamicProperty {
     @Environment(\.legibilityWeight) private var legibilityWeight
     @TextScale private var scale: CGFloat
     private let style: TitleStyle
+    private let share: CGFloat
 
-    init(_ style: TitleStyle) {
+    /// `share` is how much of the style's size it has, for a name that's set smaller to fit.
+    init(_ style: TitleStyle, share: CGFloat = 1) {
         self.style = style
+        self.share = share
         _scale = TextScale(style.textStyle)
     }
 
-    private var size: CGFloat { style.size * scale }
+    private var size: CGFloat { style.size * share * scale }
 
     /// Rubik at one weight for every title, with digits of one width. The iPhone's Bold Text makes its own typefaces
     /// heavier but not a bundled one, so this one's heavier weight is chosen here. The size is already scaled, since a font
@@ -152,8 +155,8 @@ struct TitleType: DynamicProperty {
 
 extension View {
     /// Sets a title or a large number in Rubik.
-    func titleStyle(_ style: TitleStyle) -> some View {
-        modifier(TitleModifier(type: TitleType(style)))
+    func titleStyle(_ style: TitleStyle, share: CGFloat = 1) -> some View {
+        modifier(TitleModifier(type: TitleType(style, share: share)))
     }
 }
 

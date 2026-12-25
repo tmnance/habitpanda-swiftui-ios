@@ -42,12 +42,16 @@ import Testing
         return UIHostingController(rootView: field).sizeThatFits(in: CGSize(width: 1000, height: 1000)).height
     }
 
-    /// The line under the name's field keeps one height whatever it says, so nothing below it moves as a picture comes or
+    /// The line under the name's field keeps one height whatever it says and offers, so nothing below it moves as a picture comes or
     /// goes. The widths are the line's on the narrowest and the widest iPhone, at every text size.
     @Test(arguments: DynamicTypeSize.allCases, [375, 440])
     func theLineUnderTheNameKeepsItsHeight(size: DynamicTypeSize, screen: CGFloat) {
-        let heights = PictureField.Note.allCases.map { note in
-            let line = PictureNote(note: note) {}.fontDesign(.rounded).environment(\.dynamicTypeSize, size)
+        let shown = PictureField.Note.allCases.flatMap { note in
+            (note.canOffer ? [nil, .first, .again] : [PictureField.Offer?.none]).map { (note, $0) }
+        }
+        let heights = shown.map { note, offer in
+            let line = PictureNote(note: note, offer: offer) {}.fontDesign(.rounded).environment(
+                \.dynamicTypeSize, size)
             let room = CGSize(width: screen - 32, height: .greatestFiniteMagnitude)
             return UIHostingController(rootView: line).sizeThatFits(in: room).height
         }

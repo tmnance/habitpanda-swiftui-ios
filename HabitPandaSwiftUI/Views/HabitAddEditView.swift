@@ -188,7 +188,7 @@ private struct NameField: View {
                 .accessibilityHidden(focus != .anyEmoji)
             }
             if let note = form.picture.note {
-                PictureNote(note: note) { form.picture.suggestAgain() }
+                PictureNote(note: note, offer: form.picture.offer) { form.picture.startSuggesting() }
             } else {
                 PictureTray(
                     field: form.picture,

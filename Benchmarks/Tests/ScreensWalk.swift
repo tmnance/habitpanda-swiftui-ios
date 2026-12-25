@@ -370,7 +370,8 @@ final class ScreensWalk: XCTestCase {
         // Never checked in.
         captureDetails(of: "Floss", "46a-new-details", days: "46b-new-details-days")
 
-        // The evening has the most habits, so it scrolls, and the top bar's title takes over from the stops.
+        // The evening has the most habits, so it scrolls: under the stops, which stay put, or with them at the accessibility
+        // sizes, where the top bar's title takes over from them.
         tab("Current Focus")
         for window in ["Morning", "Afternoon"] {
             tap(app.buttons["Finish Up \(window)"])
@@ -379,10 +380,16 @@ final class ScreensWalk: XCTestCase {
         let rows = app.buttons.matching(identifier: "focusRow")
         XCTAssertTrue(rows["Floss"].waitForExistence(timeout: 5), "the evening's habits")
         XCTAssertFalse(app.navigationBars.staticTexts["Evening"].isHittable, "the stops say it's the evening")
+        let stops = app.descendants(matching: .any).matching(identifier: "focusTop").firstMatch
+        let stopsPlace = stops.frame
         capture(
             "41a", "marks-focus-scrolled", from: rows["Drink water"], through: rows["Floss"],
-            above: app.buttons["Finish Up Evening"].frame.minY)
-        XCTAssertTrue(app.navigationBars.staticTexts["Evening"].exists, "the top bar says it's the evening")
+            under: isAccessibilitySize ? nil : stopsPlace.maxY, above: app.buttons["Finish Up Evening"].frame.minY)
+        if isAccessibilitySize {
+            XCTAssertTrue(app.navigationBars.staticTexts["Evening"].exists, "the top bar says it's the evening")
+        } else {
+            XCTAssertEqual(stops.frame, stopsPlace, "the stops stay put")
+        }
     }
 
     /// The skies of the other hours, on the screens that show the most of them.

@@ -83,8 +83,9 @@ private struct AppTabs: View {
     }
 
     var body: some View {
-        @Bindable var router = Router.shared
-        TabView(selection: $router.tab) {
+        let router = Router.shared
+        // The system sets the selection at a tap on the tab that's showing too.
+        TabView(selection: Binding(get: { router.tab }, set: router.tabTapped)) {
             Tab("All Habits", systemImage: "list.bullet.rectangle", value: AppTab.allHabits) {
                 HabitListView()
             }

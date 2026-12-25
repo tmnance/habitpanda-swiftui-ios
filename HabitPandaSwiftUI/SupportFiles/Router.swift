@@ -31,6 +31,17 @@ final class Router {
     var path = NavigationPath()
     /// What's open on the Current Focus tab: a habit's details, opened from its row.
     var focusPath = NavigationPath()
+    /// How many times All Habits was tapped while its tab was already showing. The grid goes back to its start at each.
+    private(set) var gridReturns = 0
+
+    /// A tab was tapped, the one that's showing included.
+    func tabTapped(_ tapped: AppTab) {
+        if tapped == tab {
+            if tapped == .allHabits { gridReturns += 1 }
+        } else {
+            tab = tapped
+        }
+    }
 
     /// Back to each tab's first screen, as after a habit is deleted, whichever tab showed it.
     func reset() {

@@ -20,14 +20,16 @@ import Testing
         #expect(field.picture == nil && field.isSuggesting && field.ask == nil && field.choices == nil)
         #expect(field.note?.words == "A picture is suggested from the name.")
         #expect(field.label == "Choose a picture")
-        #expect(field.note?.offersSuggestAgain != true && !field.isNoneChosen)
+        #expect(field.offer == nil && !field.isNoneChosen)
     }
 
     /// A saved habit's picture, or its having none, was chosen, so a new name leaves it.
     @Test(arguments: ["📖", nil])
     func aSavedHabitKeepsItsPictureThroughANewName(_ picture: String?) {
         var field = PictureField(name: "Read", picture: picture)
-        #expect(!field.isSuggesting && field.note?.offersSuggestAgain == true)
+        #expect(!field.isSuggesting)
+        // Nothing was suggested in this form, so there's no "again", and its own picture needs no other.
+        #expect(field.offer == (picture == nil ? .first : nil))
         #expect(
             field.note?.words == (picture == nil ? "No picture. Tap to choose one." : "Tap the picture to change it."))
         #expect(field.isNoneChosen == (picture == nil))
@@ -238,7 +240,7 @@ import Testing
         var field = PictureField(name: "Water the plants", picture: "🎸")
         field.placeTapped()
         #expect(field.choices == ["🎸", "🪴", "💧", "🌿"])
-        #expect(field.note?.offersSuggestAgain != true)
+        #expect(field.offer == nil)
         // Typing makes them out of date.
         _ = field.nameChanged(to: "Water the plant")
         #expect(field.choices == nil)
@@ -265,7 +267,8 @@ import Testing
         if let choice { field.choose(choice) } else { field.chooseNone() }
         #expect(field.picture == choice && !field.isSuggesting)
         #expect(field.choices == nil && field.ask == nil)
-        #expect(field.note?.offersSuggestAgain == true)
+        // The words found nothing and the choice came before the model's answer, so nothing was suggested yet.
+        #expect(field.offer == .first)
         #expect(field.isNoneChosen == (choice == nil))
 
         // Neither what was asked before nor a new name changes it.
@@ -274,6 +277,33 @@ import Testing
         field.left()
         #expect(field.picture == choice && field.ask == nil)
         #expect(field.saved(as: "Zorp read").picture == choice)
+    }
+
+    /// "Suggest Again" is only for a form that has suggested one.
+    @Test func theOfferSaysAgainOnlyAfterASuggestion() {
+        var new = PictureField()
+        type("Read ", into: &new)
+        #expect(new.picture == "📖" && new.offer == nil)
+        new.choose("🎸")
+        #expect(new.offer == .again)
+        new.startSuggesting()
+        new.chooseNone()
+        #expect(new.offer == .again)
+
+        var saved = PictureField(name: "Read", picture: nil)
+        #expect(saved.offer?.words == "Suggest One")
+        saved.startSuggesting()
+        #expect(saved.picture == "📖" && saved.offer == nil)
+        saved.chooseNone()
+        #expect(saved.offer?.words == "Suggest Again")
+
+        // One chosen over a saved habit's own can be handed to the name, though the saved one had no button.
+        var changed = PictureField(name: "Read", picture: "📖")
+        #expect(changed.offer == nil)
+        changed.choose("🎸")
+        #expect(changed.offer == .first)
+        changed.placeTapped()
+        #expect(changed.offer == nil, "the choices are in the line's place")
     }
 
     /// The button for any emoji opens the keyboard, which can type anything.
@@ -292,25 +322,25 @@ import Testing
 
     @Test func suggestAgainFollowsTheNameAgain() throws {
         var field = PictureField(name: "Read", picture: "🎸")
-        field.suggestAgain()
-        #expect(field.picture == "📖" && field.isSuggesting && field.note?.offersSuggestAgain != true)
+        field.startSuggesting()
+        #expect(field.picture == "📖" && field.isSuggesting && field.offer == nil)
         type(" the news ", into: &field, after: "Read")
         #expect(field.picture == "📰")
 
         // When the words don't know, the model is asked, and again each time.
         var unknown = PictureField(name: "Zorp", picture: "🎸")
-        unknown.suggestAgain()
+        unknown.startSuggesting()
         let first = try #require(unknown.ask)
         #expect(first.name == "Zorp" && unknown.picture == nil)
         unknown.answered(nil, to: first)
         unknown.choose("🎸")
-        unknown.suggestAgain()
+        unknown.startSuggesting()
         #expect(unknown.ask != nil && unknown.ask != first)
 
         // With no name there's nothing to suggest yet.
         var empty = PictureField()
         empty.choose("🎸")
-        empty.suggestAgain()
+        empty.startSuggesting()
         #expect(empty.picture == nil && empty.ask == nil)
         #expect(empty.note?.words == "A picture is suggested from the name.")
     }
@@ -326,7 +356,7 @@ import Testing
         var field = PictureField()
         let first = names(typing: ["🎸", "R", "Re", "Read "], into: &field)
         #expect(first == ["", "R", "Re", "Read "])
-        #expect(field.picture == "🎸" && !field.isSuggesting && field.note?.offersSuggestAgain == true)
+        #expect(field.picture == "🎸" && !field.isSuggesting && field.offer == .first)
 
         // Before a name that's there already, in a saved habit too, and pasted with one.
         var saved = PictureField(name: "Read", picture: "📖")

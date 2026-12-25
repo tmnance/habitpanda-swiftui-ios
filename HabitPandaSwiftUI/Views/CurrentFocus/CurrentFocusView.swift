@@ -10,7 +10,7 @@ import SwiftUI
 
 /// What's left to do in this part of the day, on the sky of the hour: the day's stops, with the time of day it's on; its
 /// habits in one card, each with its progress and the grid's ring, which checks it in; what's next, with the panda; and
-/// Finish Up, floating above the tab bar while the rest scrolls under it. A habit's name opens its details here, so Back
+/// Finish Up, floating above the tab bar. The stops and Finish Up stay put, and the rest scrolls under both. A habit's name opens its details here, so Back
 /// comes back.
 struct CurrentFocusView: View {
     @Environment(\.modelContext) private var modelContext
@@ -49,16 +49,24 @@ struct CurrentFocusView: View {
             }
             // What scrolls goes behind Finish Up and stays there: without this it shows again under the button, beside
             // the tab bar.
-            .clipShape(DownToFinishUp(reach: hasFinishUp ? Theme.buttonHeight(dynamicTypeSize) / 2 : nil))
+            // The stops are right on the sky, so the list is cut off where their room ends, on the tree line.
+            .clipShape(
+                UnderTheStops(
+                    isCutAtTop: topStays, reach: hasFinishUp ? Theme.buttonHeight(dynamicTypeSize) / 2 : nil)
+            )
+            .scrollEdgeEffectHidden(topStays, for: .top)
+            // A page that fits doesn't move at all.
+            .scrollBounceBehavior(.basedOnSize)
             // Without the room under the bars, which the container's size leaves out.
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 geometry.containerSize.height
             } action: { _, height in
                 visibleHeight = height
             }
-            .onScrollGeometryChange(for: Bool.self) { [topHeight, nameBottom] geometry in
+            .onScrollGeometryChange(for: Bool.self) { [topHeight, nameBottom, topStays] geometry in
                 // Not before the stops are measured, so they're there as the screen opens.
-                topHeight > 0 && geometry.contentOffset.y + geometry.contentInsets.top > nameBottom
+                !topStays && topHeight > 0
+                    && geometry.contentOffset.y + geometry.contentInsets.top > nameBottom
             } action: { _, isGone in
                 isTopGone = isGone
             }
@@ -69,6 +77,11 @@ struct CurrentFocusView: View {
                     room: focus.plan?.habits.isEmpty == false ? room : nil, visibleHeight: visibleHeight)
             )
             .safeAreaInset(edge: .bottom, spacing: 0) { finishUp }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if topStays, let plan = focus.plan {
+                    top(plan)
+                }
+            }
             .skyBackground(.currentFocus, horizon: hasTop ? horizon : nil, isOpen: isOpen)
             // The navigation title names the screen for VoiceOver; the title item draws it, once the stops aren't there
             // to.
@@ -149,13 +162,18 @@ extension CurrentFocusView {
         return !plan.stops.isEmpty || (dynamicTypeSize.isAccessibilitySize && plan.window != nil)
     }
 
+    /// Whether the top stays put, with the list under it. With no habits there's nothing to scroll.
+    private var topStays: Bool {
+        !habits.isEmpty && focus.plan != nil && FocusTop.stays(at: dynamicTypeSize)
+    }
+
     /// Whether the page has no card, so nothing stands on the sky's horizon.
     private var isOpen: Bool {
         habits.isEmpty || focus.plan?.habits.isEmpty == true
     }
 
-    /// Once the page has scrolled this far, the bar's own title takes the stops' place, so one of the two can always be
-    /// read.
+    /// Where the stops scroll with the page, how far it scrolls before the bar's own title takes their place, so one of
+    /// the two can always be read.
     private var nameBottom: CGFloat {
         FocusTop.nameBottom(height: topHeight, hasCount: focus.plan?.window != nil, countScale: countScale)
     }
@@ -171,7 +189,9 @@ extension CurrentFocusView {
                 .frame(minHeight: visibleHeight)
         } else if let plan = focus.plan {
             VStack(spacing: 0) {
-                top(plan)
+                if !topStays {
+                    top(plan)
+                }
                 if !plan.habits.isEmpty {
                     FocusList(
                         habits: plan.habits, canUndo: plan.canUndo, focus: focus, voiceOverHabit: $voiceOverHabit,
@@ -276,17 +296,20 @@ private struct Shown: ViewModifier {
     }
 }
 
-/// Everything from far above a view down to the middle of Finish Up, whose top edge is the view's foot, and past the
-/// view's sides. Without Finish Up, past its foot too, to the foot of the screen.
-nonisolated private struct DownToFinishUp: Shape {
+/// Everything from a view's top edge, where the stops' room ends, down to the middle of Finish Up, whose top edge is the
+/// view's foot, and past the view's sides. When the stops scroll with the page, from far above it. Without Finish Up,
+/// past its foot too, to the foot of the screen.
+nonisolated private struct UnderTheStops: Shape {
+    let isCutAtTop: Bool
     /// How far under the view's foot the middle of Finish Up is, or nil without the button.
     let reach: CGFloat?
 
     func path(in rect: CGRect) -> Path {
-        Path(
+        let above: CGFloat = isCutAtTop ? 0 : 400
+        return Path(
             CGRect(
-                x: rect.minX - 100, y: rect.minY - 400, width: rect.width + 200,
-                height: rect.height + 400 + (reach ?? 400)))
+                x: rect.minX - 100, y: rect.minY - above, width: rect.width + 200,
+                height: rect.height + above + (reach ?? 400)))
     }
 }
 

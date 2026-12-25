@@ -19,6 +19,19 @@ import Testing
         #expect(router.path == NavigationPath([habit]))
     }
 
+    /// Only a tap on All Habits while its tab shows takes the grid to its start: coming back from the other tab leaves it
+    /// where it was.
+    @Test func aTapOnTheTabThatShowsTakesTheGridToItsStart() {
+        let router = Router()
+        router.tabTapped(.allHabits)
+        #expect(router.gridReturns == 1)
+        router.tabTapped(.currentFocus)
+        router.tabTapped(.currentFocus)
+        #expect(router.tab == .currentFocus && router.gridReturns == 1)
+        router.tabTapped(.allHabits)
+        #expect(router.tab == .allHabits && router.gridReturns == 1)
+    }
+
     /// A habit deleted from details opened on Current Focus must not stay open there.
     @Test func resetClosesWhatsOpenOnBothTabs() {
         let habit = store.makeHabit()

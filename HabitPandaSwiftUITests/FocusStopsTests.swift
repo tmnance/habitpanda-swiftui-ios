@@ -182,9 +182,10 @@ import Testing
         #expect((0..<3).map(layout.nameTop) == [44, 46, 44])
     }
 
-    /// The bar's title shows once the page has scrolled past the name, so that has to be under the bar at the start, or the
-    /// title is drawn over the stops. Once every one is finished there's no count for the height to have in it.
-    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility5])
+    /// Where the stops scroll with the page, the bar's title shows once it has scrolled past the name, so that has to be
+    /// under the bar at the start, or the title is drawn over the stops. Once every one is finished there's no count for
+    /// the height to have in it.
+    @Test(arguments: DynamicTypeSize.allCases.filter { !FocusTop.stays(at: $0) })
     func theBarsTitleWaitsForTheStopsToScrollAway(size: DynamicTypeSize) {
         let scale = FocusMetrics(size).stopScale
         let isNamed = !size.isAccessibilitySize

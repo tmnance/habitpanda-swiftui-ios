@@ -28,8 +28,20 @@ nonisolated struct PictureField: Equatable {
             }
         }
 
-        /// Whether Suggest Again comes with it, which has the picture follow the name again.
-        var offersSuggestAgain: Bool { self == .chosen || self == .noneChosen }
+        /// Whether an `Offer` can come with it.
+        var canOffer: Bool { self == .chosen || self == .noneChosen }
+    }
+
+    /// The button after the line, which has the picture follow the name.
+    enum Offer {
+        case first, again
+
+        var words: String {
+            switch self {
+            case .first: "Suggest One"
+            case .again: "Suggest Again"
+            }
+        }
     }
 
     /// The emoji in the place, or nil while it's empty.
@@ -49,6 +61,10 @@ nonisolated struct PictureField: Equatable {
     /// The ones that fit it as well as each other.
     private var tied: [String] = []
     private var foundNothing = false
+    /// Whether a picture was suggested since the form opened, so another would be a second one.
+    private var hasSuggested = false
+    /// Whether the picture is the saved habit's own, with nothing done to it since the form opened.
+    private var isAsSaved = false
     private var askCount = 0
 
     /// A new habit's: empty, and following the name.
@@ -62,6 +78,7 @@ nonisolated struct PictureField: Equatable {
         self.name = name
         self.picture = picture
         isSuggesting = false
+        isAsSaved = true
     }
 
     // MARK: - What it says
@@ -77,6 +94,13 @@ nonisolated struct PictureField: Equatable {
             return foundNothing ? .nothingMatches : .willSuggest
         }
         return picture == nil ? .noneChosen : .chosen
+    }
+
+    /// The button after the line. There's none while the picture follows the name, or for the picture a saved habit came
+    /// with: a tap on that one offers others.
+    var offer: Offer? {
+        guard note?.canOffer == true, !(isAsSaved && picture != nil) else { return nil }
+        return hasSuggested ? .again : .first
     }
 
     /// What VoiceOver calls the place, with the picture as its value.
@@ -172,8 +196,9 @@ nonisolated struct PictureField: Equatable {
     }
 
     /// Has the picture follow the name again, starting with the name as it is.
-    mutating func suggestAgain() {
+    mutating func startSuggesting() {
         isSuggesting = true
+        isAsSaved = false
         choices = nil
         startOver()
         look()
@@ -184,6 +209,7 @@ nonisolated struct PictureField: Equatable {
         startOver()
         picture = emoji
         isSuggesting = false
+        isAsSaved = false
         choices = nil
     }
 
@@ -227,6 +253,7 @@ nonisolated struct PictureField: Equatable {
 
     private mutating func suggest(_ emoji: String) {
         picture = emoji
+        hasSuggested = true
         foundNothing = false
         if let choices, !choices.contains(emoji) {
             self.choices = choices.dropLast() + [emoji]

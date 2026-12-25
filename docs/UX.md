@@ -81,7 +81,7 @@ Four things the drawings didn't settle, confirmed by the owner on 2026-12-23.
 1. **A saved habit's picture counts as chosen by hand,** and so does its having none, since nothing kept with the habit says how it was chosen. That's why a new name never changes it.
 2. **A name's own emoji becomes its picture.** A name that starts with an emoji gives it up to the picture, with the space after it: once for the habits already on the phone, in a backup from before pictures as it's restored, and in the form as it's typed, where it counts as chosen by hand. A saved name that is nothing but emoji stays a name, since a habit has to have one.
 3. **Outside the app a habit is its picture, a space, and its name,** as in a notification's title. Inside, the picture is beside the name and never part of its words.
-4. **Editing a habit opens with suggesting off,** and Suggest Again under the field. A new habit's form opens with suggesting on.
+4. **Editing a habit opens with suggesting off,** and Suggest One under the field when it has no picture. A new habit's form opens with suggesting on.
 
 ### Left Open
 
@@ -128,6 +128,8 @@ All Habits ─┬─ Day options (sheet)                tap a past day, or a gra
 
 Current Focus ─┬─ Day options (sheet)
                └─ Habit details (pushed on this tab)
+
+A tap on All Habits while it shows ──► closes what's open over the grid. With nothing open, back to today and the first habit.
 
 A tapped reminder ──► Habit details on All Habits, from anywhere. A form being filled in stays open over it.
 ```
@@ -190,6 +192,7 @@ Its face is also beside the app's name on All Habits, and a mood's five marks ar
 * How many are left today (Q17) shows under the title, in the top bar, so it takes no room from the rows and stays while they scroll: "7 left today", then "All done today" at none. With no habits it isn't there. The iPhone limits how large text in the bar gets, and that's accepted here, since the rings show the same at full size.
 * With few habits the grid ends at the last one, and the sky shows below it.
 * The grid stops at its edges, on all four sides: at the first day, at today, with the room above the dates open, and at the last habit. A pull or a flick past one doesn't move it and nothing springs back, so nothing past the grid ever shows. Habits that all fit on the screen don't move up or down at all.
+* A tap on All Habits in the tab bar, while the grid shows, scrolls it back to where it starts: today, and the first habit. With a habit's page or Settings open, the tap closes that and the grid stays where it was. So does coming back from Current Focus.
 
 **Also holds:** the last 30 days, scrolling sideways; progress against the target (Q14); the habit's time windows; Reorder; Settings. Holding a habit's name opens its actions: Make Priority or Remove Priority, Day Off, Edit Habit, and Reminders.
 
@@ -287,7 +290,7 @@ One page, without tabs (Q13).
 
 **Arrangement:** chosen by the owner from five wireframes on 2026-12-15 (Grouped List).
 * The system's grouped list, with a card for each part below. Last 7 Days, Recent Days, By Month, and Reminders have a heading above their card.
-* The picture and the name are above the first card, on the sky. The name takes a second line when it needs one, so it ends before the sky's sun or moon at the right, and its time windows are under it. Once they scroll away, the top bar shows them, without the time windows.
+* The picture and the name are above the first card, on the sky. The name takes a second line when it needs one, so it ends before the sky's sun or moon at the right, and its time windows are under it. One that would take a third is set smaller, by as little as fits it in two, down to three quarters of its size. One too long even for that takes the lines it needs and is never cut short. At the accessibility sizes it keeps its size. Once they scroll away, the top bar shows them, without the time windows.
 * The panda looks over the top edge of today's card, at the right. The words beside it, the time windows or a name with none under it, wrap before they reach it. No other card or button on the page has one, though the choice said cards and buttons ("Left Open").
 * Recent Days is the grid's strip, with today at the right edge. At the default text size 7 whole days show, the ones the progress counts.
 * By Month was chosen from three drawings on 2026-12-20 (Month). The others, six months of small squares and a bar a week, were only to look at. Built.
@@ -380,7 +383,8 @@ Name and Target are enough to save. The rest have defaults and come after.
 | A picture is suggested | The picture | "Suggested from the name. Tap it to change." |
 | Nothing matches the name | Dashed | "No picture matches this name. Tap to choose one." |
 | The choices are open | As it was | The choices, in the line's place |
-| One was chosen by hand, or a saved habit has one | The picture | "Tap the picture to change it.", with Suggest Again |
+| A saved habit has one, untouched | The picture | "Tap the picture to change it." |
+| One was chosen by hand | The picture | "Tap the picture to change it.", with Suggest Again |
 | None was chosen by hand, or a saved habit has none | Dashed | "No picture. Tap to choose one.", with Suggest Again |
 
 *Suggesting* is on when a new habit's form opens, and off when a saved habit's does. While it's on:
@@ -401,9 +405,9 @@ Name and Target are enough to save. The rest have defaults and come after.
 * An emoji typed at the start of the name moves into the place at once, out of the name with any space after it, and counts as chosen by hand. It does so typed alone, too, before there's a name, and the form still says "Needs a name". It takes the place of one already there. Only the first one moves: a second right after it stays, and so does one further along. A saved name that's nothing but emoji keeps it until words are typed after it.
 * Any of these turns suggesting off, so what's typed next changes nothing.
 
-*Suggest Again* is after the line, or under it when the two don't fit side by side, and at least 44 × 44 to touch. It empties the place first, then looks up the name as it stands, and suggesting is on again, so the picture follows the name. The place is dashed until there's an answer, which the list of words gives at once. The line goes back to what the table says.
+*Suggest Again* says "Suggest One" until a picture has been suggested since the form opened, since there's no "again" before that. It is after the line, or under it when the two don't fit side by side, and at least 44 × 44 to touch. It empties the place first, then looks up the name as it stands, and suggesting is on again, so the picture follows the name. The place is dashed until there's an answer, which the list of words gives at once. The line goes back to what the table says.
 
-*Editing a saved habit,* a new name leaves its picture alone, or its having none, until Suggest Again is tapped or another is chosen. An emoji typed at the start of the name is a choice.
+*Editing a saved habit,* a new name leaves its picture alone, or its having none, until Suggest One is tapped or another is chosen. An emoji typed at the start of the name is a choice.
 
 The picture is part of the form like any field: changing it is a change that Cancel asks about, and a failed save keeps it.
 
@@ -456,7 +460,7 @@ Built.
 **Always shows:** which time window this is, and for which day; the habits left in it; a way to check each one in; Finish Up.
 
 **Arrangement:** chosen by the owner from three wireframes on 2026-12-15 (Rings), with its top chosen on 2026-12-23 (Three Stops).
-* The day's three stops are at the top of the page, on the sky, in place of a title in the top bar.
+* The day's three stops are at the top of the page, on the sky, in place of a title in the top bar. They stay there while the habits scroll under them. A page that fits on the screen doesn't move at all.
 * The habits are in one card, as on details. Each row has the picture and the name, with progress under it, and the grid's ring at the right edge, larger. The ring says what a tap does, as on the grid, and a tap does it. A habit never checked in has the grid's small "New" after its name.
 * A priority has its stars around its ring (Q51), in the owner's order with the rest. Wrapping up yesterday, yesterday's has the one faint star. Built.
 * Undo Last Finish is after the last habit.
@@ -477,7 +481,7 @@ Built.
 * **Each keeps its place.** With three, the first is at the left, the second in the middle, and the third at the right, whichever one you're in. Two are at the left and the right, and one is in the middle. With more than three, three show: the one you're in and the ones beside it.
 * **They aren't buttons.** Only Finish Up and its undo move the day.
 * **The sign is drawn** for a time of day whose emoji is the one Morning, Afternoon, or Evening came with. One with any other emoji shows that emoji, and its name is always the owner's.
-* **They scroll with the page.** Once the name of the one you're in has gone under the top bar, the bar shows it and the count in its place: "Afternoon", over "5 left". So one of the two can always be read.
+* **They stay put.** The habits scroll under them, cut off at the tree line, as the grid's are at the dates. At the accessibility sizes they'd leave the habits too little of the screen, so there they scroll with the page. Once the name of the one you're in has gone under the top bar, the bar shows it and the count in its place: "Afternoon", over "5 left". So one of the two can always be read.
 * **Wrapping up yesterday there are no stops,** since today hasn't started: only the title, "Yesterday", and "3 left".
 * **Once every time of day is finished,** every stop has its check, and none is larger. The top bar then says "Today".
 * With no habits there are none, and none on a day that has no times of day.
@@ -672,7 +676,7 @@ A swipe down or Cancel closes a form that wasn't changed. One that was asks "Dis
 
 1. Type the name in Add Habit. The picture comes at the end of a word that matches one, and follows the name as it grows. Nothing has to be tapped.
 2. For another, tap the picture, or its dashed place, and tap one of the few, or None. For any other, tap the last button there, and the emoji.
-3. To hand it back to the name, tap Suggest Again.
+3. To hand it back to the name, tap Suggest Again, or Suggest One.
 
 For a habit already there, open Edit Habit and start at 2.
 
@@ -756,7 +760,7 @@ Title case for titles, buttons, and menu items. Sentences for everything else, w
 | **Last 7 days** | The count held against the target | 7-Day Rolling Sum |
 | **Time of Day** | The windows, as a whole | Applicable Time Windows |
 | **Picture** | The emoji beside a habit's name. None is the choice to have none | Icon, emoji, image |
-| **Suggest Again** | The button that lets the name choose the picture | Reset, automatic |
+| **Suggest One**, **Suggest Again** | The button that lets the name choose the picture: "Again" once one was suggested in this form | Reset, automatic |
 | **New** | A habit never checked in | Not started, which is a day |
 | **Remove** | One check-in or reminder, with Undo | Delete, on the same thing |
 | **Delete** | A habit, or many check-ins, after asking. A backup copy, which is a file, with Undo | Confirm, Confirm Delete |
@@ -883,7 +887,7 @@ Rings, for Current Focus, passes all nine.
 
 | # | Check | Pass |
 | :---- | :---- | :---- |
-| 1 | Which time of day, and which day | In view at any scroll: in the stops, then in the top bar |
+| 1 | Which time of day, and which day | In view at any scroll: in the stops, and at the accessibility sizes then in the top bar |
 | 2 | Finish Up | In view at any scroll |
 | 3 | Taps | 1 to check in, 2 for a grade or mood, 5 for a window of four |
 | 4 | Progress against the target | On every row |

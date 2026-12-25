@@ -113,6 +113,7 @@ struct HabitListCheckInGridView: View {
                         .onChange(of: dynamicTypeSize) {
                             proxy.scrollTo("checkInGrid", anchor: .topTrailing)
                         }
+                        .modifier(GridReturner { proxy.scrollTo("checkInGrid", anchor: .topTrailing) })
                     }
                 }
                 .navigationDestination(for: Habit.self) { habit in
@@ -202,6 +203,27 @@ struct HabitListCheckInGridView: View {
 
     private func openDayOffset(of habit: Habit) -> Int? {
         grid.openDay.flatMap { $0.habit == habit ? $0.day.offset : nil }
+    }
+}
+
+/// Takes the grid back to its start, today and the first habit, at a tap on All Habits while the grid shows. With
+/// something open over the grid, that tap closes it and the grid stays where it was. Apart from the grid, so a tap
+/// doesn't draw it again.
+private struct GridReturner: ViewModifier {
+    @Environment(Router.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isShown = false
+    let scrollToStart: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            // On the next turn of the main thread: a tap that closes Settings brings the grid back before it's heard here.
+            .onAppear { Task { isShown = true } }
+            .onDisappear { isShown = false }
+            .onChange(of: router.gridReturns) {
+                guard isShown else { return }
+                withAnimation(reduceMotion ? nil : .default, scrollToStart)
+            }
     }
 }
 
