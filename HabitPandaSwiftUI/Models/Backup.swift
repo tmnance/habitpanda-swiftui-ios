@@ -6,6 +6,7 @@ private typealias HabitRow = Habit
 private typealias CheckInRow = CheckIn
 private typealias ReminderRow = Reminder
 private typealias TimeWindowRow = TimeWindow
+private typealias TargetRecordRow = TargetRecord
 
 /// Everything the store holds, as values: what a backup file is. A property has the name of the column it keeps, and
 /// `BackupTests` fails when a model gains a column that isn't here. A column added later is optional here, so an older
@@ -17,8 +18,11 @@ private typealias TimeWindowRow = TimeWindow
 /// Version 3 holds each habit's picture. In a version 2 file, from before habits had one, an emoji at the start of a name
 /// is what the owner put there for a picture, so it's read as one (`HabitPicture.lifted(from:)`), as the store's was when
 /// it migrated. A version 1 file kept instants instead of days, and isn't read.
+///
+/// Version 4 holds each habit's target history. A habit from an older file starts one with the target it has, as the
+/// store's habits did when it migrated.
 nonisolated struct Backup: Codable, Sendable, Equatable {
-    static let currentVersion = 3
+    static let currentVersion = 4
     private static let oldestVersion = 2
     private static let firstWithPictures = 3
 
@@ -56,6 +60,19 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
         var timeWindows: [Int]
         var reminders: [Reminder]
         var checkIns: [CheckIn]
+        /// Its target history, the earliest first, or nil in a file from before targets were kept.
+        var targetRecords: [TargetRecord]?
+    }
+
+    nonisolated struct TargetRecord: Codable, Sendable, Equatable {
+        var amount: Double?
+        var amountRule: String?
+        var applicableDaysOfWeekBitmask: Int32?
+        var checkInTypeRaw: String?
+        var dayRaw: String?
+        var frequencyPerWeek: Int32
+        var lowestCounting: String?
+        var unit: String?
     }
 
     nonisolated struct Reminder: Codable, Sendable, Equatable {
@@ -185,6 +202,7 @@ nonisolated extension Backup {
         for habit in backup.habits {
             guard habit.checkIns.allSatisfy({ $0.day != nil }),
                 habit.priorityDaysRaw?.allSatisfy({ Day(stored: $0) != nil }) ?? true,
+                habit.targetRecords?.compactMap(\.dayRaw).allSatisfy({ Day(stored: $0) != nil }) ?? true,
                 habit.picture.map({ HabitPicture.only(in: $0) == $0 }) ?? true
             else { throw Failure.notABackup }
         }
@@ -242,6 +260,9 @@ nonisolated extension Backup {
         let reminders = Dictionary(grouping: try context.fetch(FetchDescriptor<ReminderRow>())) {
             $0.habit.persistentModelID
         }
+        let targets = Dictionary(grouping: try context.fetch(FetchDescriptor<TargetRecordRow>())) {
+            $0.habit.persistentModelID
+        }
         let habits = try context.fetch(FetchDescriptor<HabitRow>()).map { row in
             Habit(
                 row,
@@ -249,7 +270,10 @@ nonisolated extension Backup {
                 reminders: (reminders[row.persistentModelID] ?? []).map(Reminder.init).sorted {
                     $0.sortKey < $1.sortKey
                 },
-                checkIns: (checkIns[row.persistentModelID] ?? []).map(CheckIn.init).sorted { $0.sortKey < $1.sortKey })
+                checkIns: (checkIns[row.persistentModelID] ?? []).map(CheckIn.init).sorted { $0.sortKey < $1.sortKey },
+                targetRecords: (targets[row.persistentModelID] ?? []).map(TargetRecord.init).sorted {
+                    $0.sortKey < $1.sortKey
+                })
         }
         return Backup(
             writtenAt: now, timeWindows: windows.map(\.values), habits: habits.sorted { $0.sortKey < $1.sortKey })
@@ -260,11 +284,13 @@ nonisolated extension Backup {
     func restore(into context: ModelContext) throws {
         // Every read before any delete, so a failed read leaves nothing half done in the context.
         let oldCheckIns = try context.fetch(FetchDescriptor<CheckInRow>())
+        let oldTargets = try context.fetch(FetchDescriptor<TargetRecordRow>())
         let oldReminders = try context.fetch(FetchDescriptor<ReminderRow>())
         let oldHabits = try context.fetch(FetchDescriptor<HabitRow>())
         let oldWindows = try context.fetch(FetchDescriptor<TimeWindowRow>())
-        // Check-ins first: a habit doesn't list them.
+        // Check-ins and targets first: a habit doesn't list them.
         for row in oldCheckIns { context.delete(row) }
+        for row in oldTargets { context.delete(row) }
         for row in oldReminders { context.delete(row) }
         for row in oldHabits { context.delete(row) }
         for row in oldWindows { context.delete(row) }
@@ -305,7 +331,8 @@ nonisolated extension Backup.TimeWindow {
 
 nonisolated extension Backup.Habit {
     fileprivate init(
-        _ row: HabitRow, timeWindows: [Int], reminders: [Backup.Reminder], checkIns: [Backup.CheckIn]
+        _ row: HabitRow, timeWindows: [Int], reminders: [Backup.Reminder], checkIns: [Backup.CheckIn],
+        targetRecords: [Backup.TargetRecord]
     ) {
         self.init(
             amount: row.amount, amountRule: row.amountRule,
@@ -313,7 +340,8 @@ nonisolated extension Backup.Habit {
             checkInTypeRaw: row.checkInTypeRaw, createdAt: row.createdAt, frequencyPerWeek: row.frequencyPerWeek,
             lowestCounting: row.lowestCounting, name: row.name, order: row.order, picture: row.picture,
             priorityDaysRaw: row.priorityDaysRaw, quickAmounts: row.quickAmounts, unit: row.unit, uuid: row.uuid,
-            valueMeanings: row.valueMeanings, timeWindows: timeWindows, reminders: reminders, checkIns: checkIns)
+            valueMeanings: row.valueMeanings, timeWindows: timeWindows, reminders: reminders, checkIns: checkIns,
+            targetRecords: targetRecords)
     }
 
     fileprivate var sortKey: (Int32, Date, String, String) { (order ?? 0, createdAt, uuid.uuidString, name) }
@@ -345,6 +373,37 @@ nonisolated extension Backup.Habit {
                     valueRaw: checkIn.valueRaw, uuid: checkIn.uuid))
             row.noteCheckIn(on: day)
         }
+        let records = targetRecords ?? []
+        for record in records { record.insert(into: context, habit: row) }
+        if records.isEmpty {
+            context.insert(TargetRecordRow(of: row, from: nil))
+        }
+    }
+}
+
+nonisolated extension Backup.TargetRecord {
+    fileprivate init(_ row: TargetRecordRow) {
+        self.init(
+            amount: row.amount, amountRule: row.amountRule,
+            applicableDaysOfWeekBitmask: row.applicableDaysOfWeekBitmask, checkInTypeRaw: row.checkInTypeRaw,
+            dayRaw: row.dayRaw, frequencyPerWeek: row.frequencyPerWeek, lowestCounting: row.lowestCounting,
+            unit: row.unit)
+    }
+
+    fileprivate var sortKey: String { dayRaw ?? Day.beforeAll }
+
+    fileprivate func insert(into context: ModelContext, habit: HabitRow) {
+        // Made with the target the habit has now, so every value is set.
+        let row = TargetRecordRow(of: habit, from: nil)
+        row.amount = amount
+        row.amountRule = amountRule
+        row.applicableDaysOfWeekBitmask = applicableDaysOfWeekBitmask
+        row.checkInTypeRaw = checkInTypeRaw
+        row.dayRaw = dayRaw
+        row.frequencyPerWeek = frequencyPerWeek
+        row.lowestCounting = lowestCounting
+        row.unit = unit
+        context.insert(row)
     }
 }
 

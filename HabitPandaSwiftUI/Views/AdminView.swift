@@ -405,6 +405,7 @@ extension AdminView {
         habitToSave.applicableDayIndexes = applicableDayIndexes
         habitToSave.checkInCooldownDays = Int32(checkInCooldownDays)
         habitToSave.checkInTypeRaw = checkInTypeRaw
+        modelContext.insert(TargetRecord(of: habitToSave, from: nil))
 
         return habitToSave
     }
@@ -443,12 +444,15 @@ extension AdminView {
         return reminderToSave
     }
 
-    // Deletes every habit, with its check-ins and reminders, in the context. The action that calls it saves. A habit
-    // doesn't list its check-ins, so they are deleted here; one by one, not by predicate, since the seeding that
-    // follows inserts check-ins in the same save.
+    // Deletes every habit, with its check-ins, target history, and reminders, in the context. The action that calls it
+    // saves. A habit doesn't list its check-ins or its targets, so they are deleted here; one by one, not by predicate,
+    // since the seeding that follows inserts both in the same save.
     private func removeAllHabits() throws {
         for checkIn in try modelContext.fetch(FetchDescriptor<CheckIn>()) {
             modelContext.delete(checkIn)
+        }
+        for target in try modelContext.fetch(FetchDescriptor<TargetRecord>()) {
+            modelContext.delete(target)
         }
         for habit in try Habit.getAll(context: modelContext) {
             modelContext.delete(habit)

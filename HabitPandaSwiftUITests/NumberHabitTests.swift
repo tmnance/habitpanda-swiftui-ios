@@ -265,7 +265,7 @@ import UserNotifications
         #expect(form.amountWords == "pages a week")
         #expect(form.quickAmountsWords == "10, 20.5")
 
-        let habit = try form.save(context: store.context)
+        let habit = try form.save(on: Day(2026, 3, 10), context: store.context)
 
         #expect(habit.checkInType == .number)
         #expect(habit.amount == 100)
@@ -282,7 +282,7 @@ import UserNotifications
         form.values.name = "Sleep"
         form.type = .number
         form.values.amount = "7.5"
-        let habit = try form.save(context: store.context)
+        let habit = try form.save(on: Day(2026, 3, 10), context: store.context)
         #expect(habit.amountRule == nil)
         #expect(habit.whatCounts.words == "7.5 or more")
         #expect(habit.unit == nil)

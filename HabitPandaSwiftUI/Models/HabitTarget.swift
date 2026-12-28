@@ -56,11 +56,23 @@ nonisolated struct HabitTarget: Hashable, Sendable {
     }
 }
 
-extension Habit {
-    /// Which of its check-ins count toward its target.
+/// The stored values a target is read from: those a habit has now, and those each `TargetRecord` keeps of it.
+nonisolated protocol TargetValues {
+    var amount: Double? { get }
+    var amountRule: String? { get }
+    var applicableDaysOfWeekBitmask: Int32? { get }
+    var checkInTypeRaw: String? { get }
+    var frequencyPerWeek: Int32 { get }
+    var lowestCounting: String? { get }
+    var unit: String? { get }
+}
+
+nonisolated extension TargetValues {
+    /// Which of the habit's check-ins count toward the target.
     var whatCounts: WhatCounts {
-        guard checkInType == .number else {
-            return WhatCounts(type: checkInType, lowest: lowestCounting)
+        let type = CheckInType.getFromRawValue(checkInTypeRaw)
+        guard type == .number else {
+            return WhatCounts(type: type, lowest: lowestCounting)
         }
         return WhatCounts(
             number: .init(amount: amount ?? 0, rule: AmountRule.stored(amountRule), unit: unit))
@@ -70,6 +82,21 @@ extension Habit {
         HabitTarget(whatCounts: whatCounts, timesAWeek: Int(frequencyPerWeek))
     }
 
+    /// The days of the week the target is for, with Sunday as 0. They aren't in `target`, which is what counts are held
+    /// against: a check-in on any day counts.
+    var targetDays: [Int] {
+        DayOfWeek.convertBitmaskToOffsets(Int(applicableDaysOfWeekBitmask ?? 0))
+    }
+
+    /// Whether both ask for the same, on the same days. When they don't, a habit's target has changed.
+    func asksTheSame(as other: some TargetValues) -> Bool {
+        target == other.target && targetDays == other.targetDays
+    }
+}
+
+extension TargetRecord: TargetValues {}
+
+extension Habit: TargetValues {
     /// Its quick amounts in their order, each once: a tile each in the day's options.
     var quickAmountList: [Double] {
         var seen: Set<Double> = []

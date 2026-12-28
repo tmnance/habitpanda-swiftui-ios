@@ -277,16 +277,21 @@ extension Habit {
         return checkIn
     }
 
-    /// Deletes the habit, with its check-ins and reminders, and closes the gap it leaves in the order. A habit
-    /// doesn't list its check-ins, so they are fetched and deleted here; its reminders go with it by cascade.
+    /// Deletes the habit, with its check-ins, target history, and reminders, and closes the gap it leaves in the order.
+    /// A habit doesn't list its check-ins or its targets, so they are fetched and deleted here; its reminders go with it
+    /// by cascade.
     static func delete(_ habit: Habit, context: ModelContext) throws {
         let habitID = habit.persistentModelID
         let checkIns = try context.fetch(
             FetchDescriptor<CheckIn>(predicate: #Predicate { $0.habit.persistentModelID == habitID }))
+        let targets = try TargetRecord.all(of: habit, context: context)
         let remaining = try context.fetch(FetchDescriptor(sortBy: inOrder))
             .filter { $0.persistentModelID != habitID }
         for checkIn in checkIns {
             context.delete(checkIn)
+        }
+        for target in targets {
+            context.delete(target)
         }
         context.delete(habit)
         for (order, habit) in remaining.enumerated() {

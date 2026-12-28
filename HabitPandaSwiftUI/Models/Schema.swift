@@ -3,9 +3,9 @@ import SwiftData
 
 // The store's models. The app uses them through the type names at the end of this file.
 //
-// The store is at version 8, and one at version 7, which the phone's was, moves up to it as it opens
+// The store is at version 9, and one at version 7 or 8, where the phone's has been, moves up to it as it opens
 // (`HabitPandaMigrationPlan`). The versions before 7 are gone, so a store at one of them fails to open, and the app
-// shows `StoreUnavailableView`. The next change to a model adds `SchemaV9` beside these and a stage from 8 to 9, and
+// shows `StoreUnavailableView`. The next change to a model adds `SchemaV10` beside these and a stage from 9 to 10, and
 // never changes a version a store on the phone has been at: the store is matched to it by its hashes.
 //
 // Each stored day is text, "2026-12-21" (`Day`), so it's the same day in every time zone. The column types (Int32,
@@ -122,6 +122,7 @@ enum SchemaV7: VersionedSchema {
     }
 }
 
+/// The version before a habit's targets were kept. A store is at it only until it opens in this build. Never change it.
 enum SchemaV8: VersionedSchema {
     static let versionIdentifier = Schema.Version(8, 0, 0)
     static var models: [any PersistentModel.Type] { [Habit.self, CheckIn.self, Reminder.self, TimeWindow.self] }
@@ -234,14 +235,166 @@ enum SchemaV8: VersionedSchema {
     }
 }
 
-/// Version 7 to version 8, which gives a habit its picture. The next version is added here, with its stage from 8.
+enum SchemaV9: VersionedSchema {
+    static let versionIdentifier = Schema.Version(9, 0, 0)
+    static var models: [any PersistentModel.Type] {
+        [Habit.self, CheckIn.self, Reminder.self, TimeWindow.self, TargetRecord.self]
+    }
+
+    @Model final class Habit {
+        var applicableDaysOfWeekBitmask: Int32? = 0
+        var checkInCooldownDays: Int32? = 0
+        var checkInTypeRaw: String?
+        var createdAt: Date
+        /// The day of the habit's earliest check-in, of any type, as `Day.stored` writes it: where its days start on
+        /// the grid. Kept by the check-in functions in `Habit.swift`, and read as `firstCheckInDay`.
+        var firstCheckInDayRaw: String?
+        var frequencyPerWeek: Int32 = 1
+        /// The lowest grade or mood that counts toward the target, as a check-in stores it, or nil when any does
+        /// (`WhatCounts`).
+        var lowestCounting: String?
+        var name: String
+        var order: Int32? = 0
+        /// The habit's picture, one emoji as typed, or nil for none, whether it was suggested or chosen. The name never
+        /// holds it: `nameWithPicture` puts the two together, for outside the app.
+        var picture: String?
+        /// A number habit's amount: what a day counts at, or what the week adds up to, by `amountRule`. Kept when the
+        /// habit's type changes, as `valueMeanings` is, in case it changes back.
+        var amount: Double?
+        /// How a number habit's amount counts, as `AmountRule` stores it: "orMore", "orFewer", or "weeklyTotal". Nil is
+        /// "orMore".
+        var amountRule: String?
+        /// The days the habit was one of that day's priorities, as `Day.stored` writes them, oldest first, or nil with
+        /// none. Every one is kept, since a past day shows it too. One column, read with the habit: there are few
+        /// habits, and at most one a day for each. Read as `priorityDays`.
+        var priorityDaysRaw: [String]?
+        /// A number habit's quick amounts, which the day's options show as tiles: up to four, in their order, or nil
+        /// with none.
+        var quickAmounts: [Double]?
+        /// What a number habit counts in, such as "pages", as typed, or nil without one.
+        var unit: String?
+        var uuid: UUID
+        /// What earns each grade or mood, in the owner's words, by the value as a check-in stores it. Only values that
+        /// have a line are in it. One column, so a grade habit and a mood habit need no columns of their own.
+        var valueMeanings: [String: String]?
+        @Relationship(deleteRule: .cascade, inverse: \SchemaV9.Reminder.habit) var reminders: [SchemaV9.Reminder]? = []
+        @Relationship(deleteRule: .nullify, inverse: \SchemaV9.TimeWindow.habits)
+        var timeWindows: [SchemaV9.TimeWindow]? = []
+
+        init(name: String, createdAt: Date = Date(), uuid: UUID = UUID()) {
+            self.name = name
+            self.createdAt = createdAt
+            self.uuid = uuid
+        }
+    }
+
+    @Model final class CheckIn {
+        // The grid's and Current Focus's day ranges, and a habit's single-row lookups, seek instead of scanning.
+        // SwiftData adds an index to an existing store only as it migrates, and to a new one as it's made. Never put
+        // an #Index inside #if: @Model drops it without a word.
+        #Index<CheckIn>([\.habit, \.dayRaw], [\.dayRaw])
+
+        var createdAt: Date
+        /// The check-in's day, as `Day.stored` writes it, "2026-12-21": the same day wherever the phone is. Text of
+        /// one width, so it sorts and compares by date. Read as `day`.
+        var dayRaw: String = ""
+        var typeRaw: String?
+        var uuid: UUID?
+        var valueRaw: String?
+        /// One way: a habit doesn't list its check-ins, so deleting a habit deletes them first (`Habit.delete`).
+        var habit: SchemaV9.Habit
+
+        init(
+            day: Day, createdAt: Date = Date(), habit: SchemaV9.Habit, typeRaw: String?, valueRaw: String?,
+            uuid: UUID? = UUID()
+        ) {
+            self.dayRaw = day.stored
+            self.createdAt = createdAt
+            self.habit = habit
+            self.typeRaw = typeRaw
+            self.valueRaw = valueRaw
+            self.uuid = uuid
+        }
+    }
+
+    @Model final class Reminder {
+        var createdAt: Date
+        var frequencyDaysRaw: Int32? = 0
+        var hour: Int32 = 0
+        var isEnabled: Bool = true
+        var minute: Int32 = 0
+        var uuid: UUID?
+        var habit: SchemaV9.Habit
+
+        init(habit: SchemaV9.Habit, createdAt: Date = Date(), uuid: UUID? = UUID()) {
+            self.habit = habit
+            self.createdAt = createdAt
+            self.uuid = uuid
+        }
+    }
+
+    @Model final class TimeWindow {
+        var applicableDaysOfWeekBitmask: Int32? = 0
+        var emoji: String
+        var name: String
+        var order: Int32? = 0
+        var uuid: UUID?
+        var habits: [SchemaV9.Habit]? = []
+
+        init(name: String, emoji: String, uuid: UUID? = UUID()) {
+            self.name = name
+            self.emoji = emoji
+            self.uuid = uuid
+        }
+    }
+
+    /// A habit's target from a day on, until its next record: one for each change, so a past week can be held against
+    /// the target it had. The values are the habit's own as they were, in columns of the same names, which say what
+    /// they hold: all that decides which check-ins count and how many are enough, and the days of the week it was for
+    /// (`TargetValues`).
+    @Model final class TargetRecord {
+        var amount: Double?
+        var amountRule: String?
+        /// No count reads it, since a check-in on any day counts, but a week can't be looked back on without it.
+        var applicableDaysOfWeekBitmask: Int32?
+        var checkInTypeRaw: String?
+        /// The day it starts from, as `Day.stored` writes it, or nil for as far back as the app knows: the first record
+        /// of a habit from before targets were kept. Read as `day`.
+        var dayRaw: String?
+        var frequencyPerWeek: Int32 = 1
+        var lowestCounting: String?
+        /// What the amounts are in. No count reads it, but 100 pages isn't the target that 100 minutes is.
+        var unit: String?
+        /// One way, as a check-in's is, so deleting a habit deletes its records first (`Habit.delete`).
+        var habit: SchemaV9.Habit
+
+        /// The habit's target as it stands, from `day` on.
+        init(of habit: SchemaV9.Habit, from day: Day?) {
+            self.amount = habit.amount
+            self.amountRule = habit.amountRule
+            self.applicableDaysOfWeekBitmask = habit.applicableDaysOfWeekBitmask
+            self.checkInTypeRaw = habit.checkInTypeRaw
+            self.dayRaw = day?.stored
+            self.frequencyPerWeek = habit.frequencyPerWeek
+            self.lowestCounting = habit.lowestCounting
+            self.unit = habit.unit
+            self.habit = habit
+        }
+    }
+}
+
+/// Version 7 to version 8, which gives a habit its picture, and 8 to 9, which keeps its targets. The next version is
+/// added here, with its stage from 9.
 enum HabitPandaMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV7.self, SchemaV8.self] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV7.self, SchemaV8.self, SchemaV9.self] }
     static var stages: [MigrationStage] {
         [
             .custom(
                 fromVersion: SchemaV7.self, toVersion: SchemaV8.self, willMigrate: nil,
-                didMigrate: { context in try liftPictures(context: context) })
+                didMigrate: { context in try liftPictures(context: context) }),
+            .custom(
+                fromVersion: SchemaV8.self, toVersion: SchemaV9.self, willMigrate: nil,
+                didMigrate: { context in try startTargetHistories(context: context) }),
         ]
     }
 
@@ -255,12 +408,22 @@ enum HabitPandaMigrationPlan: SchemaMigrationPlan {
         }
         try context.save()
     }
+
+    /// Before targets were kept, a habit held only its latest: that becomes its first record, for as far back as the app
+    /// knows. Saves once.
+    nonisolated static func startTargetHistories(context: ModelContext) throws {
+        for habit in try context.fetch(FetchDescriptor<SchemaV9.Habit>()) {
+            context.insert(SchemaV9.TargetRecord(of: habit, from: nil))
+        }
+        try context.save()
+    }
 }
 
-typealias Habit = SchemaV8.Habit
-typealias CheckIn = SchemaV8.CheckIn
-typealias Reminder = SchemaV8.Reminder
-typealias TimeWindow = SchemaV8.TimeWindow
+typealias Habit = SchemaV9.Habit
+typealias CheckIn = SchemaV9.CheckIn
+typealias Reminder = SchemaV9.Reminder
+typealias TimeWindow = SchemaV9.TimeWindow
+typealias TargetRecord = SchemaV9.TargetRecord
 
 extension ModelContainer {
     /// Where the store has always been: the Core Data container was named HabitPandaSwiftUI. SwiftData's default
@@ -270,7 +433,7 @@ extension ModelContainer {
     /// The one place the store opens. Autosave is off: each user action saves once, at its end
     /// (`ModelContext.saveAction`). `url` is for tests that open a store file; `isInMemory` for tests and previews.
     static func habitPanda(isInMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV8.self)
+        let schema = Schema(versionedSchema: SchemaV9.self)
         let configuration: ModelConfiguration
         if isInMemory {
             configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)

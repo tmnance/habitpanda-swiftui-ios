@@ -3,7 +3,7 @@ import SwiftData
 
 /// What the habit form holds while it's filled in, and the rules it follows: what's missing, the target each type
 /// allows, the notes under it, whether leaving would lose anything, and the save. The habit itself changes only in
-/// `save(context:)`, so closing the form leaves it as it was. A number habit's amounts are held as typed, in the
+/// `save(on:context:)`, so closing the form leaves it as it was. A number habit's amounts are held as typed, in the
 /// iPhone's language, and read when it's saved.
 struct HabitForm {
     struct Values: Equatable {
@@ -292,13 +292,16 @@ struct HabitForm {
 
     // MARK: - Saving
 
-    /// Saves the habit, a new one last in the order, in one save. The caller refreshes the reminders' notifications. A
-    /// save that fails leaves the form as it was, to try again.
+    /// Saves the habit, a new one last in the order, in one save. A new target is kept in its history from `today` on. The
+    /// caller refreshes the reminders' notifications. A save that fails leaves the form as it was, to try again.
     @discardableResult
-    func save(context: ModelContext) throws -> Habit {
+    func save(on today: Day, context: ModelContext) throws -> Habit {
         let (name, picture) = self.saved
         let saved: Habit
+        let targets: [TargetRecord]
         if let habit {
+            // Read before its target changes.
+            targets = try TargetRecord.started(for: habit, context: context)
             saved = habit
         } else {
             // Counted before it's inserted.
@@ -306,6 +309,7 @@ struct HabitForm {
             saved = Habit(name: name)
             saved.order = Int32(count)
             context.insert(saved)
+            targets = []
         }
         saved.name = name
         saved.picture = picture
@@ -323,6 +327,7 @@ struct HabitForm {
         saved.unit = savedUnit
         let quickAmounts = savedQuickAmounts
         saved.quickAmounts = quickAmounts.isEmpty ? nil : quickAmounts
+        saved.recordTarget(on: today, after: targets, context: context)
         try context.saveAction()
         return saved
     }

@@ -26,7 +26,7 @@ import Testing
                 .init(
                     applicableDaysOfWeekBitmask: nil, checkInCooldownDays: nil, checkInTypeRaw: nil,
                     createdAt: added - 86_400, frequencyPerWeek: 14, name: "Stretch", order: nil, uuid: ids[5],
-                    timeWindows: [], reminders: [], checkIns: []),
+                    timeWindows: [], reminders: [], checkIns: [], targetRecords: [.init(frequencyPerWeek: 14)]),
                 .init(
                     // A number habit's columns are kept when its type changes, so a grade habit can hold them.
                     amount: 7.5, amountRule: "orFewer",
@@ -54,6 +54,14 @@ import Testing
                         .init(
                             dayRaw: "2026-03-09", createdAt: added + 2, typeRaw: "number", uuid: nil,
                             valueRaw: "1234.5"),
+                    ],
+                    // None of them the target it has now.
+                    targetRecords: [
+                        .init(frequencyPerWeek: 2),
+                        .init(
+                            amount: 12.5, amountRule: "weeklyTotal", applicableDaysOfWeekBitmask: 62,
+                            checkInTypeRaw: "number", dayRaw: "2026-03-08", frequencyPerWeek: 6, lowestCounting: "🙂",
+                            unit: "min"),
                     ]),
             ])
     }()
@@ -66,11 +74,14 @@ import Testing
         let kept: [String: Any] = [
             "Habit": habit, "CheckIn": habit.checkIns[0], "Reminder": habit.reminders[0],
             "TimeWindow": Self.sample.timeWindows[0],
+            "TargetRecord": try #require(habit.targetRecords?[0]),
         ]
         // Set again from the habit's check-ins on the way in.
         let leftOut: [String: Set<String>] = ["Habit": ["firstCheckInDayRaw"]]
         // Held by where the row sits in the file: under its habit, or in the habit's list of time windows.
-        let byPlace: [String: Set<String>] = ["CheckIn": ["habit"], "Reminder": ["habit"], "TimeWindow": ["habits"]]
+        let byPlace: [String: Set<String>] = [
+            "CheckIn": ["habit"], "Reminder": ["habit"], "TimeWindow": ["habits"], "TargetRecord": ["habit"],
+        ]
         let entities = TestStore().container.schema.entities
         #expect(Set(entities.map(\.name)) == Set(kept.keys))
         for entity in entities {
@@ -109,6 +120,7 @@ import Testing
         #expect(try again.fetchCount(FetchDescriptor<CheckIn>()) == 4)
         #expect(try again.fetchCount(FetchDescriptor<Reminder>()) == 2)
         #expect(try again.fetchCount(FetchDescriptor<TimeWindow>()) == 2)
+        #expect(try again.fetchCount(FetchDescriptor<TargetRecord>()) == 3)
         // Each habit's days on the grid start at its earliest check-in again.
         let firstDays = try Habit.getAll(sortBy: [SortDescriptor(\.name)], context: again).map(\.firstCheckInDay)
         #expect(firstDays == [Day(2026, 3, 7), nil])
@@ -121,7 +133,7 @@ import Testing
         var habits = try #require(json["habits"] as? [[String: Any]])
         for name in [
             "amount", "amountRule", "lowestCounting", "picture", "priorityDaysRaw", "quickAmounts", "unit",
-            "valueMeanings",
+            "targetRecords", "valueMeanings",
         ] {
             #expect(habits[1].removeValue(forKey: name) != nil, "\(name) is in the file")
         }
@@ -136,6 +148,7 @@ import Testing
         expected.habits[1].picture = nil
         expected.habits[1].priorityDaysRaw = nil
         expected.habits[1].quickAmounts = nil
+        expected.habits[1].targetRecords = nil
         expected.habits[1].unit = nil
         expected.habits[1].valueMeanings = nil
         #expect(read.habits[1] == expected.habits[1])
@@ -163,6 +176,36 @@ import Testing
             let read = try Backup.decode(file(version: 3, name: "📖 Read", picture: picture))
             #expect(read.habits[1].picture == picture && read.habits[1].name == "📖 Read")
         }
+    }
+
+    /// In a store from then, a habit's target becomes its first record as the store migrates. So does one's in a file.
+    @Test func aHabitFromBeforeTargetsWereKeptStartsWithTheOneItHas() throws {
+        var older = Self.sample
+        older.version = 3
+        for index in older.habits.indices { older.habits[index].targetRecords = nil }
+        let file = try JSONEncoder().encode(older)
+        // No history is no key at all, as a file from then has it.
+        #expect(!String(decoding: file, as: UTF8.self).contains("targetRecords"))
+
+        let store = TestStore()
+        try Backup.decode(file).restore(into: store.context)
+
+        let habits = try Habit.getAll(context: store.context)
+        #expect(habits.count == 2)
+        for habit in habits {
+            let records = try TargetRecord.all(of: habit, context: store.context)
+            #expect(records.map(\.day) == [nil] && records.map(\.target) == [habit.target])
+        }
+        // Every column, so one the target doesn't read is kept too. Backed up again, it's in the file.
+        let again = try Backup.make(context: store.context, now: Self.sample.writtenAt)
+        #expect(again.version == 4)
+        #expect(
+            again.habits[1].targetRecords == [
+                .init(
+                    amount: 7.5, amountRule: "orFewer", applicableDaysOfWeekBitmask: 65,
+                    checkInTypeRaw: "letterGrade", dayRaw: nil, frequencyPerWeek: 3, lowestCounting: "B",
+                    unit: "pages, \"short\"")
+            ])
     }
 
     /// One edited by hand, say. A picture is one emoji or none.
@@ -265,7 +308,8 @@ import Testing
         #expect(throws: Backup.Failure.olderVersion) { try Backup.decode(Data(#"{"version":1}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":2}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":3}"#.utf8)) }
-        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":4}"#.utf8)) }
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":4}"#.utf8)) }
+        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":5}"#.utf8)) }
         // A habit in a time window the file doesn't have.
         var broken = Self.sample
         broken.habits[1].timeWindows = [2]
@@ -274,6 +318,10 @@ import Testing
         var notADay = Self.sample
         notADay.habits[1].checkIns[0].dayRaw = "March 8"
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONEncoder().encode(notADay)) }
+        // A target that starts on a day that isn't one.
+        var notAStart = Self.sample
+        notAStart.habits[1].targetRecords?[1].dayRaw = "March 8"
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONEncoder().encode(notAStart)) }
         var json = try #require(
             try JSONSerialization.jsonObject(with: JSONEncoder().encode(Self.sample)) as? [String: Any])
         var habits = try #require(json["habits"] as? [[String: Any]])

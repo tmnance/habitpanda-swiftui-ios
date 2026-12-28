@@ -144,7 +144,7 @@ struct HabitAddEditView: View {
     }
 
     private func save() throws {
-        try form.save(context: modelContext)
+        try form.save(on: Day(.now, calendar: .autoupdatingCurrent), context: modelContext)
         ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 }

@@ -133,6 +133,7 @@ extension ModelContainer {
             habit.checkInCooldownDays = Int32(cooldown)
             habit.timeWindows = windows.compactMap { $0 }
             context.insert(habit)
+            context.insert(TargetRecord(of: habit, from: nil))
             for offset in checkInDays {
                 checkIn(habit, on: day(offset))
             }

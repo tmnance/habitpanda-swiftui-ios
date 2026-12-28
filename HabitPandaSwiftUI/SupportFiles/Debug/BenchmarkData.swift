@@ -266,9 +266,10 @@
             }
 
             private static func replaceStore(with dataset: Dataset, context: ModelContext) throws {
-                // Check-ins and reminders go in bulk. The few habits and time windows go through the context, which
+                // Check-ins, targets, and reminders go in bulk. The few habits and time windows go through the context, which
                 // also empties the table that joins them.
                 try context.delete(model: CheckIn.self)
+                try context.delete(model: TargetRecord.self)
                 try context.delete(model: Reminder.self)
                 for habit in try Habit.getAll(context: context) {
                     context.delete(habit)
@@ -303,6 +304,7 @@
                         habit.unit = number.unit
                         habit.quickAmounts = number.quickAmounts
                     }
+                    context.insert(TargetRecord(of: habit, from: nil))
                     habit.priorityDaysRaw = spec.priorityDays.isEmpty ? nil : spec.priorityDays.map(\.stored)
                     habit.timeWindows = spec.timeWindowOrders.compactMap { timeWindowsByOrder[$0] }
                     for checkInSpec in spec.checkIns {

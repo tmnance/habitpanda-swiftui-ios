@@ -330,7 +330,7 @@ import Testing
         form.values.timeWindows = [morning]
         form.values.cooldownDays = 2
 
-        let saves = try store.saveCount { try form.save(context: store.context) }
+        let saves = try store.saveCount { try form.save(on: Day(2026, 3, 10), context: store.context) }
 
         #expect(saves == 1)
         let habits = try Habit.getAll(context: store.context)
@@ -349,7 +349,7 @@ import Testing
         form.values.name = "Meditate"
         _ = form.nameChanged(from: "")
         // Save tapped straight from the field.
-        let saves = try store.saveCount { try form.save(context: store.context) }
+        let saves = try store.saveCount { try form.save(on: Day(2026, 3, 10), context: store.context) }
         #expect(saves == 1)
         let habit = try #require(try Habit.getAll(context: store.context).first)
         #expect(habit.picture == "🧘" && habit.name == "Meditate")
@@ -359,21 +359,21 @@ import Testing
         rename.values.name = "Go for a run"
         _ = rename.nameChanged(from: "Meditate")
         rename.picture.left()
-        try rename.save(context: store.context)
+        try rename.save(on: Day(2026, 3, 10), context: store.context)
         #expect(habit.picture == "🧘" && habit.name == "Go for a run")
 
         // None is saved as none, and stays so.
         var none = HabitForm(habit: habit)
         none.picture.chooseNone()
         #expect(habit.picture == "🧘")
-        try none.save(context: store.context)
+        try none.save(on: Day(2026, 3, 10), context: store.context)
         #expect(habit.picture == nil)
-        try HabitForm(habit: habit).save(context: store.context)
+        try HabitForm(habit: habit).save(on: Day(2026, 3, 10), context: store.context)
         #expect(habit.picture == nil)
 
         var again = HabitForm(habit: habit)
         again.picture.startSuggesting()
-        try again.save(context: store.context)
+        try again.save(on: Day(2026, 3, 10), context: store.context)
         #expect(habit.picture == "🏃")
     }
 
@@ -382,7 +382,7 @@ import Testing
         var form = HabitForm()
         form.values.name = "📖 Read"
         #expect(form.missing == nil)
-        try form.save(context: store.context)
+        try form.save(on: Day(2026, 3, 10), context: store.context)
         let habit = try #require(try Habit.getAll(context: store.context).first)
         #expect(habit.name == "Read" && habit.picture == "📖")
         #expect(habit.nameWithPicture == "📖 Read")
@@ -390,9 +390,9 @@ import Testing
         // Over a picture that was there.
         var edit = HabitForm(habit: habit)
         edit.values.name = "🎸Read more "
-        try edit.save(context: store.context)
+        try edit.save(on: Day(2026, 3, 10), context: store.context)
         #expect(habit.name == "Read more" && habit.picture == "🎸")
-        try HabitForm(habit: habit).save(context: store.context)
+        try HabitForm(habit: habit).save(on: Day(2026, 3, 10), context: store.context)
         #expect(habit.name == "Read more" && habit.picture == "🎸")
 
         // An emoji alone is a picture with no name, and a saved name that's one already stays.
@@ -404,7 +404,7 @@ import Testing
         var saved = HabitForm(habit: habit)
         saved.target = 3
         #expect(saved.missing == nil)
-        try saved.save(context: store.context)
+        try saved.save(on: Day(2026, 3, 10), context: store.context)
         #expect(habit.name == "📖" && habit.picture == nil)
     }
 
@@ -442,7 +442,7 @@ import Testing
         #expect(form.meaningsWords == "2 lines")
         #expect(habit.lowestCounting == nil && habit.valueMeanings == nil)
 
-        try form.save(context: store.context)
+        try form.save(on: Day(2026, 3, 10), context: store.context)
 
         #expect(habit.whatCounts.words == "B or better")
         #expect(habit.valueMeanings == ["A": "On time", "B": "A little late"])
@@ -460,7 +460,7 @@ import Testing
         form.values[meaningOf: "🙂"] = ""
         #expect(form.isChanged)
 
-        try form.save(context: store.context)
+        try form.save(on: Day(2026, 3, 10), context: store.context)
 
         #expect(habit.lowestCounting == nil)
         #expect(habit.valueMeanings == nil)
@@ -481,7 +481,7 @@ import Testing
         #expect(!form.isChanged)
 
         form.type = .success
-        try form.save(context: store.context)
+        try form.save(on: Day(2026, 3, 10), context: store.context)
         #expect(habit.lowestCounting == nil)
         #expect(habit.valueMeanings == ["A": "On time"])
         #expect(!habit.hasMeanings)
@@ -496,7 +496,7 @@ import Testing
         #expect(habit.name == "Meditate")
         #expect(!store.context.hasChanges)
 
-        try form.save(context: store.context)
+        try form.save(on: Day(2026, 3, 10), context: store.context)
 
         #expect(habit.name == "Meditate twice")
         #expect(habit.frequencyPerWeek == 2)
@@ -511,7 +511,7 @@ import Testing
         form.values.name = "Meditate"
         try store.breakFile()
 
-        #expect(throws: (any Error).self) { try form.save(context: store.context) }
+        #expect(throws: (any Error).self) { try form.save(on: Day(2026, 3, 10), context: store.context) }
 
         #expect(!store.context.hasChanges)
         #expect(form.values.name == "Meditate")
