@@ -153,11 +153,33 @@ import Testing
         #expect(try plan(windows).whatsNext?.habits == "Evening's habit")
     }
 
-    @Test func whatsNextSaysSoWithNoHabitsAndAtTheDaysEnd() throws {
+    @Test func whatsNextSaysSoWithNoHabitsAndNothingAtTheDaysEnd() throws {
         let windows = makeDay(["Morning", "Afternoon", "Evening"], empty: ["Afternoon"])
         #expect(try plan(windows).whatsNext == .init(emoji: "🕐", title: "Afternoon is next."))
-        #expect(try plan(windows, finished: windows[1]).whatsNext == .init(title: "Finish Up ends the day."))
+        #expect(try plan(windows, finished: windows[1]).whatsNext == nil)
         #expect(try plan(windows, finished: windows[2]).whatsNext == nil)
+    }
+
+    /// Finish Up names the time of day it finishes. On the day's last it says that it ends the day, at every text size.
+    @Test func theButtonSaysWhatItDoes() throws {
+        let windows = makeDay(["Morning", "Evening"])
+        let morning = try plan(windows)
+        #expect(morning.finishWords() == "Finish Up Morning")
+        #expect(morning.finishWords(isShort: true) == "Finish Up")
+        let evening = try plan(windows, finished: windows[0])
+        #expect(evening.finishWords() == "End the Day")
+        #expect(evening.finishWords(isShort: true) == "End the Day")
+        #expect(try plan(windows, finished: windows[1]).finishWords() == nil)
+    }
+
+    /// Yesterday's never ends the day, even on one with no time of day after it.
+    @Test func yesterdaysButtonSaysSo() throws {
+        let windows = makeDay(["Morning"])
+        windows[0].applicableDayIndexes = [2]
+        let plan = try plan(windows, isYesterdayOpen: true)
+        #expect(plan.isForYesterday && plan.next == nil)
+        #expect(plan.finishWords() == "Finish Up Yesterday")
+        #expect(plan.finishWords(isShort: true) == "Finish Up")
     }
 
     @Test func afterYesterdayComesTodaysFirst() throws {
@@ -222,6 +244,28 @@ import Testing
             #expect(places.start(ofName: index, width: 40) == places.middles[index] - 20)
             let whole = places.rooms[index].upperBound - places.rooms[index].lowerBound
             #expect(places.start(ofName: index, width: whole) == places.rooms[index].lowerBound)
+        }
+    }
+
+    /// A finished stop's button has its disc, its name's room, and what a finger needs, apart from the next one's.
+    @Test(
+        arguments: [DynamicTypeSize.xSmall, .large, .xxxLarge, .accessibility1, .accessibility5],
+        [[CurrentFocusPlan.Stop.Standing.finished, .here, .ahead], [.finished, .finished, .finished], [.finished]])
+    func aFinishedStopIsLargeEnoughToTap(size: DynamicTypeSize, standings: [CurrentFocusPlan.Stop.Standing]) {
+        let layout = StopsLayout(
+            standings: standings, scale: FocusMetrics(size).stopScale, isNamed: !size.isAccessibilitySize)
+        for width: CGFloat in [375, 402, 440] {
+            // As low as the row can be: its discs alone.
+            let row = CGSize(width: width, height: 2 * layout.line)
+            let buttons = standings.indices.map { layout.button($0, in: row) }
+            for (index, button) in buttons.enumerated() {
+                #expect(button.width >= 44 && button.height >= 44)
+                #expect(button.minX >= 0 && button.maxX <= width)
+                #expect(button.contains(layout.disc(index, in: row)))
+            }
+            for (button, next) in zip(buttons, buttons.dropFirst()) {
+                #expect(button.maxX < next.minX)
+            }
         }
     }
 

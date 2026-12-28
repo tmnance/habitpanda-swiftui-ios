@@ -4,7 +4,7 @@ import Testing
 @testable import HabitPandaSwiftUI
 
 /// Finish Up's Undo puts back what was finished before. Wrapping up yesterday finishes its last window at once, so
-/// going back one window from there, as Undo Last Finish does, would skip past it. The day a window was finished on
+/// going back one window from there would skip past it. The day a window was finished on
 /// is the same day wherever the phone is read. The store reads and writes defaults of its own here, never the app's.
 struct MostRecentTimeWindowStoreTests {
     let suite = "MostRecentTimeWindowStoreTests.\(UUID())"

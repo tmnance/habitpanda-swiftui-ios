@@ -10,8 +10,8 @@ import SwiftUI
 
 /// What's left to do in this part of the day, on the sky of the hour: the day's stops, with the time of day it's on; its
 /// habits in one card, each with its progress and the grid's ring, which checks it in; what's next, with the panda; and
-/// Finish Up, floating above the tab bar. The stops and Finish Up stay put, and the rest scrolls under both. A habit's name opens its details here, so Back
-/// comes back.
+/// Finish Up, floating above the tab bar. The stops and Finish Up stay put, and the rest scrolls under both. A habit's
+/// name opens its details here, so Back comes back.
 struct CurrentFocusView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -29,6 +29,8 @@ struct CurrentFocusView: View {
     @TextScale(.footnote) private var countScale
     /// Whether the time of day's name has scrolled away under the top bar, with the signs over it.
     @State private var isTopGone = false
+    /// Where the stops are on the screen, for what a finger taps on them.
+    @State private var stopsPlace = StopsPlace()
     /// The page's height, and the room between the list and its foot, for the panda on a toast.
     @State private var room = FocusRoom()
     /// The habit VoiceOver is on, which it stays near when that habit leaves the list.
@@ -137,6 +139,12 @@ struct CurrentFocusView: View {
                 }
             }
         }
+        // In front of the top bar, and gone as soon as a habit's page is there, whose bar has Back.
+        .overlay {
+            if router.focusPath.isEmpty, hasTop, !isTopGone, let plan = focus.plan {
+                StopTaps(stops: plan.stops, place: stopsPlace) { focus.goBack(to: $0) }
+            }
+        }
     }
 
     private func load() {
@@ -193,17 +201,15 @@ extension CurrentFocusView {
                     top(plan)
                 }
                 if !plan.habits.isEmpty {
-                    FocusList(
-                        habits: plan.habits, canUndo: plan.canUndo, focus: focus, voiceOverHabit: $voiceOverHabit,
-                        room: $room)
+                    FocusList(habits: plan.habits, focus: focus, voiceOverHabit: $voiceOverHabit, room: $room)
                     Spacer(minLength: 16)
                 } else {
                     Spacer(minLength: 16)
                     message(plan)
                     Spacer(minLength: 16)
                 }
-                if let whatsNext = plan.whatsNext {
-                    WhatsNextView(whatsNext: whatsNext, grid: focus.grid)
+                if plan.window != nil {
+                    WhatsNextView(whatsNext: plan.whatsNext, grid: focus.grid)
                 }
             }
             .coordinateSpace(.named(FocusRoom.space))
@@ -219,7 +225,8 @@ extension CurrentFocusView {
                 stops: plan.stops, title: plan.window == nil ? nil : plan.title,
                 count: isYesterday ? CurrentFocusPlan.count(focus.left) : CurrentFocusPlan.countNow(focus.left),
                 spoken: isYesterday
-                    ? "\(plan.title), \(CurrentFocusPlan.count(focus.left))" : plan.spokenStops(left: focus.left)
+                    ? "\(plan.title), \(CurrentFocusPlan.count(focus.left))" : plan.spokenStops(left: focus.left),
+                place: stopsPlace, goBack: { focus.goBack(to: $0) }
             )
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
@@ -238,12 +245,7 @@ extension CurrentFocusView {
     @ViewBuilder private func message(_ plan: CurrentFocusPlan) -> some View {
         if let window = plan.window {
             FocusMessage(
-                title: plan.isForYesterday ? "Nothing Left Yesterday" : "Nothing Left This \(window.displayName)"
-            ) {
-                if plan.canUndo {
-                    UndoLastFinish(focus: focus)
-                }
-            }
+                title: plan.isForYesterday ? "Nothing Left Yesterday" : "Nothing Left This \(window.displayName)")
         } else {
             let left = focus.grid.report.leftToday
             FocusMessage(
@@ -251,31 +253,18 @@ extension CurrentFocusView {
                     ? "All Done Today" : left == 1 ? "1 Habit Is Left Today" : "\(left) Habits Are Left Today",
                 sentence: left == 0
                     ? "Every time of day is finished, and nothing is left."
-                    : "Every time of day is finished. What's left is on All Habits."
-            ) {
-                if left > 0 {
-                    Button {
-                        router.tab = .allHabits
-                    } label: {
-                        Text("All Habits")
-                            .frame(minWidth: 138)
-                    }
-                    .buttonStyle(.second)
-                }
-                if plan.canUndo {
-                    UndoLastFinish(focus: focus)
-                }
-            }
+                    : "Every time of day is finished. What's left is on All Habits.",
+                openAllHabits: left == 0 ? nil : { router.tab = .allHabits })
         }
     }
 
     private var hasFinishUp: Bool { !habits.isEmpty && focus.plan?.window != nil }
 
     @ViewBuilder private var finishUp: some View {
-        if !habits.isEmpty, let plan = focus.plan, let window = plan.window {
-            FinishUpButton(
-                name: "Finish Up \(plan.isForYesterday ? "Yesterday" : window.displayName)",
-                isNothingLeft: focus.left == 0, focus: focus)
+        if !habits.isEmpty, let plan = focus.plan, let name = plan.finishWords(),
+            let words = plan.finishWords(isShort: dynamicTypeSize.isAccessibilitySize)
+        {
+            FinishUpButton(name: name, words: words, isNothingLeft: focus.left == 0, focus: focus)
         }
     }
 }
@@ -319,6 +308,8 @@ private struct FocusToast: ViewModifier {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// How far the page is scrolled.
     @State private var scrolled: CGFloat = 0
+    /// Whether the toast that's up came with Finish Up under it.
+    @State private var cameOverFinishUp = false
 
     @Binding var toast: FancyToast?
     let hasFinishUp: Bool
@@ -333,11 +324,20 @@ private struct FocusToast: ViewModifier {
             } action: { _, scrolled in
                 self.scrolled = scrolled
             }
+            .onChange(of: toast) {
+                if toast != nil {
+                    cameOverFinishUp = hasFinishUp
+                }
+            }
             .toastView(toast: $toast, place: place)
     }
 
     private var place: ToastPlace {
-        guard hasFinishUp else { return .aboveTabBar }
+        guard hasFinishUp else {
+            return cameOverFinishUp
+                ? .whereFinishUpWas(height: Theme.buttonHeight(dynamicTypeSize) + FocusMetrics.roomUnderFinishUp)
+                : .aboveTabBar
+        }
         guard let room else { return .aboveFinishUp(room: .infinity) }
         // The last ring is a little above the list's end.
         let underRing = (FocusMetrics(dynamicTypeSize).row - GridMetrics(dynamicTypeSize).onCurrentFocus.disc) / 2
@@ -345,32 +345,26 @@ private struct FocusToast: ViewModifier {
     }
 }
 
-/// The habits left in the time of day shown, in one card with a line between them, and Undo Last Finish after the last.
+/// The habits left in the time of day shown, in one card with a line between them.
 private struct FocusList: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let habits: [Habit]
-    let canUndo: Bool
     let focus: CurrentFocusModel
     @AccessibilityFocusState.Binding var voiceOverHabit: PersistentIdentifier?
     @Binding var room: FocusRoom
 
     var body: some View {
-        VStack(spacing: 12) {
-            card
-                .onGeometryChange(for: FocusRoom.self) { card in
-                    let page = card.bounds(of: .named(FocusRoom.space)) ?? .zero
-                    return FocusRoom(page: page.height, underList: page.maxY - card.size.height)
-                } action: {
-                    room = $0
-                }
-            if canUndo {
-                UndoLastFinish(focus: focus)
+        card
+            .onGeometryChange(for: FocusRoom.self) { card in
+                let page = card.bounds(of: .named(FocusRoom.space)) ?? .zero
+                return FocusRoom(page: page.height, underList: page.maxY - card.size.height)
+            } action: {
+                room = $0
             }
-        }
-        // A done habit fades out, and what's under it moves up; with Reduce Motion, quickly and without a spring.
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .default, value: habits.map(\.persistentModelID))
+            // A done habit fades out, and what's under it moves up; with Reduce Motion, quickly and without a spring.
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .default, value: habits.map(\.persistentModelID))
     }
 
     private var card: some View {
@@ -406,21 +400,11 @@ private struct FocusList: View {
     }
 }
 
-/// Goes back one time of day, there once something is finished.
-private struct UndoLastFinish: View {
-    let focus: CurrentFocusModel
-
-    var body: some View {
-        Button("Undo Last Finish") { focus.undoLastFinish() }
-            .buttonStyle(.text)
-    }
-}
-
-/// What the screen says in the list's place, right on the sky.
-private struct FocusMessage<Buttons: View>: View {
+/// What the screen says in the list's place, right on the sky, with the way to All Habits when what's left is there.
+private struct FocusMessage: View {
     let title: String
     var sentence: String?
-    @ViewBuilder let buttons: Buttons
+    var openAllHabits: (() -> Void)?
 
     var body: some View {
         VStack(spacing: 14) {
@@ -432,7 +416,13 @@ private struct FocusMessage<Buttons: View>: View {
                     .font(.subheadline)
                     .foregroundStyle(.skySmallText)
             }
-            buttons
+            if let openAllHabits {
+                Button(action: openAllHabits) {
+                    Text("All Habits")
+                        .frame(minWidth: 138)
+                }
+                .buttonStyle(.second)
+            }
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 40)
@@ -440,8 +430,9 @@ private struct FocusMessage<Buttons: View>: View {
 }
 
 /// What Finish Up leads to, just above it: the next time of day, the habits due then, and the panda, standing on Finish
-/// Up's edge with an arm out toward them. It steps aside for a toast, which is over its place and may have the panda on
-/// it. At the accessibility sizes the words have the page's width, without it.
+/// Up's edge with an arm out toward them. On the day's last time of day the button says what it does, so the panda is
+/// there alone. It steps aside for a toast, which is over its place and may have the panda on it. At the accessibility
+/// sizes the words have the page's width, without it.
 private struct WhatsNextView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @TextScale(.subheadline) private var scale
@@ -449,15 +440,19 @@ private struct WhatsNextView: View {
     /// Two lines, so one alone is where the first of two would be.
     private static let twoLines: CGFloat = 38
 
-    let whatsNext: CurrentFocusPlan.WhatsNext
+    let whatsNext: CurrentFocusPlan.WhatsNext?
     let grid: HabitGridModel
 
     var body: some View {
         let isStacked = dynamicTypeSize.isAccessibilitySize
         HStack(alignment: .bottom, spacing: 16) {
-            words
-                .frame(maxWidth: .infinity, minHeight: Self.twoLines * scale, alignment: .topLeading)
-                .padding(.bottom, isStacked ? 12 : FocusMetrics.roomUnderNext)
+            if let whatsNext {
+                words(whatsNext)
+                    .frame(maxWidth: .infinity, minHeight: Self.twoLines * scale, alignment: .topLeading)
+                    .padding(.bottom, isStacked ? 12 : FocusMetrics.roomUnderNext)
+            } else {
+                Spacer(minLength: 0)
+            }
             if !isStacked {
                 StandingPanda(grid: grid)
             }
@@ -467,15 +462,13 @@ private struct WhatsNextView: View {
         .padding(.bottom, FocusMetrics.roomUnderPanda)
     }
 
-    private var words: some View {
+    private func words(_ whatsNext: CurrentFocusPlan.WhatsNext) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
-                if let emoji = whatsNext.emoji {
-                    TimeOfDaySign(emoji: emoji, size: 17 * scale)
-                        .foregroundStyle(.skySmallText)
-                        // Its middle a little above the words' line, as a letter's is.
-                        .alignmentGuide(.firstTextBaseline) { [scale] in $0[.bottom] - 3 * scale }
-                }
+                TimeOfDaySign(emoji: whatsNext.emoji, size: 17 * scale)
+                    .foregroundStyle(.skySmallText)
+                    // Its middle a little above the words' line, as a letter's is.
+                    .alignmentGuide(.firstTextBaseline) { [scale] in $0[.bottom] - 3 * scale }
                 Text(whatsNext.title)
                     .fontWeight(.semibold)
                     .foregroundStyle(.text)
@@ -503,11 +496,11 @@ struct StandingPanda: View {
     }
 }
 
-/// Finish Up names the time of day, or at the accessibility sizes says only "Finish Up". It's filled once nothing is left.
+/// Finish Up, which is End the Day on the day's last time of day. It's filled once nothing is left.
 private struct FinishUpButton: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
+    /// What VoiceOver says, whole at every text size, and what the button has room for.
     let name: String
+    let words: String
     let isNothingLeft: Bool
     let focus: CurrentFocusModel
 
@@ -523,14 +516,14 @@ private struct FinishUpButton: View {
         .compositingGroup()
         .shadow(color: Theme.finishUpShadow, radius: 10, y: 8)
         .padding(.horizontal, 16)
-        .padding(.bottom, 10)
+        .padding(.bottom, FocusMetrics.roomUnderFinishUp)
     }
 
     private var button: some View {
         Button {
             focus.finishUp()
         } label: {
-            Text(dynamicTypeSize.isAccessibilitySize ? "Finish Up" : name)
+            Text(words)
                 .frame(maxWidth: .infinity)
         }
     }

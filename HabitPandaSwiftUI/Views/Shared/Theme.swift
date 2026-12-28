@@ -212,7 +212,7 @@ struct OutlinedButtonStyle: ButtonStyle {
     }
 }
 
-/// A text button: Undo Last Finish, and Add Reminder. Its words in the tint, or in the delete color for a destructive
+/// A text button: Add Reminder, and Suggest One. Its words in the tint, or in the delete color for a destructive
 /// one, with a target at least 44 square.
 struct TextButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -485,7 +485,7 @@ private struct StylesPreview: View {
                 }
                 Button("Remove") {}.buttonStyle(.second).controlSize(.small)
                 Button("Finish Up Afternoon") {}.buttonStyle(.outlined)
-                Button("Undo Last Finish") {}.buttonStyle(.text)
+                Button("Add Reminder") {}.buttonStyle(.text)
                 Button("Delete 284 Check-Ins", role: .destructive) {}.buttonStyle(.main)
                 Button("Delete Habit", role: .destructive) {}.buttonStyle(.text)
                 Button("Save") {}.buttonStyle(.main).disabled(true)

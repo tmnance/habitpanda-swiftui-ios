@@ -101,11 +101,15 @@ private struct CheckRowToggleStyle: ToggleStyle {
 struct ChipFlow: Layout {
     static let spacing: CGFloat = 8
 
+    /// Whether it's only as wide as its longest line, and not as the room it has.
+    var isHugging = false
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? .infinity
         let frames = frames(in: width, subviews)
         return CGSize(
-            width: width.isFinite ? width : frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+            width: width.isFinite && !isHugging ? width : frames.map(\.maxX).max() ?? 0,
+            height: frames.map(\.maxY).max() ?? 0)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {

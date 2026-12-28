@@ -145,6 +145,18 @@ import UserNotifications
 
     // MARK: - The grid
 
+    /// Amounts with a decimal place can add up to a hair less than what the row shows: 10 of 0.1 is "1 of 1".
+    @Test func aTargetIsMetAsItsShown() {
+        let total = HabitTarget(
+            whatCounts: WhatCounts(number: .init(amount: 1, rule: .weeklyTotal, unit: "hours")), timesAWeek: 5)
+        let progress = Array(repeating: 0.1, count: 10).reduce(0, +)
+        #expect(progress < 1)
+        #expect(total.isMet(by: progress) && total.isMet(by: 1.5))
+        #expect(!total.isMet(by: 0.9))
+        let times = HabitTarget(whatCounts: WhatCounts(type: .success), timesAWeek: 5)
+        #expect(!times.isMet(by: 4) && times.isMet(by: 5) && times.isMet(by: 6))
+    }
+
     @Test func theGridShowsTheAmountAndCountsTheDaysThatReachIt() throws {
         let habit = try makeHabit()
         try record([6, 7.5, nil, 8, 6.5, 7, 7.5], for: habit)

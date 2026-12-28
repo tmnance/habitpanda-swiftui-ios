@@ -45,12 +45,14 @@ import Testing
         #expect(days.map(\.fill) == [.weekend, .plain, .shaded, .plain, .shaded, .plain, .weekend, .today])
     }
 
-    /// The heading and the number are the given calendar's day, whatever the time zone the tests run in.
+    /// The heading, the number, and what VoiceOver says are the given calendar's day, whatever the time zone the tests run
+    /// in.
     @Test func aDateIsTheCalendarsOwnDay() {
         var tokyo = Calendar(identifier: .gregorian)
         tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
         let days = GridDay.days(from: tokyo.day(2026, 3, 1), through: tokyo.day(2026, 3, 3), calendar: tokyo)
         #expect(days.map(\.heading) == ["Mar", "Mon", "Today"])
         #expect(days.map(\.number) == ["1", "2", "3"])
+        #expect(days.map(\.spoken) == ["Sunday, March 1", "Monday, March 2", "today"])
     }
 }

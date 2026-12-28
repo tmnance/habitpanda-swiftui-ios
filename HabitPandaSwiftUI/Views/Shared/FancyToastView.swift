@@ -9,9 +9,9 @@
 import SwiftUI
 
 /// A toast: a card in the color of what it shows, 16 from the screen's sides, with its mark on a circle, what happened
-/// in bold, what it happened to under it, and Undo, or Close for an error. After a check-in worth a cheer the panda
-/// stands on it. At the accessibility text sizes the words go under the mark and the button, so they have the card's
-/// width.
+/// in bold, what it happened to under it, and Undo, or Close for an error. A time of day that's cleared has its habits'
+/// marks between the two. After a check-in worth a cheer the panda stands on it. At the accessibility text sizes the
+/// words go under the mark and the button, so they have the card's width.
 struct FancyToastView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -100,6 +100,10 @@ struct FancyToastView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(toast.title)
                 .font(.body.bold())
+            if !toast.marks.isEmpty {
+                ToastMarks(marks: toast.marks)
+                    .padding(.vertical, 4)
+            }
             Text(toast.message)
                 .font(.subheadline)
         }
@@ -140,6 +144,29 @@ struct FancyToastView: View {
         case .dayOff: .onDayOffToast
         case .error: .onDelete
         }
+    }
+}
+
+/// The marks of a cleared time of day's habits, as their rows draw them, on as many lines as they need. They're on the
+/// card's color, since a done one's is the toast's own. They stop growing at the first accessibility size, as a badge does.
+private struct ToastMarks: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let marks: [ClearedStop.Mark]
+
+    var body: some View {
+        let metrics = GridMetrics(min(dynamicTypeSize, .accessibility1)).onToast
+        ChipFlow(isHugging: true) {
+            ForEach(marks) { mark in
+                HabitGridMark(
+                    cell: mark.cell, asToday: true, ring: mark.ring, isLowMood: mark.isLowMood, metrics: metrics)
+            }
+        }
+        .padding(6)
+        .background(.card, in: .rect(cornerRadius: metrics.disc / 2 + 6))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // How many met their target is said in words.
+        .accessibilityHidden(true)
     }
 }
 

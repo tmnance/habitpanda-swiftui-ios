@@ -18,6 +18,13 @@ final class HabitGridModel {
         var entersAmount = false
     }
 
+    /// A time of day an answer just finished, as the last one it was waiting for.
+    struct Clearing {
+        let stop: ClearedStop
+        /// Opens it again, for the message's Undo.
+        let reopen: () -> Void
+    }
+
     private(set) var report = GridReport.empty
     var openDay: OpenDay?
     var habitToEdit: Habit?
@@ -30,6 +37,9 @@ final class HabitGridModel {
     /// Called with the check-ins each time they're read, for a screen that builds more from them, as Current Focus
     /// does: `afterAdding` when a check-in or a day off was just added.
     @ObservationIgnored var didRead: ((_ checkIns: [CheckIn], _ afterAdding: Bool) -> Void)?
+    /// Asked right after that, on Current Focus: what the check-in or day off just added finished. The message says that in
+    /// place of the one habit's day, and its Undo takes both back.
+    @ObservationIgnored var didClear: (() -> Clearing?)?
 
     @ObservationIgnored private var habits: [Habit] = []
     @ObservationIgnored private var days: [GridDay] = []
@@ -248,13 +258,16 @@ final class HabitGridModel {
         if isPriorityDone {
             effect = PriorityEffect(kind: .done, habit: habit.persistentModelID, wait: wait)
         }
-        var toast = FancyToast.recorded(
-            type, value: value, counts: whatCounts.counts(type, value: value),
-            amount: type == .number ? habit.name(of: type, value: value) : nil, habit: habit.name, on: day.date,
-            today: today, calendar: calendar
-        ) { [weak self] in
-            self?.undo(added, of: habit, celebration, context: context)
+        let clearing = didClear?()
+        let undo: () -> Void = { [weak self] in
+            self?.undo(added, of: habit, celebration, reopen: clearing?.reopen, context: context)
         }
+        var toast =
+            clearing.map { FancyToast.cleared($0.stop, undo: undo) }
+            ?? .recorded(
+                type, value: value, counts: whatCounts.counts(type, value: value),
+                amount: type == .number ? habit.name(of: type, value: value) : nil, habit: habit.name, on: day.date,
+                today: today, calendar: calendar, undo: undo)
         toast.celebration = celebration
         self.toast = toast
     }
@@ -263,9 +276,11 @@ final class HabitGridModel {
     /// before they close.
     private var optionsClosing: TimeInterval { openDay == nil ? 0 : PriorityEffect.optionsClosing }
 
-    /// What the check-in set off goes with it, though its message may still be up. A later message stays.
+    /// What the check-in set off goes with it, though its message may still be up. A later message stays. A time of day it
+    /// finished opens again, once the check-in is out of the store.
     private func undo(
-        _ added: Habit.Added, of habit: Habit, _ celebration: Celebration?, context: ModelContext
+        _ added: Habit.Added, of habit: Habit, _ celebration: Celebration?, reopen: (() -> Void)?,
+        context: ModelContext
     ) {
         do {
             try habit.undo(added, context: context)
@@ -276,6 +291,7 @@ final class HabitGridModel {
         if let celebration, self.celebration?.id == celebration.id {
             toast = nil
         }
+        reopen?()
         finish(context: context)
     }
 

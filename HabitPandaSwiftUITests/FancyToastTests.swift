@@ -71,6 +71,29 @@ struct FancyToastTests {
         }
     }
 
+    /// A time of day that's cleared is in the done color with the check, whatever its last answer was, and says how many
+    /// targets are met. Going back to one is neutral.
+    @Test func aTimeOfDaysMessagesOfferUndo() throws {
+        let store = TestStore()
+        let habits = ["Read", "Stretch"].map { store.makeHabit(name: $0) }
+        habits[0].frequencyPerWeek = 1
+        store.makeCheckIn(for: habits[0], on: today, type: .success, value: nil)
+        try store.save()
+        let report = GridReport(
+            habits: habits, checkIns: try store.checkIns(of: habits[0]), firstDay: Day(2026, 3, 4), dayCount: 7)
+        let cleared = FancyToast.cleared(.init(name: "Morning", habits: habits, report: report, offset: 6)) {}
+        #expect(cleared.tone == .done && cleared.mark == .check)
+        #expect(cleared.title == "Morning Cleared" && cleared.message == "1 of 2 targets met")
+        #expect(cleared.marks.map(\.cell) == [.done(1), .beforeStart])
+        #expect(cleared.undo != nil && cleared.duration == 4.5)
+        #expect(ClearedStop(name: "", habits: [habits[0]], report: report, offset: 6).targets == "1 of 1 target met")
+
+        let back = FancyToast.wentBack(to: "Morning", left: 0) {}
+        #expect(back.tone == .missed && back.mark == .undo)
+        #expect(back.title == "Back to Morning" && back.message == "None left")
+        #expect(back.undo != nil && back.duration == 4.5)
+    }
+
     struct Failure: Error {}
 
     /// An error says what happened and that nothing was changed, and stays until it's closed.

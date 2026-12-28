@@ -34,6 +34,8 @@ struct FancyToast: Equatable {
     var title: String
     /// What it happened to, as a sentence: the habit and the day, for a check-in.
     var message: String
+    /// The marks of a time of day's habits, between the two, once the last of them has its answer.
+    var marks: [ClearedStop.Mark] = []
     /// How long it shows, in seconds. Zero shows it until it's closed, as an error is.
     var duration: Double = 4.5
     /// Shows an Undo button that runs this and closes the toast.
@@ -92,9 +94,17 @@ extension FancyToast {
         FancyToast(tone: .done, mark: .check, title: title, message: message, undo: undo)
     }
 
-    /// Something taken back by a button of its own, Undo Last Finish, rather than by a toast's Undo. Neutral.
-    static func undone(_ message: String) -> FancyToast {
-        FancyToast(tone: .missed, mark: .undo, title: "Undone", message: message)
+    /// A time of day finished by its last open habit's answer, in place of that answer's own message: "Afternoon Cleared",
+    /// its habits' marks, and how many are at their target.
+    static func cleared(_ stop: ClearedStop, undo: @escaping () -> Void) -> FancyToast {
+        FancyToast(
+            tone: .done, mark: .check, title: stop.title, message: stop.targets, marks: stop.marks, undo: undo)
+    }
+
+    /// Back to a finished time of day, from its stop on Current Focus, with how many habits are left in it. Neutral.
+    static func wentBack(to name: String, left: Int, undo: @escaping () -> Void) -> FancyToast {
+        FancyToast(
+            tone: .missed, mark: .undo, title: "Back to \(name)", message: CurrentFocusPlan.count(left), undo: undo)
     }
 
     /// A save that failed, and was rolled back. The toast says so in plain words, and the log keeps the error.

@@ -328,7 +328,7 @@ Every pair of roles the look puts together, with its ratio in light and in dark,
 | Its times of day, under it | Small text on the sky | 4.8 | 5.0 |
 | A heading between the cards | Text | 7.6 | 7.8 |
 
-The tests hold more than the table has: All Habits' title and a habit's name in larger text, a name on two lines, yesterday's title and count, Undo Last Finish in the tint, what Current Focus says in the list's place, and All Check-Ins' title, its months, and its words with no check-ins.
+The tests hold more than the table has: All Habits' title and a habit's name in larger text, a name on two lines, yesterday's title and count, what Current Focus says in the list's place, and All Check-Ins' title, its months, and its words with no check-ins.
 
 **The lines between the stops,** and the sign in what's next, are held at 3 to 1 by `FocusContrastTests`. The dots ahead are 4.46 in light and 3.81 in dark. The page drew them in the control border's color, where they were 2.8 and 2.0.
 
@@ -439,7 +439,7 @@ The page drew `.bar`, `.page`, `.count`, and the name over a day's options. The 
 | An amount on a past day's cell | Subheadline | Medium |
 | An amount on a tile or a button, with its unit under it | Title 3, with the unit in Caption 2 | Bold, with the unit in medium |
 | The unit beside the amount being typed | Title 3 | Regular, in the small text color |
-| A chip, None among the pictures, Remove, Undo Last Finish, and a tile's name | Subheadline | Semibold |
+| A chip, None among the pictures, Remove, and a tile's name | Subheadline | Semibold |
 | The count after a month's name on All Check-Ins, in the text color as the name is | Subheadline | Regular |
 | The line under a name: times of day, a reminder's days, progress on Current Focus, the date over a day's options | Subheadline | Regular |
 | What the count beside the chart is of, and what's next on Current Focus | Subheadline | Regular, with "Evening is next:" in semibold and the text color |
@@ -590,7 +590,8 @@ The time of day at the top is a line with three stops, in place of a title in th
 * **The signs** are a sun coming up, a sun, and a moon, drawn flat: 19 across, and 23 in the stop you're in. They're drawn for a time of day whose emoji is the one Morning, Afternoon, or Evening came with. Any other emoji is shown itself, in the sign's place.
 * **The outer two are centered 62 from the sides,** and the middle one in the middle. The page drew the afternoon, with one stop behind and one ahead. In the morning the first stop is the one marked, and in the evening the last, each in its own place. How many show with more or fewer than three times of day, while wrapping up yesterday, and once the day is finished is in `docs/UX.md`.
 * **As the text grows** the discs and signs grow with it, to twice their size at most, so three stay in one row. At the accessibility sizes the signs alone are in that row. The name of the stop you're in and its count are under them, across the page, 16 from the sides, and the other stops have no names.
-* **What's next** is above Finish Up, 32 from the left: its time of day's sign, 17 across, before "Evening is next:" in the text color, and the habits under it in the sky's small text color, as the sign is. It ends 64 above the panda's feet, clear of the trees on the hills, and more words go up from there. At the accessibility sizes it has the page's width, 16 from the sides, and no panda.
+* **A finished stop is a button,** and looks as it did before it was one: its check says that it's behind you. Pressed, it has a control's fill over its disc, 6 past it all around. What a finger can tap is in front of the top bar, which would take the taps on what's over it.
+* **What's next** is above Finish Up, 32 from the left: its time of day's sign, 17 across, before "Evening is next:" in the text color, and the habits under it in the sky's small text color, as the sign is. It ends 64 above the panda's feet, clear of the trees on the hills, and more words go up from there. At the accessibility sizes it has the page's width, 16 from the sides, and no panda. On the day's last time of day there are no words, and the panda is there alone.
 
 ### A Habit's Picture
 
@@ -628,10 +629,10 @@ The picture is at the start of the name's field, as a button as high as the fiel
 
 | Control | Drawn as |
 | :---- | :---- |
-| The main button: Check In, Add Habit, and Finish Up once nothing is left | A capsule filled with the main button's color, 50 high |
+| The main button: Check In, Add Habit, and Finish Up or End the Day once nothing is left | A capsule filled with the main button's color, 50 high |
 | The second button: Day Options, Change, Remove Check-In on details, Remove in the day's options, and All Habits once the day is finished | A capsule in the tinted button's fill, with its words in the tint |
-| Finish Up while habits are left | A capsule in the card's color with a control border, floating 10 above the tab bar with a shadow. The list ends at the button's middle, so nothing shows between it and the tab bar |
-| A text button: Undo Last Finish, Add Reminder, Suggest One, Suggest Again | The tint, in semibold, with a 44 high target |
+| Finish Up, or End the Day, while habits are left | A capsule in the card's color with a control border, floating 10 above the tab bar with a shadow. The list ends at the button's middle, so nothing shows between it and the tab bar |
+| A text button: Add Reminder, Suggest One, Suggest Again | The tint, in semibold, with a 44 high target |
 | Save, in a form's top bar | The system's round button, filled with the main button's color, with a check in the color of text on it |
 | The other top bar buttons, and the tab bar | The system's, with the tint on the selected tab. Current Focus's tab has a badge with how many are left there, in the main button's color, with the text on it |
 | A day's chip, and a time of day's, on the forms | A capsule 44 high: a control border when unchosen, filled with the main button's color when chosen. Seven days fit a line at the default text size, as circles, and take two at the largest standard size |
@@ -687,19 +688,21 @@ A blur here is the drawing's, in CSS. SwiftUI's shadow radius is half of it.
 
 A toast is a card in the color of what it shows (`docs/UX.md`). It's the message after a check-in, and everything else the app has to say.
 
-**Its place** is 16 from each side, as wide as a card, and centered, on every screen. It's 30 above the tab bar. On Current Focus it's 8 above Finish Up, which stays in reach, and below the words of what's next. In a sheet it's 16 above the foot, or above the keyboard while that's up. It's 60 high with two lines. It's never cut short to show today's column, and it covers what's behind it while it shows. In it, from the left: the mark, 12 in; the words, 10 after it; and Undo at the end.
+**Its place** is 16 from each side, as wide as a card, and centered, on every screen. It's 30 above the tab bar. On Current Focus it's 8 above Finish Up, which stays in reach, and below the words of what's next. As the day's last habit is answered the button goes, and the toast stays where it was, so Undo doesn't move from under a finger. In a sheet it's 16 above the foot, or above the keyboard while that's up. It's 60 high with two lines. It's never cut short to show today's column, and it covers what's behind it while it shows. In it, from the left: the mark, 12 in; the words, 10 after it; and Undo at the end.
 
 | After | Toast | Its mark |
 | :---- | :---- | :---- |
 | A check-in, a grade, a mood, or an amount | Check-in toast | The check, the letter, or the panda's face, gray for a mood too low to count. The face keeps its light colors in dark, where this toast is pale. An amount has the check |
 | A miss, or a removal | Miss toast | The cross |
 | A day off | Day off toast | The Zs |
-| Something else done: a backup, or Finish Up | Check-in toast | The check |
+| Something else done: a backup, Finish Up, or a time of day that's cleared | Check-in toast | The check |
 | Something else removed or deleted: a reminder, a backup copy, or several check-ins | Miss toast | The cross |
-| Undo Last Finish, which isn't a toast's Undo | Miss toast | An arrow turning back |
+| Going back to a finished time of day | Miss toast | An arrow turning back |
 | An error | Delete and error | A warning sign |
 
 The mark is on a circle of the toast's text color at 20 percent, 32 across, as today's ring is. Undo is bold and underlined, with a 44 high target; an error has Close in its place. At the accessibility text sizes the words go under the mark and Undo, so they have the toast's width.
+
+**A cleared time of day's toast** has its habits' marks between its two lines, drawn as today's are on Current Focus: a filled disc, a ring with part of the day's share, a face, a letter, a cross, or the Zs. They're on a strip in the card's color, since a done disc is the toast's own green, with the strip's corner around the end discs. A disc is 26 across, 8 from the next, with 6 of the strip around it and 4 above and below the strip. The strip is as wide as its marks, and goes on to another line when they don't fit. A ring there says nothing, since a tap on it does nothing. The marks grow as far as the first accessibility size.
 
 ### Celebrating a Check-In
 
@@ -769,6 +772,7 @@ In points. The first column is as drawn. The rest grow with the text: the text s
 | The same, beside a line of words | 24 | 31 | 62 |
 | Today's ring and disc | 32 | 41 | 72 |
 | The same, on Current Focus | 38 | 49 | 86 |
+| The same, in a cleared toast | 26 | 33 | As at the first accessibility size |
 | A dot | 5 | 6 | 10 |
 | A priority's middle star, across | 12 | 15 | 27 |
 | A habit's picture on the grid | 18 | 24 | 53 |
@@ -817,7 +821,7 @@ Everything here is built unless it says it isn't. These are the choices the page
 5. **The panda as the grid scrolls.** Here it goes with today's column as the days scroll sideways, and the dates rise over it as the habits scroll.
 6. **The panda over a button on a habit's page.** The choice said cards and buttons, and the page drew the first card alone, which is what's built. Over a button it would be 60 by 30.
 7. **A number habit's ring** with a unit longer than three letters, or none. It's built as "#".
-8. **Current Focus's stops** in the morning, in the evening, when wrapping up yesterday, and with times of day the owner has added, renamed, or removed. They're built as `docs/UX.md` says.
+8. **Current Focus's stops** in the morning, in the evening, when wrapping up yesterday, and with times of day the owner has added, renamed, or removed. They're built as `docs/UX.md` says. So is a finished stop as a button, which nothing but its check shows, and the marks on a cleared time of day's toast, which weren't drawn.
 9. **The larger text sizes.** None of the new look was drawn at them, so every size past the default is worked out from the drawn one, and so is what moves at the accessibility sizes: the picture above the name, the stops without their names, and the pandas that step aside.
 10. **The screens that weren't drawn:** All Check-Ins, Settings, Backup, Reorder, a reminder's form, By Month, and a day's options with tiles. They have the new colors, the title style, and the marks. All Check-Ins has the sky as well, and the others have the page's color, but for By Month, which is a card on a habit's page.
 11. **"Suggest Again"** was decided after the page, and wasn't drawn. It's built as "In the Form" says.

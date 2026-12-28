@@ -138,6 +138,20 @@ struct GridMetrics: Hashable {
         return metrics
     }
 
+    /// The marks' sizes in a row on a toast, where today's disc is 26 at the default text size. A ring there says nothing,
+    /// since a tap on it does nothing.
+    var onToast: GridMetrics {
+        let share: CGFloat = 26 / 32
+        var metrics = self
+        metrics.disc = (disc * share).rounded()
+        metrics.ringLine = metrics.disc / 10
+        metrics.mark = (mark * share).rounded()
+        metrics.face = (face * share).rounded()
+        metrics.cellWidth = (cellWidth * share).rounded()
+        metrics.ringSpeaks = false
+        return metrics
+    }
+
     /// How much larger the sparks are than drawn at the default text size: they grow with the ring.
     var sparkScale: CGFloat { disc / 32 * sparkShare }
 

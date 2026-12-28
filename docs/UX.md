@@ -89,7 +89,7 @@ The drawings didn't say these either, and the owner hasn't been asked. Each is f
 
 * **The sky:** the hours it changes at, and which screens have it: the grid, Current Focus, a habit's page, and All Check-Ins, but not Settings, Backup, or a sheet.
 * **All Habits:** what a number habit's ring says, and that a habit with some of its day's share isn't counted as left. The New tag and the count on Current Focus's tab were in every drawing, and are built, though no question asked about them.
-* **Current Focus:** that "Now" is the time of day the walk is at, not the clock's; the stops with more or fewer than three times of day, while wrapping up yesterday, and once the day is finished; how many of the next habits are named; and that the toast stays above Finish Up.
+* **Current Focus:** that "Now" is the time of day the walk is at, not the clock's; the stops with more or fewer than three times of day, while wrapping up yesterday, and once the day is finished; how many of the next habits are named; that the toast stays above Finish Up; and the small rules of a time of day that finishes itself, under "A Time of Day That's Cleared".
 * **Outside the app:** that the check-ins exported as CSV have the picture before the name, so a name there reads as it did before.
 * **The form:** which few pictures are offered, what Save does with a last word that hasn't been looked up, when a picture that no longer fits goes away, what an answer does when it comes while the choices are open, and the line under the field once None is chosen.
 * **The celebration:** which check-ins have one, how long each piece stays, and what's left of it with Reduce Motion.
@@ -145,7 +145,7 @@ Each screen also follows "Rules for Every Screen" below, which hold the touch ta
 **The sky** is behind four screens: All Habits, Current Focus, a habit's page, and All Check-Ins. It's the sky of the hour, over far peaks. Settings and Backup have the page's plain color, as a sheet does.
 * It's morning from 5 AM, afternoon from noon, and evening from 6 PM until 5 AM, by the iPhone's clock where it is.
 * Only the background follows the hour. No mark, button, count, or word changes with it, and nothing is said by the sky alone. VoiceOver skips it.
-* It isn't Current Focus's time of day, which the owner moves by hand: finish the afternoon at 3 PM, and the sky is still the afternoon's.
+* It isn't Current Focus's time of day, which moves as the habits are answered or by hand: finish the afternoon at 3 PM, and the sky is still the afternoon's.
 * While a screen is up, one sky fades into the next as its hour comes. After time away, or a change to the iPhone's clock or time zone, the right one is there at once.
 * It stays still while a screen scrolls over it. The screen for data the app can't open has the page's plain color too.
 * The grid, or the first card, stands on its horizon. With neither, as with no habits, the land fades into mist there.
@@ -463,10 +463,10 @@ Built.
 * The day's three stops are at the top of the page, on the sky, in place of a title in the top bar. They stay there while the habits scroll under them. A page that fits on the screen doesn't move at all.
 * The habits are in one card, as on details. Each row has the picture and the name, with progress under it, and the grid's ring at the right edge, larger. The ring says what a tap does, as on the grid, and a tap does it. A habit never checked in has the grid's small "New" after its name.
 * A priority has its stars around its ring (Q51), in the owner's order with the rest. Wrapping up yesterday, yesterday's has the one faint star. Built.
-* Undo Last Finish is after the last habit.
 * What's next is under that, with the panda beside it.
 * The count on the tab is how many habits are left in the time of day the walk is at, yesterday's while that's being wrapped up. It's right before the screen is opened, and after a check-in anywhere.
-* Finish Up names the time of day ("Finish Up Morning") and stays above the tab bar while the rest scrolls under it. What scrolls goes behind the button and doesn't show again below it. It's filled once nothing is left.
+* Finish Up names the time of day ("Finish Up Morning") and stays above the tab bar while the rest scrolls under it. What scrolls goes behind the button and doesn't show again below it. It's filled once nothing is left. It's there to leave a time of day with habits still open: one whose last habit is answered here finishes itself.
+* On the day's last time of day the button says what it does, "End the Day" (the owner, 2026-12-26).
 * Built. A habit's name opens its details on this tab, so Back comes back, and a hold on its row opens the grid's day options (the same sheet). Wrapping up yesterday, the title is "Yesterday", with "3 left" under it, and Finish Up says "Finish Up Yesterday".
 
 **The stops** are the times of day that today has, in their order, with a line from each to the next.
@@ -477,9 +477,9 @@ Built.
 | The one you're in | Its sign, larger and filled, over its name as the page's title, and "Now, 5 left", or "Now, none left" |
 | Still to come | Its sign, in an outline, and its name. The line before it is dotted |
 
-* **"Now" is where the walk is,** the one after the last finished, not where the clock is. Finish Up moves it on, and Undo, or Undo Last Finish, moves it back. Finishing the morning at 9 AM makes it the afternoon's.
+* **"Now" is where the walk is,** the one after the last finished, not where the clock is. The last habit's answer moves it on, or Finish Up does, and Undo, or a tap on a finished stop, moves it back. Finishing the morning at 9 AM makes it the afternoon's.
 * **Each keeps its place.** With three, the first is at the left, the second in the middle, and the third at the right, whichever one you're in. Two are at the left and the right, and one is in the middle. With more than three, three show: the one you're in and the ones beside it.
-* **They aren't buttons.** Only Finish Up and its undo move the day.
+* **A finished one is a button** (the owner, 2026-12-26). A tap makes its time of day now again, at any time later that day, over what's left in it, and says so: "Back to Morning", over "2 left" or "None left", with Undo. It can be touched across the room its name has, and from its sign to the foot of its name. The one you're in and those ahead aren't buttons: only finishing moves the day on. With more than three times of day, only those that show can be tapped, and going back brings the one before into view.
 * **The sign is drawn** for a time of day whose emoji is the one Morning, Afternoon, or Evening came with. One with any other emoji shows that emoji, and its name is always the owner's.
 * **They stay put.** The habits scroll under them, cut off at the tree line, as the grid's are at the dates. At the accessibility sizes they'd leave the habits too little of the screen, so there they scroll with the page. Once the name of the one you're in has gone under the top bar, the bar shows it and the count in its place: "Afternoon", over "5 left". So one of the two can always be read.
 * **Wrapping up yesterday there are no stops,** since today hasn't started: only the title, "Yesterday", and "3 left".
@@ -488,19 +488,34 @@ Built.
 
 **What's next** says where Finish Up goes, above it: "Evening is next:", over the habits that are due then and aren't already in the list above, in the owner's order.
 * Two are named, "Read before bed and Journal". With more, the rest are a number: "Read before bed, Journal, and 2 more". Words that need another line grow upward, so they stay clear of the trees on the hills.
-* With none, it's "Evening is next." On the day's last, it's "Finish Up ends the day." Wrapping up yesterday, it's today's first time of day.
+* With none, it's "Evening is next." On the day's last there are no words, since the button says what it does, and the panda is there alone. Wrapping up yesterday, it's today's first time of day.
 * It's at the bottom of the page, just above Finish Up, when the list is short. When it's long, it comes after the list and scrolls with it.
 * The panda beside it steps aside while a toast shows, since the toast is over its place. It fades out and its room is kept, so nothing moves.
 * Once every time of day is finished, or with no habits at all, neither the words nor the panda is there.
 
-**Also holds:** progress against the target on each row (Q14), without the habit's times of day (Q27). Tapping a habit's name opens its details. Undo Last Finish, once something is finished today.
+#### A Time of Day That's Cleared
+
+When the last open habit gets its answer here, a check-in, a miss, or a day off, its time of day finishes itself: the stop gets its check, and the next one is now, with nothing to tap (the owner, 2026-12-26). The day's last ends the day, as End the Day does. Built.
+
+* **The message says so,** in place of the check-in's own: "Afternoon Cleared", a mark for each of that time of day's habits, and how many met their target, "2 of 3 targets met", with Undo.
+* **The marks** are today's, drawn as the rows draw them, in the owner's order: every habit due in that time of day, those answered earlier or on another screen among them, and those with no time of day, which are due in each. So there can be more marks than there were habits in the list.
+* **A target is met** when the row's own progress reaches it: 5 of 5 in the last 7 days, not today's answer alone.
+* **Undo takes back that last answer,** which opens the time of day again with the habit in it.
+* **The habit still stays its second,** with its mark, before the list changes. Finish Up, tapped in that second, only moves on at once.
+* **It's celebrated as its last check-in is,** when that one counts. When the save or the read after it fails, nothing is finished, and the message is the error's.
+* **An answer given elsewhere doesn't finish it,** on the grid, on a habit's page, or in a notification, where nobody would see it said. Current Focus then says that nothing is left, over Finish Up.
+* **A time of day with nothing left isn't passed over.** When the next one has no open habit, it says so, over Finish Up.
+* **Gone back to,** it says that nothing is left too, and it isn't finished again by itself until a habit in it is answered again.
+* **Yesterday isn't cleared:** its last answer goes on to today, as before, and its message is the check-in's.
+
+**Also holds:** progress against the target on each row (Q14), without the habit's times of day (Q27). Tapping a habit's name opens its details.
 
 **States**
 
 | State | What it says |
 | :---- | :---- |
 | Habits left | The stops, the habits, in the owner's order, and what's next |
-| Nothing left in this window | "Nothing Left This Morning", in the list's place, with "Now, none left" in the stops. Where Finish Up goes is under it, in what's next's own place: "Afternoon is next:", or, for the day's last, "Finish Up ends the day." |
+| Nothing left in this window | "Nothing Left This Morning", in the list's place, with "Now, none left" in the stops. Where Finish Up goes is under it, in what's next's own place: "Afternoon is next:". It's there when its last habit was answered on another screen, when none is due, and after going back to one that was cleared |
 | Wrapping up yesterday | That these are yesterday's. A check-in here goes to yesterday, and its toast says so |
 | Every window finished | That the day is finished, and either that everything is done or how many habits are left, with a button to All Habits (Q28): "2 Habits Are Left Today", over "Every time of day is finished. What's left is on All Habits.", or "All Done Today" |
 | No habits at all | The same as the empty grid: "No Habits Yet", with Add Habit, and nothing explaining what will show here |
@@ -508,9 +523,9 @@ Built.
 
 **Each type:** plain and pass or fail habits check in with one tap, and a pass or fail habit's tap is a pass. Grade and mood habits open their values, and a number habit its quick amounts or its field. Missed and Day Off are in the day's options, reached by holding the row or from details. A habit with only some of its day's share leaves the list too, as now: the rest of it is on the grid.
 
-**Large text:** at the standard sizes the ring stays beside the name, which wraps. At the accessibility sizes it's at the end of the picture's line, and the name has the row's width under it. There the stops' signs stay in one row, and only the one you're in has its name: it and the count go under the signs, across the page. Wrapping up yesterday, "Yesterday" and its count are there too, since the top bar's text stops growing. Each habit's picture is above its name, and its New under it. What's next has the page's width, without the panda, and the button says only "Finish Up".
+**Large text:** at the standard sizes the ring stays beside the name, which wraps. At the accessibility sizes it's at the end of the picture's line, and the name has the row's width under it. There the stops' signs stay in one row, and only the one you're in has its name: it and the count go under the signs, across the page. Wrapping up yesterday, "Yesterday" and its count are there too, since the top bar's text stops growing. Each habit's picture is above its name, and its New under it. A finished stop is a button there too, as large as its sign. What's next has the page's width, without the panda, and the button says only "Finish Up", or "End the Day". The marks in a cleared message grow no further than the first of the accessibility sizes, so a row of them fits.
 
-**VoiceOver:** the stops are one heading: "Afternoon, now, 5 left. Morning is finished. Evening is next." Each row is one stop: name, "New" for a habit never checked in, progress, "not checked in", or "checked in, 1 of 2" with some of the day's share, and "priority" when it's one. What the ring says is its hint, as on the grid. Check In is its main action, with Day Options and Details as the others.
+**VoiceOver:** the stops are one heading: "Afternoon, now, 5 left. Morning is finished. Evening is next." After it, each finished one is a button: "Morning, Finished", with "Goes back to this time of day" as its hint. The cleared message is read without its marks: "Afternoon Cleared, 2 of 3 targets met". Each row is one stop: name, "New" for a habit never checked in, progress, "not checked in", or "checked in, 1 of 2" with some of the day's share, and "priority" when it's one. What the ring says is its hint, as on the grid. Check In is its main action, with Day Options and Details as the others.
 
 ### Settings
 
@@ -559,7 +574,8 @@ Taps are counted from the tab's first screen. Typing, scrolling, and setting a t
 | 5 | Undo what was just done | Anywhere | 1, but not after a check-in from Current Focus or details | **1** |
 | 5 | Take back today's check-in, a habit aiming at 7 a week or fewer | Grid | 2, with a hold and Remove | **1** |
 | 6 | See progress against the target | Grid | 1 | **0** |
-| | Finish a window of 4 plain habits | Current Focus | 9 | **5** |
+| | Finish a window of 4 plain habits | Current Focus | 9 | **4** |
+| | Go back to a finished one | Current Focus | 1 for each | **1** |
 | 7 | Add a habit with a name only | Grid | 2 | **2** |
 | 8 | Add a reminder for the habit's own days | Grid | 5 | **3** |
 | 8 | Change a reminder's time | Grid | 4 | **3** |
@@ -577,7 +593,7 @@ Taps are counted from the tab's first screen. Typing, scrolling, and setting a t
 
 1. Tap today's cell on the grid, or Check In on Current Focus or details.
 2. The check-in is saved and shows at once. A toast names the habit and the day, with Undo. One that counts is celebrated, with sparks, the week's badge, and the panda cheering on the toast ("The Celebration").
-3. On Current Focus the row shows its mark for about a second, then leaves the list. Until it does, another tap on it does nothing, so a quick second tap can't check in the habit that takes its place. Undo brings it back to its place. Built: its name fades while it waits, and the week's badge beside its progress doesn't. When it was the last of yesterday's habits, all of yesterday waits with it before Current Focus moves on to today; when it was the last of a window today, the window then says nothing is left, and Finish Up moves on. With VoiceOver, the focus goes to the habit that takes its place.
+3. On Current Focus the row shows its mark for about a second, then leaves the list. Until it does, another tap on it does nothing, so a quick second tap can't check in the habit that takes its place. Undo brings it back to its place. Built: its name fades while it waits, and the week's badge beside its progress doesn't. When it was the last of yesterday's habits, all of yesterday waits with it before Current Focus moves on to today; when it was the last of a window today, the window finishes itself, and its message says so ("A Time of Day That's Cleared"). With VoiceOver, the focus goes to the habit that takes its place.
 
 Tapping a plain habit again takes its check-in back, with Undo, when it aims at 7 a week or fewer, since a day is done or not. One aiming higher adds another check-in, since it can be done more than once a day. Built. Tapping a pass or fail habit that already has today's answer opens the day's options, to change it (Q21, as now).
 
@@ -665,8 +681,9 @@ Built.
 ### 11. Walk Through the Day
 
 1. Current Focus opens on the window after the last one finished, or on yesterday if habits were left open there. Yesterday is over once today has a check-in or a day off, from anywhere: someone who has started today isn't asked about yesterday. Built.
-2. Check in each habit.
-3. Finish Up moves to the next window: its stop gets a check, and the next one is now. It never asks, even with habits left, and its toast offers Undo. Undo Last Finish goes back one at any time later that day, and its message says where you are now: "Back to Morning.", or "Back to yesterday."
+2. Check in each habit. The last one's answer finishes the window: its stop gets a check, the next one is now, and the message says that it's cleared, with Undo. Built.
+3. Finish Up leaves a window with habits still open. It never asks, and its toast offers Undo. On the day's last window it's End the Day.
+4. A tap on a finished stop goes back to it at any time later that day, and its message says where you are now, "Back to Morning", with Undo.
 
 ### 12. Change a Form and Back Out
 
@@ -696,9 +713,9 @@ They hold for any theme. Sizes are in points on the owner's screen, 402 × 874.
 
 ### Toasts, Undo, and Confirmations
 
-1. **Every check-in, day off, miss, and swipe or tap that deletes** says what it did and offers Undo, from any screen. So does Finish Up.
+1. **Every check-in, day off, miss, and swipe or tap that deletes** says what it did and offers Undo, from any screen. So do Finish Up, and a tap on a finished stop.
 2. **What asks first, and has no Undo:** deleting a habit, deleting several check-ins, and restoring a backup. The question says what will be lost, with numbers, and the button names the action.
-3. **A toast shows just above the tab bar,** for 4.5 seconds, or until it's tapped. It's as wide as a card, 16 from each side, and centered, on every screen. It's 30 above the tab bar. On Current Focus it's 8 above Finish Up, which stays in reach, and in a form's sheet it's 16 above the foot, or above the keyboard while that's up. On All Habits it covers part of today's column while it shows, so a habit under it takes a scroll, or a tap that closes it, first (chosen by the owner on 2026-12-23, for one place everywhere). With VoiceOver on, one with Undo stays until it's closed. Built.
+3. **A toast shows just above the tab bar,** for 4.5 seconds, or until it's tapped. It's as wide as a card, 16 from each side, and centered, on every screen. It's 30 above the tab bar. On Current Focus it's 8 above Finish Up, which stays in reach, and stays there as the day's last answer takes the button away. In a form's sheet it's 16 above the foot, or above the keyboard while that's up. On All Habits it covers part of today's column while it shows, so a habit under it takes a scroll, or a tap that closes it, first (chosen by the owner on 2026-12-23, for one place everywhere). With VoiceOver on, one with Undo stays until it's closed. Built.
 4. **A toast is a card** (chosen by the owner from two wireframes on 2026-12-17, Card): the mark that was recorded, as the grid draws it; what happened, in bold; the habit and the day under it; and Undo. It takes the color of what it shows, a check-in's for a check-in, so it stands out from the screen behind it (the owner's note). The colors are in `docs/THEME-GUIDELINES.md`, where a miss's is neutral, so it doesn't scold. A mood's mark is the panda's face, gray when the mood is too low to count. Built, on every screen: "Checked In", "B", "Great", "Missed", "Day Off", or "Removed", over "Meditate, today", "yesterday", or "Dec 12".
 5. **An error stays until it's closed,** says what happened in plain words, and that nothing was changed. Built: "Couldn't Save" with "Nothing was changed. Try again.", and "Couldn't Load" when a screen keeps what it showed. When the read after a save fails, it says "Your change was saved. What's shown may be out of date."
 
@@ -713,7 +730,7 @@ A check-in that adds to the habit's last 7 days is celebrated, wherever it was m
 | **The panda** | Standing on the toast, cheering | On the toast's top edge, toward the right, clear of today's column on the grid. On Current Focus it's where the panda beside what's next stood, unless the list goes on under the toast | As long as the toast. Closing it or Undo takes both away |
 
 1. **What's celebrated:** a check-in that counts, on today or any other of the last 7 days, past the target too, and each one of a habit done several times a day.
-2. **What isn't, and has the toast alone:** a miss, a day off, a grade or mood too low to count, a day's amount that doesn't reach its target, a new answer that adds nothing to the week, a day older than the last 7, anything removed or undone, a check-in whose save, or the read after it, failed, yesterday's last check-in on today's row of Current Focus, and Finish Up.
+2. **What isn't, and has the toast alone:** a miss, a day off, a grade or mood too low to count, a day's amount that doesn't reach its target, a new answer that adds nothing to the week, a day older than the last 7, anything removed or undone, a check-in whose save, or the read after it, failed, yesterday's last check-in on today's row of Current Focus, and Finish Up. A cleared time of day has what its last check-in has.
 3. **One made in the day's options** waits 0.3 seconds for the sheet to close, and its toast waits with it, so all of it is seen.
 4. **The next check-in takes over at once.** Its toast, badge, and panda take the last one's place, and nothing has to finish first.
 5. **A priority** has its own stars in place of the sparks. The badge and the panda are the same.
@@ -806,7 +823,7 @@ Settled on 2026-12-23. All of it is built. The colors, type, sky, and art are in
 5. A mood's marks are the panda's faces, and one too low to count is gray (Q23). Built.
 6. A habit can have a picture beside its name: on the grid, Current Focus, its own page, a day's options, Reorder Habits, and in notifications. A name that starts with an emoji gives it to the picture. Built.
 7. The habit form suggests a picture as the name is typed, at the start of the name's field, with a few to choose from, None, any emoji, and Suggest Again. Built.
-8. Current Focus starts with the day's three stops, and says what's next above Finish Up, with the panda beside it, which steps aside for a toast. Built.
+8. Current Focus starts with the day's three stops, and says what's next above Finish Up, with the panda beside it, which steps aside for a toast. A time of day finishes itself with its last answer, and a tap on a finished stop goes back to it. Built.
 9. A habit's page has its picture beside its name, and the panda looks over today's card. Built.
 10. A habit never checked in has a small "New" after its name, and Current Focus's tab has a count of what's left there. Built.
 11. A toast is one width and centered on every screen, and on All Habits covers part of today's column. Built.
@@ -888,11 +905,11 @@ Rings, for Current Focus, passes all nine.
 | # | Check | Pass |
 | :---- | :---- | :---- |
 | 1 | Which time of day, and which day | In view at any scroll: in the stops, and at the accessibility sizes then in the top bar |
-| 2 | Finish Up | In view at any scroll |
-| 3 | Taps | 1 to check in, 2 for a grade or mood, 5 for a window of four |
+| 2 | Finish Up, or End the Day | In view at any scroll |
+| 3 | Taps | 1 to check in, 2 for a grade or mood, 4 for a window of four |
 | 4 | Progress against the target | On every row |
 | 5 | A row | The name opens details, and a hold opens the day's options |
-| 6 | Undo Last Finish | There once something is finished |
+| 6 | The way back to a finished time of day | A tap on its stop, there once it's finished |
 | 7 | Every state | Says what's true, yesterday's included |
 | 8 | The largest text | Names larger than details, and nothing cut |
 | 9 | Touch | Every control at least 44 × 44, and 8 apart |

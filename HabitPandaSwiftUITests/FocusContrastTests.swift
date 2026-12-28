@@ -62,8 +62,6 @@ import Testing
     /// of habits.
     static func others(width: CGFloat, height: CGFloat) -> [Drawn] {
         let next = height - 141 - FocusMetrics.roomUnderPanda - FocusMetrics.roomUnderNext
-        // Undo Last Finish follows the list, so it can be anywhere from under one row to above what's next.
-        let undo = barBottom + 40 + 64 + 12...next - 74
         let message = barBottom + 40 + 100...height - 83 - 100
         let middle = width / 2
         return [
@@ -78,7 +76,6 @@ import Testing
             Drawn(
                 name: "What's due then", color: .skySmallText, floor: 4.5, x: 32...width - 140, y: next - 38...next,
                 isClear: true),
-            Drawn(name: "Undo Last Finish", color: .accent, floor: 4.5, x: middle - 60...middle + 60, y: undo),
             Drawn(name: "A message", color: .text, floor: 4.5, x: 40...width - 40, y: message),
             Drawn(name: "The sentence under it", color: .skySmallText, floor: 4.5, x: 40...width - 40, y: message),
         ]

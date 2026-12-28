@@ -24,8 +24,10 @@ struct HabitListCheckInGridView: View {
 
     private let days: [GridDay]
 
-    init(startDate: Date, endDate: Date) {
-        days = GridDay.days(from: startDate, through: endDate, calendar: .current)
+    /// `startDate` and `endDate` are the starts of the first day and of today in `calendar`, the phone's where it is. In
+    /// another one they'd be other days, west of it the ones before.
+    init(startDate: Date, endDate: Date, calendar: Calendar = .current) {
+        days = GridDay.days(from: startDate, through: endDate, calendar: calendar)
     }
 
     var body: some View {

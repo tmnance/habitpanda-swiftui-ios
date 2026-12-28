@@ -3,7 +3,7 @@ import Testing
 
 @testable import HabitPandaSwiftUI
 
-/// What Current Focus shows, built from rows already loaded, and where Undo goes.
+/// What Current Focus shows, built from rows already loaded, when a time of day is done, and what's finished before one.
 @Suite struct CurrentFocusPlanTests {
     let store: TestStore
     let calendar = Calendar.newYork
@@ -72,7 +72,6 @@ import Testing
         let plan = try plan(habits, lastFinished: entry(evening, on: yesterday))
 
         #expect(shown(plan) == "Morning: Anytime, Morning habit")
-        #expect(!plan.canUndo)
     }
 
     @Test func yesterdaysOpenWindowsComeFirstUntilSomethingIsFinishedToday() throws {
@@ -101,11 +100,9 @@ import Testing
 
         let afterMorning = try plan(habits, lastFinished: entry(morning, on: today))
         #expect(shown(afterMorning) == "Afternoon: Anytime")
-        #expect(afterMorning.canUndo)
 
         let afterEvening = try plan(habits, lastFinished: entry(evening, on: today))
         #expect(shown(afterEvening) == "done")
-        #expect(afterEvening.canUndo)
     }
 
     /// What Finish Up moves to, which "Nothing left" names: the next window today, none after the last, and today's
@@ -139,13 +136,13 @@ import Testing
         #expect(try shown(plan(habits, lastFinished: entry(evening, on: yesterday))) == "done")
     }
 
-    @Test func aDeletedFinishedWindowStartsTodayOverWithoutUndo() throws {
+    @Test func aDeletedFinishedWindowStartsTodayOver() throws {
         let gone = MostRecentTimeWindowStore.Entry(date: today, timeWindowID: UUID())
 
         let plan = try plan([habit("Anytime")], lastFinished: gone)
 
         #expect(shown(plan) == "Morning: Anytime")
-        #expect(!plan.canUndo)
+        #expect(!plan.stops.contains { $0.standing == .finished })
     }
 
     // MARK: - Which habits
@@ -215,36 +212,87 @@ import Testing
                 == "Morning: Created today, Every day")
     }
 
-    // MARK: - Undo
+    /// Every habit of the time of day, with an answer or without, and only today's.
+    @Test func theDueOnesAreThoseWithAnAnswerToo() throws {
+        let habits = [habit("Anytime"), habit("Morning habit", in: [morning]), habit("Evening habit", in: [evening])]
+        let resting = habit("Weekends only")
+        resting.applicableDayIndexes = [0, 6]
+        store.makeCheckIn(for: habits[1], on: today, type: .success, value: nil)
 
-    func undone(_ entry: MostRecentTimeWindowStore.Entry) -> String {
-        switch CurrentFocusPlan.undo(entry, timeWindows: windows, calendar: calendar) {
-        case .backTo(let window, let day):
-            return "\(window.displayName) on \(day == today ? "today" : day == yesterday ? "yesterday" : "\(day)")"
-        case .clear:
-            return "cleared"
-        case nil:
-            return "nothing"
-        }
+        let plan = try plan(habits + [resting], lastFinished: entry(evening, on: yesterday))
+
+        #expect(plan.habits.map(\.name) == ["Anytime"])
+        #expect(plan.due.map(\.name) == ["Anytime", "Morning habit"])
+        #expect(try self.plan(habits, lastFinished: entry(evening, on: today)).due.isEmpty)
     }
 
-    @Test func undoGoesBackToThePreviousWindowThatDay() {
-        #expect(undone(entry(evening, on: today)) == "Afternoon on today")
+    // MARK: - When a time of day is done
+
+    @Test func theLastAnswerClearsATimeOfDay() throws {
+        let habits = [habit("Read", in: [morning]), habit("Stretch", in: [morning]), habit("Walk", in: [evening])]
+        let finished = entry(evening, on: yesterday)
+        let open = try plan(habits, lastFinished: finished)
+        store.makeCheckIn(for: habits[0], on: today, type: .success, value: nil)
+        let oneLeft = try plan(habits, lastFinished: finished)
+        #expect(!oneLeft.clears(open))
+        store.makeCheckIn(for: habits[1], on: today, type: .dayOff, value: nil)
+        let noneLeft = try plan(habits, lastFinished: finished)
+        #expect(noneLeft.clears(oneLeft))
+
+        // Done already, so another answer changes nothing.
+        #expect(!noneLeft.clears(noneLeft))
+        // Another time of day, with nothing in it as the walk comes to it.
+        #expect(try !plan(habits, lastFinished: entry(morning, on: today)).clears(oneLeft))
+        #expect(try !plan(habits, lastFinished: entry(evening, on: today)).clears(oneLeft))
+    }
+
+    @Test func yesterdayAndAnotherDayArentCleared() throws {
+        let read = habit("Read", in: [evening])
+        let yesterdays = try plan([read], lastFinished: nil)
+        #expect(yesterdays.isForYesterday)
+        store.makeCheckIn(for: read, on: yesterday, type: .success, value: nil)
+        // Today's morning, which has nothing in it.
+        let todays = try plan([read], lastFinished: nil)
+        #expect(shown(todays) == "Morning: none")
+        #expect(!todays.clears(yesterdays))
+    }
+
+    // MARK: - What's finished before a time of day
+
+    /// "Afternoon on today", or "nothing".
+    func finishedLast(before window: TimeWindow) -> String {
+        guard
+            let entry = CurrentFocusPlan.lastFinish(
+                before: window, on: today, timeWindows: windows, calendar: calendar),
+            let window = windows.first(where: { $0.uuid == entry.timeWindowID })
+        else { return "nothing" }
+        let day = entry.date
+        return "\(window.displayName) on \(day == today ? "today" : day == yesterday ? "yesterday" : "\(day)")"
+    }
+
+    @Test func itsTheTimeOfDayBeforeItThatDay() {
+        #expect(finishedLast(before: evening) == "Afternoon on today")
+        #expect(finishedLast(before: afternoon) == "Morning on today")
         afternoon.applicableDayIndexes = [1, 2]  // not on Wednesdays
-        #expect(undone(entry(evening, on: today)) == "Morning on today")
+        #expect(finishedLast(before: evening) == "Morning on today")
     }
 
-    @Test func undoFromTheFirstWindowGoesToTheDayBeforesLast() {
-        #expect(undone(entry(morning, on: today)) == "Evening on yesterday")
+    @Test func beforeTheFirstItsTheDayBeforesLast() {
+        #expect(finishedLast(before: morning) == "Evening on yesterday")
     }
 
-    @Test func undoClearsWhenNoWindowComesBefore() {
+    @Test func withNoneBeforeItItsNothing() {
         for window in windows { window.applicableDayIndexes = [3] }  // Wednesdays only
 
-        #expect(undone(entry(morning, on: today)) == "cleared")
+        #expect(finishedLast(before: morning) == "nothing")
     }
 
-    @Test func undoDoesNothingWhenTheWindowIsGone() {
-        #expect(undone(MostRecentTimeWindowStore.Entry(date: today, timeWindowID: UUID())) == "nothing")
+    /// A time of day is the one the walk is at with what's finished before it as the last.
+    @Test func eachIsTheOneTheWalkIsAtAfterIt() throws {
+        let habits = [habit("Anytime")]
+        for window in windows {
+            let last = CurrentFocusPlan.lastFinish(before: window, on: today, timeWindows: windows, calendar: calendar)
+            #expect(try plan(habits, lastFinished: last).window?.name == window.name)
+        }
     }
 }

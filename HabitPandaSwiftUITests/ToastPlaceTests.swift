@@ -9,15 +9,17 @@ import Testing
     /// The owner's screen, in points.
     let width: CGFloat = 402
     let height: CGFloat = 400
-    let undone = FancyToast.undone("Back to Morning.")
+    let wentBack = FancyToast.wentBack(to: "Morning", left: 2) {}
 
-    let places: [ToastPlace] = [.aboveTabBar, .aboveFinishUp(), .onHabitPage, .inSheet]
+    let places: [ToastPlace] = [
+        .aboveTabBar, .aboveFinishUp(), .whereFinishUpWas(height: 62), .onHabitPage, .inSheet,
+    ]
 
     /// As wide as a card, 16 from each side, and its foot as far above what's under it as its place says.
     @Test func itsAsWideAsACardJustAboveWhatsUnderIt() throws {
         for place in places {
             let picture = try Picture(
-                of: Color.page.toastView(toast: .constant(undone), place: place), width: width, height: height)
+                of: Color.page.toastView(toast: .constant(wentBack), place: place), width: width, height: height)
             // Through the button's end of it, which is empty.
             let middle = picture.height - Int(place.lift + 30) * picture.scale
             let across = (0..<picture.width).filter { picture.shows(.missToast, x: $0, y: middle) }
@@ -71,6 +73,16 @@ import Testing
         #expect(foot.pandaOffset(toastHeight: 60).width == -ToastPlace.sideInset)
     }
 
+    /// The day's last answer takes Finish Up away with its message still up, which stays where it was, as far from the foot
+    /// of the screen. The panda has the side to itself then, as it had with nothing in its way.
+    @Test func theMessageStaysAsTheDayEnds() {
+        let button = Theme.buttonHeight(.large) + FocusMetrics.roomUnderFinishUp
+        let before = ToastPlace.aboveFinishUp(room: .infinity)
+        let after = ToastPlace.whereFinishUpWas(height: button)
+        #expect(after.lift == before.lift + button)
+        #expect(after.pandaOffset(toastHeight: 114) == before.pandaOffset(toastHeight: 114))
+    }
+
     /// The room for the panda, on Current Focus as it is on the owner's phone, 615 high between the top bar and Finish Up.
     @Test func theRoomUnderCurrentFocussList() {
         let fits = FocusRoom(page: 615, underList: 255)
@@ -95,7 +107,7 @@ import Testing
         let standing = try picture()
         let empty = try Picture(of: Color.page, width: 96, height: CGFloat(standing.height) / CGFloat(standing.scale))
         #expect(standing.difference(from: empty) != nil)
-        grid.toast = undone
+        grid.toast = wentBack
         #expect(try picture().difference(from: empty) == nil)
         grid.toast = nil
         #expect(try picture().difference(from: standing) == nil)
@@ -105,7 +117,7 @@ import Testing
     @Test func whenThePandaIsThere() throws {
         let store = TestStore()
         let habit = store.makeHabit()
-        var toast = undone
+        var toast = wentBack
         #expect(!ToastPlace.hasPanda(toast, isAccessibilitySize: false))
         let day = Day(2026, 3, 10)
         toast.celebration = Celebration(gain: 1, habit: habit.persistentModelID, day: day, today: day)

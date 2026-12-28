@@ -17,7 +17,7 @@ struct CurrentFocusPlan {
     /// A time of day at the top of the screen, on the line through the day.
     struct Stop: Equatable, Identifiable {
         nonisolated enum Standing: Equatable {
-            /// Finished, by Finish Up. The clock has no part in it.
+            /// Finished, by its last open habit's answer or by Finish Up. The clock has no part in it.
             case finished
             /// The one the walk through the day is at.
             case here
@@ -30,25 +30,18 @@ struct CurrentFocusPlan {
         let standing: Standing
     }
 
-    /// What Finish Up leads to, which is said above it.
+    /// The time of day after this one, which is said above Finish Up.
     struct WhatsNext: Equatable {
-        /// The next time of day's emoji. Nil when finishing ends the day.
-        var emoji: String?
+        let emoji: String
         let title: String
         /// The habits due then, under the title. Nil with none.
         var habits: String?
     }
 
-    /// What Undo sets the last finished window to.
-    enum Undo {
-        case backTo(TimeWindow, on: Date)
-        /// No window comes before the one being undone, today or the day before.
-        case clear
-    }
-
     private(set) var focus: Focus
-    /// Undo Last Finish shows when a window was finished today and still exists.
-    let canUndo: Bool
+    /// Every habit due in today's current window, in the habits' order, those with an answer among them. None while
+    /// wrapping up yesterday, and once every window is finished.
+    let due: [Habit]
     /// Where Finish Up goes: the window after the one shown today, or today's first after yesterday's. Nil when
     /// finishing ends the day.
     let next: TimeWindow?
@@ -78,13 +71,12 @@ struct CurrentFocusPlan {
         }
         let finishedToday = lastFinished.flatMap { calendar.isDate($0.day, inSameDayAs: today) ? $0.window : nil }
         let anythingFinishedToday = mostRecent.map { calendar.isDate($0.date, inSameDayAs: today) } ?? false
-        canUndo = finishedToday != nil
 
         /// The habits due in the window after the one shown, but for those shown already.
-        func due(in next: TimeWindow?, besides shown: [Habit]) -> [String] {
+        func dueNext(in next: TimeWindow?, besides shown: [Habit]) -> [String] {
             guard let next else { return [] }
             let shown = Set(shown.map(\.persistentModelID))
-            return Self.openHabits(habits, in: [next], on: today, checkIns: checkIns, calendar: calendar)
+            return Self.dueHabits(habits, in: [next], on: today, checkIns: checkIns, calendar: calendar).open
                 .filter { !shown.contains($0.persistentModelID) }.map(\.name)
         }
 
@@ -96,12 +88,14 @@ struct CurrentFocusPlan {
                 calendar.isDate($0.day, inSameDayAs: yesterday) ? $0.window : nil
             }
             let leftYesterday = Self.windows(timeWindows, on: yesterday, after: finishedYesterday, calendar: calendar)
-            let openYesterday = Self.openHabits(
-                habits, in: leftYesterday, on: yesterday, checkIns: checkIns, calendar: calendar)
+            let openYesterday = Self.dueHabits(
+                habits, in: leftYesterday, on: yesterday, checkIns: checkIns, calendar: calendar
+            ).open
             if let finishing = leftYesterday.last, !openYesterday.isEmpty {
                 focus = .wrapUpYesterday(finishing: finishing, habits: openYesterday)
+                due = []
                 next = Self.active(timeWindows, on: today, calendar: calendar).first
-                dueNext = due(in: next, besides: openYesterday)
+                self.dueNext = dueNext(in: next, besides: openYesterday)
                 stops = []
                 return
             }
@@ -109,14 +103,16 @@ struct CurrentFocusPlan {
 
         let leftToday = Self.windows(timeWindows, on: today, after: finishedToday, calendar: calendar)
         if let current = leftToday.first {
-            let open = Self.openHabits(habits, in: [current], on: today, checkIns: checkIns, calendar: calendar)
-            focus = .window(current, habits: open)
+            let habits = Self.dueHabits(habits, in: [current], on: today, checkIns: checkIns, calendar: calendar)
+            focus = .window(current, habits: habits.open)
+            due = habits.all
             next = leftToday.dropFirst().first
-            dueNext = due(in: next, besides: open)
+            self.dueNext = dueNext(in: next, besides: habits.open)
         } else {
             focus = .done
+            due = []
             next = nil
-            dueNext = []
+            self.dueNext = []
         }
         stops =
             habits.isEmpty
@@ -135,15 +131,21 @@ struct CurrentFocusPlan {
         }
     }
 
-    /// What Finish Up leads to: the next time of day and what's due then, or the end of the day. Nil once every time of
-    /// day is finished.
+    /// The next time of day and what's due then. Nil when none is left after this one.
     var whatsNext: WhatsNext? {
-        guard window != nil else { return nil }
-        guard let next else { return WhatsNext(title: "Finish Up ends the day.") }
+        guard let next else { return nil }
         let isWithHabits = !dueNext.isEmpty
         return WhatsNext(
             emoji: next.displayEmoji, title: "\(next.displayName) is next\(isWithHabits ? ":" : ".")",
             habits: isWithHabits ? Self.namingTwo(dueNext) : nil)
+    }
+
+    /// The button's words: "Finish Up Afternoon", or on the day's last time of day, "End the Day". At the accessibility
+    /// text sizes (`isShort`) the first leaves out which one, which is right above it. Nil once every one is finished.
+    func finishWords(isShort: Bool = false) -> String? {
+        guard let window else { return nil }
+        if next == nil, !isForYesterday { return "End the Day" }
+        return isShort ? "Finish Up" : "Finish Up \(isForYesterday ? "Yesterday" : window.displayName)"
     }
 
     /// "Read and Journal", or with more than two, "Read, Journal, and 2 more".
@@ -210,6 +212,13 @@ struct CurrentFocusPlan {
         isForYesterday == other.isForYesterday && window?.persistentModelID == other.window?.persistentModelID
     }
 
+    /// Whether the answer between `before` and this plan was the last its time of day was waiting for, so that one is
+    /// finished. Yesterday goes on to today by itself once nothing is left in it.
+    func clears(_ before: CurrentFocusPlan) -> Bool {
+        window != nil && !isForYesterday && habits.isEmpty && !before.habits.isEmpty && today == before.today
+            && showsTheSameWindow(as: before)
+    }
+
     /// The same plan, listing `habits` in the window instead.
     func listing(_ habits: [Habit]) -> CurrentFocusPlan {
         var plan = self
@@ -229,24 +238,21 @@ struct CurrentFocusPlan {
         return calendar.date(byAdding: .day, value: -1 - longestCooldown, to: today) ?? today
     }
 
-    /// Undo moves the last finished window back one: to the window before it that day, or else to the last window of
-    /// the day before. Nil when that window no longer exists.
-    static func undo(
-        _ entry: MostRecentTimeWindowStore.Entry, timeWindows: [TimeWindow], calendar: Calendar
-    ) -> Undo? {
-        guard let finished = timeWindows.first(where: { $0.uuid == entry.timeWindowID }) else { return nil }
-        let day = calendar.startOfDay(for: entry.date)
+    /// What was finished last when `window` is the one the walk is at on `day`: the window before it that day, or else the
+    /// last of the day before. Nil when none comes before it, and nothing counts as finished.
+    static func lastFinish(
+        before window: TimeWindow, on day: Date, timeWindows: [TimeWindow], calendar: Calendar
+    ) -> MostRecentTimeWindowStore.Entry? {
+        let day = calendar.startOfDay(for: day)
         if let previous = active(timeWindows, on: day, calendar: calendar).last(where: {
-            ($0.order ?? 0) < (finished.order ?? 0)
+            ($0.order ?? 0) < (window.order ?? 0)
         }) {
-            return .backTo(previous, on: day)
+            return previous.uuid.map { .init(date: day, timeWindowID: $0) }
         }
-        if let dayBefore = calendar.date(byAdding: .day, value: -1, to: day),
+        guard let dayBefore = calendar.date(byAdding: .day, value: -1, to: day),
             let last = active(timeWindows, on: dayBefore, calendar: calendar).last
-        {
-            return .backTo(last, on: dayBefore)
-        }
-        return .clear
+        else { return nil }
+        return last.uuid.map { .init(date: dayBefore, timeWindowID: $0) }
     }
 
     // MARK: - Building blocks
@@ -281,12 +287,13 @@ struct CurrentFocusPlan {
         return active.filter { ($0.order ?? 0) > (finished.order ?? 0) }
     }
 
-    /// The habits still to do on `day` in these windows, in the habits' order: active that weekday, created by then,
-    /// with no check-in that day (a day off counts), out of cooldown, and in one of the windows or in none.
-    private static func openHabits(
+    /// The habits due on `day` in these windows, in the habits' order: active that weekday, created by then, out of
+    /// cooldown, and in one of the windows or in none. The open ones are those still to do, with no check-in that day (a
+    /// day off counts).
+    private static func dueHabits(
         _ habits: [Habit], in windows: [TimeWindow], on day: Date, checkIns: [CheckIn], calendar: Calendar
-    ) -> [Habit] {
-        guard !windows.isEmpty else { return [] }
+    ) -> (all: [Habit], open: [Habit]) {
+        guard !windows.isEmpty else { return ([], []) }
         let thisDay = Day(day, calendar: calendar)
         var checkedInOnDay: Set<PersistentIdentifier> = []
         var lastBeforeDay: [PersistentIdentifier: Day] = [:]
@@ -303,9 +310,9 @@ struct CurrentFocusPlan {
 
         let dayIndex = TimeWindow.dayIndex(for: day, calendar: calendar)
         let windowIDs = Set(windows.map(\.persistentModelID))
-        return habits.filter { habit in
+        let due = habits.filter { habit in
             if calendar.startOfDay(for: habit.createdAt) > day { return false }
-            guard habit.isActiveOnDay(dayIndex), !checkedInOnDay.contains(habit.persistentModelID) else { return false }
+            guard habit.isActiveOnDay(dayIndex) else { return false }
             let cooldownDays = Int(habit.checkInCooldownDays ?? 0)
             if cooldownDays > 0, let last = lastBeforeDay[habit.persistentModelID],
                 last.days(to: thisDay) <= cooldownDays
@@ -317,5 +324,6 @@ struct CurrentFocusPlan {
             }
             return habitWindows.contains { windowIDs.contains($0.persistentModelID) }
         }
+        return (due, due.filter { !checkedInOnDay.contains($0.persistentModelID) })
     }
 }

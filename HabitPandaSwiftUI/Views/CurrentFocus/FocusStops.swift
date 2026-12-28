@@ -6,7 +6,8 @@ import SwiftUI
 /// the count are under the signs, across the page, and the other stops' names give them their room.
 ///
 /// It starts as high as the top bar's title is, so the first card starts `SkyScreen.currentFocus`'s horizon under the
-/// bar at the default text size. It isn't a control: only Finish Up and its undo move the day.
+/// bar at the default text size. A finished stop is a button, which makes its time of day the one the walk is at again.
+/// The one it's at and those ahead aren't: only finishing moves the day on.
 struct FocusTop: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -14,8 +15,10 @@ struct FocusTop: View {
     /// The time of day's name, or "Yesterday", for the accessibility sizes. Nil once every one is finished.
     let title: String?
     let count: String
-    /// What VoiceOver reads, as one heading.
+    /// What VoiceOver reads, as one heading, before the finished stops.
     let spoken: String
+    let place: StopsPlace
+    let goBack: (CurrentFocusPlan.Stop) -> Void
 
     /// Whether it stays put while the list scrolls under it. At the accessibility sizes it would leave the list too little
     /// of the screen, so there it scrolls with the page.
@@ -33,6 +36,12 @@ struct FocusTop: View {
         height - (hasCount ? countHeight * countScale : 0) - rise
     }
 
+    /// How the stops are laid out at a text size: without their names at the accessibility sizes.
+    static func layout(_ stops: [CurrentFocusPlan.Stop], at size: DynamicTypeSize) -> StopsLayout {
+        StopsLayout(
+            standings: stops.map(\.standing), scale: FocusMetrics(size).stopScale, isNamed: !size.isAccessibilitySize)
+    }
+
     /// The dots to the stops ahead, darker than a control's border, since they're right on the sky.
     static let dots: Color = .smallText
 
@@ -40,19 +49,24 @@ struct FocusTop: View {
         let isStacked = dynamicTypeSize.isAccessibilitySize
         VStack(alignment: .leading, spacing: 6) {
             if !stops.isEmpty {
-                StopsRow(
-                    stops: stops, count: count, isNamed: !isStacked, scale: FocusMetrics(dynamicTypeSize).stopScale)
+                StopsRow(stops: stops, count: count, place: place, goBack: goBack)
             }
             if isStacked, let title {
                 NowWords(name: title, count: count)
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("focusTop")
+        .background {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityLabel(spoken)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("focusTop")
+                .accessibilitySortPriority(1)
+        }
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -82,19 +96,22 @@ private struct NowWords: View {
     }
 }
 
-/// The stops, each with its name under it, and the line between them: solid behind the walk, and dotted ahead of it.
+/// The stops, each with its name under it, and the line between them: solid behind the walk, and dotted ahead of it. For
+/// VoiceOver the finished ones are buttons. A finger's are in front of the screen (`StopTaps`).
 private struct StopsRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     let stops: [CurrentFocusPlan.Stop]
     let count: String
-    let isNamed: Bool
-    let scale: CGFloat
+    let place: StopsPlace
+    let goBack: (CurrentFocusPlan.Stop) -> Void
 
     var body: some View {
-        let layout = StopsLayout(standings: stops.map(\.standing), scale: scale, isNamed: isNamed)
+        let layout = FocusTop.layout(stops, at: dynamicTypeSize)
         layout {
             ForEach(stops) { stop in
-                StopSign(stop: stop, scale: scale)
-                if isNamed {
+                StopSign(stop: stop, scale: layout.scale)
+                if layout.isNamed {
                     if stop.standing == .here {
                         NowWords(name: stop.name, count: count)
                     } else {
@@ -110,6 +127,89 @@ private struct StopsRow: View {
             ForEach(Array(stops.dropLast().enumerated()), id: \.element.id) { index, stop in
                 StopLine(layout: layout, index: index, isDotted: stop.standing != .finished)
             }
+        }
+        .accessibilityHidden(true)
+        .background {
+            GeometryReader { row in
+                ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
+                    if stop.standing == .finished {
+                        let button = layout.button(index, in: row.size)
+                        Color.clear
+                            .frame(width: button.width, height: button.height)
+                            .offset(x: button.minX, y: button.minY)
+                            .accessibilityElement()
+                            .accessibilityLabel(stop.name)
+                            .accessibilityValue("Finished")
+                            .accessibilityHint("Goes back to this time of day")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { goBack(stop) }
+                    }
+                }
+            }
+        }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: {
+            place.row = $0
+        }
+    }
+}
+
+/// Where the stops' row is on the screen. A class, so only what a finger taps on them is drawn again as they scroll.
+@Observable
+final class StopsPlace {
+    var row = CGRect.zero
+}
+
+/// What a finger taps for the finished stops, each a button as wide as its name's room and as high as the row, with a
+/// control's fill over the disc while it's pressed. It goes in front of the screen's navigation stack: the stops are over
+/// the top bar, which takes every tap on it, also where it's empty. VoiceOver has the stops themselves.
+struct StopTaps: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let stops: [CurrentFocusPlan.Stop]
+    let place: StopsPlace
+    let goBack: (CurrentFocusPlan.Stop) -> Void
+
+    var body: some View {
+        let layout = FocusTop.layout(stops, at: dynamicTypeSize)
+        let row = place.row
+        GeometryReader { screen in
+            let origin = screen.frame(in: .global).origin
+            ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
+                if stop.standing == .finished {
+                    let button = layout.button(index, in: row.size)
+                    Button {
+                        goBack(stop)
+                    } label: {
+                        Color.clear
+                    }
+                    .buttonStyle(
+                        Style(disc: layout.disc(index, in: row.size).offsetBy(dx: -button.minX, dy: -button.minY))
+                    )
+                    .frame(width: button.width, height: button.height)
+                    .offset(x: row.minX - origin.x + button.minX, y: row.minY - origin.y + button.minY)
+                    .accessibilityHidden(true)
+                }
+            }
+        }
+    }
+
+    private struct Style: ButtonStyle {
+        /// Where the disc is in the button.
+        let disc: CGRect
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .overlay(alignment: .topLeading) {
+                    if configuration.isPressed {
+                        Circle()
+                            .fill(Color.controlFill)
+                            .frame(width: disc.width + 12, height: disc.height + 12)
+                            .offset(x: disc.minX - 6, y: disc.minY - 6)
+                    }
+                }
+                .contentShape(.rect)
         }
     }
 }
@@ -237,6 +337,22 @@ nonisolated struct StopsLayout: Layout {
     func nameTop(_ index: Int) -> CGFloat {
         let isNow = standings[index] == .here
         return line + Self.radius(isNow) * scale + (isNow ? 6 : 7)
+    }
+
+    /// A stop's disc, in a row this wide.
+    func disc(_ index: Int, in row: CGSize) -> CGRect {
+        let radius = Self.radius(standings[index] == .here) * scale
+        let middle = places(width: row.width).middles[index]
+        return CGRect(x: middle - radius, y: line - radius, width: 2 * radius, height: 2 * radius)
+    }
+
+    /// What a finger can tap for a stop in a row this large: its name's room across, and the row's height, which is never
+    /// under what a finger needs.
+    func button(_ index: Int, in row: CGSize) -> CGRect {
+        let room = places(width: row.width).rooms[index]
+        return CGRect(
+            x: room.lowerBound, y: 0, width: room.upperBound - room.lowerBound,
+            height: max(row.height, Constants.minTappableDimension))
     }
 
     private func name(_ index: Int, of subviews: Subviews, in places: StopPlaces) -> (view: LayoutSubview, size: CGSize)

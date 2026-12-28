@@ -9,6 +9,8 @@ struct FocusMetrics: Hashable {
     static let roomUnderNext: CGFloat = 64
     /// From the panda's feet to Finish Up.
     static let roomUnderPanda: CGFloat = 4
+    /// From Finish Up to the tab bar's room.
+    static let roomUnderFinishUp: CGFloat = 10
 
     /// A row's least height, and at the accessibility sizes the height of its first line, which has the picture and the
     /// ring over the name.

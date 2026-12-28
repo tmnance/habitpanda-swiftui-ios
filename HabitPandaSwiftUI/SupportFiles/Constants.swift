@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct Constants {
-    static let minTappableDimension: CGFloat = 44
+    nonisolated static let minTappableDimension: CGFloat = 44
 
     struct Reminder {
         /// The system keeps the soonest 64 an app has pending.

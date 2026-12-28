@@ -5,9 +5,10 @@ import XCTest
 /// same synthetic data, with the walk's own habits after the benchmarks' (`-screensHabits`), so runs before and after a
 /// change show the same thing. The walk only looks: every menu, sheet, form, swipe, and alert it opens, it closes
 /// without acting. Its exceptions are the first launch, which adds a habit and a reminder before anything is seeded,
-/// Finish Up on Current Focus, which `testEveryScreen` undoes and `testEveryMark` ends with, and the end of
-/// `testEveryScreen`, where it shows seven toasts and undoes each at once. The app runs in a time zone where it's
-/// afternoon, whenever the walk does, so its sky is the same from run to run and midnight doesn't pass in the middle.
+/// finishing the day on Current Focus, which `testEveryScreen` goes back from, the end of `testEveryMark`, which clears
+/// a time of day there, and the end of `testEveryScreen`, where it shows seven toasts and undoes each at once. The app
+/// runs in a time zone where it's afternoon, whenever the walk does, so its sky is the same from run to run and
+/// midnight doesn't pass in the middle.
 ///
 /// What's longer than the screen is saved in parts, the later ones numbered: `05b`, then `05b2`. So a larger text size
 /// can have pictures the others don't.
@@ -250,21 +251,18 @@ final class ScreensWalk: XCTestCase {
         capture("20-focus-day-options", after: app.buttons["Day Off"])
         closeSheet()
         // The day's other times, and the end of it. Then back, so nothing is finished.
-        for (window, name) in [
-            ("Morning", "20b-focus-afternoon"), ("Afternoon", "20c-focus-evening"), ("Evening", "20d-focus-finished"),
+        for (button, name) in [
+            ("Finish Up Morning", "20b-focus-afternoon"), ("Finish Up Afternoon", "20c-focus-evening"),
+            ("End the Day", "20d-focus-finished"),
         ] {
-            tap(app.buttons["Finish Up \(window)"])
+            tap(app.buttons[button])
             // The toast is over what's next.
             XCTAssertTrue(app.buttons["Undo"].waitForNonExistence(timeout: 15), "the toast closes")
             capture(name)
         }
-        for _ in 0..<3 {
-            let undoFinish = app.buttons["Undo Last Finish"]
-            scroll(to: undoFinish)
-            undoFinish.tap()
-            sleep(1)
-        }
-        XCTAssertTrue(app.buttons["Finish Up Morning"].waitForExistence(timeout: 5), "nothing is finished")
+        tap(app.buttons["Morning"])
+        capture("20e-focus-went-back", after: app.buttons["Finish Up Morning"])
+        waitForNoToast()
         tab("All Habits")
 
         // A check-in, a day off, and a removal, each undone, so the data is as seeded again.
@@ -313,21 +311,7 @@ final class ScreensWalk: XCTestCase {
 
         // A check-in from Current Focus, whose toast shows above Finish Up.
         tab("Current Focus")
-        waitForNoToast()
-        let undo = app.buttons["Undo"]
-        // The page is still where the walk left it, and a row above the screen would be scrolled to as it's tapped.
-        XCTAssertTrue(focusRow.waitForExistence(timeout: 10), "a habit to check in")
-        clearTheBar(focusRow)
-        // The ring is at the row's end, and the row is one element. At the accessibility sizes the ring is at its top.
-        focusRow.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0))
-            .withOffset(CGVector(dx: 0, dy: min(focusRow.frame.height / 2, 50))).tap()
-        // A grade or mood opens its values instead. Waiting for them first would let the toast time out.
-        if !undo.waitForExistence(timeout: 3) {
-            for value in ["Great", "A"] where app.buttons[value].exists {
-                app.buttons[value].tap()
-                break
-            }
-        }
+        answer(focusRow)
         toast("24-toast-focus")
     }
 
@@ -384,12 +368,25 @@ final class ScreensWalk: XCTestCase {
         let stopsPlace = stops.frame
         capture(
             "41a", "marks-focus-scrolled", from: rows["Drink water"], through: rows["Floss"],
-            under: isAccessibilitySize ? nil : stopsPlace.maxY, above: app.buttons["Finish Up Evening"].frame.minY)
+            under: isAccessibilitySize ? nil : stopsPlace.maxY, above: app.buttons["End the Day"].frame.minY)
         if isAccessibilitySize {
             XCTAssertTrue(app.navigationBars.staticTexts["Evening"].exists, "the top bar says it's the evening")
         } else {
             XCTAssertEqual(stops.frame, stopsPlace, "the stops stay put")
         }
+
+        // Back to the afternoon, whose last answer clears it: its message has a mark for each habit.
+        for _ in 0..<8 where stops.frame.minY < 0 {
+            app.scrollViews.firstMatch.swipeDown()
+        }
+        tap(app.buttons["Afternoon"])
+        XCTAssertTrue(app.buttons["Finish Up Afternoon"].waitForExistence(timeout: 5), "the afternoon again")
+        for habit in rows.allElementsBoundByIndex.map(\.label) {
+            answer(rows[habit])
+        }
+        // A finished stop is a button, and the message is still up.
+        XCTAssertTrue(app.buttons["Afternoon"].waitForExistence(timeout: 5), "the afternoon is finished")
+        capture("47-focus-cleared", after: app.buttons["Undo"])
     }
 
     /// The skies of the other hours, on the screens that show the most of them.
@@ -507,6 +504,25 @@ final class ScreensWalk: XCTestCase {
         capture(name, after: undo)
         undo.tap()
         XCTAssertTrue(undo.waitForNonExistence(timeout: 5), "\(name): the toast closes")
+    }
+
+    /// Answers a habit on Current Focus with a tap on its ring, once no toast shows.
+    private func answer(_ row: XCUIElement) {
+        waitForNoToast()
+        // The page is still where the walk left it, and a row above the screen would be scrolled to as it's tapped.
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "a habit to check in")
+        clearTheBar(row)
+        // The ring is at the row's end, and the row is one element. At the accessibility sizes the ring is at its top.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0))
+            .withOffset(CGVector(dx: 0, dy: min(row.frame.height / 2, 50))).tap()
+        // A grade, a mood, or a number opens the day's options instead. Waiting for them first would let the toast time
+        // out.
+        if !app.buttons["Undo"].waitForExistence(timeout: 3) {
+            for answer in ["Great", "A", "Day Off"] where app.buttons[answer].exists {
+                app.buttons[answer].tap()
+                break
+            }
+        }
     }
 
     /// Waits until no toast shows, since the last one's Undo would be taken for the next one's.

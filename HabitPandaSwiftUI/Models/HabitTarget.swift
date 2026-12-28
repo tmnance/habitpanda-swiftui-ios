@@ -30,6 +30,11 @@ nonisolated struct HabitTarget: Hashable, Sendable {
         Amount.text(goal, unit: unit)
     }
 
+    /// Whether that much progress reaches it. As it's shown, since amounts with a decimal place can add up to a hair less.
+    func isMet(by progress: Double) -> Bool {
+        Amount.rounded(progress) >= Amount.rounded(goal)
+    }
+
     /// Progress alone: "4", or for a weekly total "95 pages".
     func amount(_ progress: Double) -> String {
         Amount.text(progress, unit: unit)

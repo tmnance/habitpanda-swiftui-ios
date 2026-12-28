@@ -75,7 +75,7 @@ struct GridDay: Equatable, Identifiable {
                     ? "Today" : date.formatted(namesMonth ? style.month(.abbreviated) : style.weekday(.abbreviated)),
                 number: dayOfMonth.formatted(),
                 namesMonth: namesMonth,
-                spoken: isToday ? "today" : date.formatted(.dateTime.weekday(.wide).month(.wide).day()),
+                spoken: isToday ? "today" : date.formatted(style.weekday(.wide).month(.wide).day()),
                 title: relative + date.formatted(style.weekday(.wide).month(.wide).day()),
                 shortTitle: relative + date.formatted(style.weekday(.abbreviated).month(.abbreviated).day()),
                 fill: Fill(isToday: isToday, weekday: calendar.component(.weekday, from: date)))

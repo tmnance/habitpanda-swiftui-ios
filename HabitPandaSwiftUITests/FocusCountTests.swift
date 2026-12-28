@@ -62,6 +62,28 @@ import Testing
         #expect(count.left == 0)
     }
 
+    /// The last answer on Current Focus finishes the morning, so the count is the evening's, on the screen and read from
+    /// the store.
+    @Test func aStopThatFinishesItselfLeavesTheNextOnesCount() throws {
+        try finish(evening, daysAgo: 1)
+        let habits = try Habit.getAll(context: store.context)
+        let focus = CurrentFocusModel(
+            calendar: calendar, store: finished, leaveAfter: .seconds(3600), refreshReminders: {})
+        focus.load(timeWindows: [morning, evening], habits: habits, today: today, context: store.context)
+        #expect(focus.left == 3)
+
+        for habit in habits where habit.name != "Read" {
+            focus.tap(habit, context: store.context)
+        }
+
+        #expect(focus.left == 0)
+        focus.settle()
+        // Drink water is due in the evening too, and has its answer.
+        #expect(focus.left == 1)
+        refresh()
+        #expect(count.left == 1)
+    }
+
     @Test func whileYesterdayIsWrappedUpItIsWhatsLeftOfThat() {
         refresh()
         #expect(count.left == 4)

@@ -26,6 +26,11 @@ struct ToastPlace: Equatable {
     static func aboveFinishUp(room: CGFloat = 0) -> ToastPlace {
         ToastPlace(lift: 8, sideRoom: room)
     }
+    /// The same place once Finish Up, which was this high, is gone: the day's last habit was answered, and what says so is
+    /// still up. It stays there, so Undo doesn't move away from a finger.
+    static func whereFinishUpWas(height: CGFloat) -> ToastPlace {
+        ToastPlace(lift: aboveFinishUp().lift + height, sideRoom: .infinity)
+    }
     /// Above the tab bar on a habit's page, with a smaller panda in the corner, clear of the count's words.
     static let onHabitPage = ToastPlace(lift: 30, pandaWidth: 56, pandaInset: 4)
     /// Above the foot of a sheet, or the keyboard while it's up.

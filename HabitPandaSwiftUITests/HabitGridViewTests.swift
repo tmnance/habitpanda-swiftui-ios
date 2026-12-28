@@ -16,7 +16,8 @@ import UIKit
         try store.save()
         let picture = try Picture(
             of: HabitListCheckInGridView(
-                startDate: Calendar.newYork.day(2026, 3, 1), endDate: Calendar.newYork.day(2026, 3, 30)
+                startDate: Calendar.newYork.day(2026, 3, 1), endDate: Calendar.newYork.day(2026, 3, 30),
+                calendar: .newYork
             )
             .modelContext(store.context)
             .environment(Router()),
@@ -38,7 +39,8 @@ import UIKit
         try store.save()
         let picture = try Picture(
             of: HabitListCheckInGridView(
-                startDate: Calendar.newYork.day(2026, 3, 1), endDate: Calendar.newYork.day(2026, 3, 30)
+                startDate: Calendar.newYork.day(2026, 3, 1), endDate: Calendar.newYork.day(2026, 3, 30),
+                calendar: .newYork
             )
             .modelContext(store.context)
             .environment(Router()),
@@ -155,7 +157,7 @@ import UIKit
         throws -> UIWindow
     {
         let host = UIHostingController(
-            rootView: HabitListCheckInGridView(startDate: start, endDate: end)
+            rootView: HabitListCheckInGridView(startDate: start, endDate: end, calendar: .newYork)
                 .modelContext(store.context)
                 .environment(router)
                 .dynamicTypeSize(size))
