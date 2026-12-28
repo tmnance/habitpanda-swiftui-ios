@@ -35,6 +35,7 @@ import Testing
                     order: 0, picture: "📖", priorityDaysRaw: ["2026-03-07", "2026-03-08"], quickAmounts: [10, 2.5],
                     unit: "pages, \"short\"", uuid: ids[1],
                     valueMeanings: ["A": "A chapter, \"slowly\"", "😄": "Any, with tea"],
+                    why: "So the last thing I see isn't a \"screen\", or two",
                     timeWindows: [0, 1],
                     reminders: [
                         .init(
@@ -133,7 +134,7 @@ import Testing
         var habits = try #require(json["habits"] as? [[String: Any]])
         for name in [
             "amount", "amountRule", "lowestCounting", "picture", "priorityDaysRaw", "quickAmounts", "unit",
-            "targetRecords", "valueMeanings",
+            "targetRecords", "valueMeanings", "why",
         ] {
             #expect(habits[1].removeValue(forKey: name) != nil, "\(name) is in the file")
         }
@@ -151,6 +152,7 @@ import Testing
         expected.habits[1].targetRecords = nil
         expected.habits[1].unit = nil
         expected.habits[1].valueMeanings = nil
+        expected.habits[1].why = nil
         #expect(read.habits[1] == expected.habits[1])
         #expect(read.habits[1].priorityDaysRaw == nil)
         #expect(read.habits.map(\.checkIns.count) == expected.habits.map(\.checkIns.count))
@@ -198,7 +200,7 @@ import Testing
         }
         // Every column, so one the target doesn't read is kept too. Backed up again, it's in the file.
         let again = try Backup.make(context: store.context, now: Self.sample.writtenAt)
-        #expect(again.version == 4)
+        #expect(again.version == Backup.currentVersion)
         #expect(
             again.habits[1].targetRecords == [
                 .init(
@@ -206,6 +208,21 @@ import Testing
                     checkInTypeRaw: "letterGrade", dayRaw: nil, frequencyPerWeek: 3, lowestCounting: "B",
                     unit: "pages, \"short\"")
             ])
+    }
+
+    /// Such a file has a target history and no whys: the first comes in as it is, and the habits have no why.
+    @Test func aFileFromBeforeHabitsHadAWhyIsReadAsItIs() throws {
+        var older = Self.sample
+        older.version = 4
+        for index in older.habits.indices { older.habits[index].why = nil }
+        let file = try JSONEncoder().encode(older)
+        #expect(!String(decoding: file, as: UTF8.self).contains("\"why\""))
+
+        let store = TestStore()
+        try Backup.decode(file).restore(into: store.context)
+
+        older.version = Backup.currentVersion
+        #expect(try Backup.make(context: store.context, now: Self.sample.writtenAt) == older)
     }
 
     /// One edited by hand, say. A picture is one emoji or none.
@@ -309,7 +326,8 @@ import Testing
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":2}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":3}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":4}"#.utf8)) }
-        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":5}"#.utf8)) }
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":5}"#.utf8)) }
+        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":6}"#.utf8)) }
         // A habit in a time window the file doesn't have.
         var broken = Self.sample
         broken.habits[1].timeWindows = [2]

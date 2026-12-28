@@ -9,11 +9,12 @@ import Combine
 import SwiftData
 import SwiftUI
 
-/// One habit, on one page of cards over the sky: today, the last 7 days against its target, its recent days, a month at
-/// a time from its first check-in on, its reminders, the way to its whole history, and Delete Habit at the end. Its
-/// picture and name are above the first card, which the panda looks over, and the top bar shows them once they scroll
-/// away. A `HabitGridModel` of its own reads the habit's days, back to the recent days' first or the shown month's, so
-/// today's buttons, the days, and a day's options work as the grid's do, and their toasts show here.
+/// One habit, on one page of cards over the sky: today, why it matters if the owner wrote that, the last 7 days against
+/// its target, its recent days, a month at a time from its first check-in on, its reminders, the way to its whole
+/// history, and Delete Habit at the end. Its picture and name are above the first card, which the panda looks over, and
+/// the top bar shows them once they scroll away. A `HabitGridModel` of its own reads the habit's days, back to the recent
+/// days' first or the shown month's, so today's buttons, the days, and a day's options work as the grid's do, and their
+/// toasts show here.
 struct HabitDetailsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(Router.self) private var router
@@ -78,6 +79,17 @@ struct HabitDetailsView: View {
                                 celebration: celebration?.on(today.day, in: .main), grid: grid)
                         }
                         .background(alignment: .topTrailing) { HabitPagePanda() }
+                    }
+                    // With no heading: it says what it is, and progress stays on the first screen under it.
+                    if let why = habit.why {
+                        card {
+                            Text(why)
+                                .titleStyle(.message)
+                                .foregroundStyle(.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityLabel("Why: \(why)")
+                        }
+                        .padding(.top, 16)
                     }
                     heading("Last 7 Days")
                     card {

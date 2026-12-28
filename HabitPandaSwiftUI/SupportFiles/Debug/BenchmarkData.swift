@@ -37,6 +37,8 @@
             var lowestCounting: String?
             var valueMeanings: [String: String]?
             var number: NumberSpec?
+            /// Which only the walk's data has one of.
+            var why: String?
             /// The days it was a priority, today among them.
             let priorityDays: [Day]
             let createdAt: Date
@@ -298,6 +300,7 @@
                     habit.checkInTypeRaw = spec.type.rawValue
                     habit.lowestCounting = spec.lowestCounting
                     habit.valueMeanings = spec.valueMeanings
+                    habit.why = spec.why
                     if let number = spec.number {
                         habit.amount = number.amount
                         habit.amountRule = number.rule.rawValue

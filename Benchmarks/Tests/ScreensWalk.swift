@@ -220,6 +220,15 @@ final class ScreensWalk: XCTestCase {
             XCTAssertLessThan(ready.frame.maxY, app.frame.maxY, "the panda is in view")
         }
         capture("15e-habit-add-ready")
+        // Its why, whose note is there only while it's typed.
+        let why = app.textFields["Why"]
+        scroll(to: why)
+        why.tap()
+        capture(
+            "15f-habit-add-why",
+            after: app.staticTexts.matching(
+                NSPredicate(format: "label BEGINSWITH 'It shows on the habit'")
+            ).firstMatch)
         app.buttons["Cancel"].firstMatch.tap()
         tap(discard)
         XCTAssertTrue(app.staticTexts["Add Habit"].waitForNonExistence(timeout: 5), "the form closes")

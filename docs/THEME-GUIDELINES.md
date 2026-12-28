@@ -419,10 +419,10 @@ Rubik on titles and large numbers, and SF Rounded for everything else the app dr
 | `.sheet` | The habit's name over a day's options, and a month's name over its days | 19.6 | Medium | -0.20 | Title 3 |
 | `.page` | A habit's name on its own page, smaller when it would take a third line, to 20.58 at the least | 27.44 | Medium | -0.27 | Title |
 | `.count` | The large count beside the chart, "4 of 5" | 27.44 | Medium | -0.27 | Title |
-| `.message` | "No Habits Yet", and Current Focus's messages when nothing's left | 21.56 | Medium | -0.22 | Title 2 |
+| `.message` | "No Habits Yet", Current Focus's messages when nothing's left, and why a habit matters, on its page | 21.56 | Medium | -0.22 | Title 2 |
 | `.entry` | The amount being typed in the day's options | 33.32 | Medium | -0.33 | Large Title |
 
-The page drew `.bar`, `.page`, `.count`, and the name over a day's options. The messages, the amount being typed, a month's name, and the titles of the screens that weren't drawn follow the rule.
+The page drew `.bar`, `.page`, `.count`, and the name over a day's options. The messages, a habit's why, the amount being typed, a month's name, and the titles of the screens that weren't drawn follow the rule.
 
 **A title is set with `titleStyle(_:)`, never with `.font` alone.** The root's rounded design would put the iPhone's own typeface in Rubik's place, and nothing would say so. The modifier takes that design off, and sets the size, the weight, and the tracking. A title at the start of a longer line would be set the same way, with a `TitleType`. None is now.
 

@@ -91,6 +91,17 @@ import UserNotifications
             ReminderWords.body(for: graded.habit) == "Time to check in. Your target is 4 times a week, B or better.")
     }
 
+    /// Under the name, in place of the time and the target, whatever the habit counts. Taken out again, those come back.
+    @Test func aReminderSaysWhyTheHabitMatters() throws {
+        let reminder = try remind(.letterGrade, target: 4)
+        reminder.habit.why = "So I'm not stiff at my desk."
+        let content = try request(reminder, on: today).content
+        #expect(content.title == reminder.habit.name && content.body == "So I'm not stiff at my desk.")
+
+        reminder.habit.why = nil
+        #expect(try request(reminder, on: today).content.body == "Time to check in. Your target is 4 times a week.")
+    }
+
     /// Grades and moods have none: a tap opens the habit, with its values on the first screen.
     @Test func theButtonsFollowHowTheHabitIsTracked() {
         #expect(ReminderAnswer.offered(for: .success) == [.checkIn])

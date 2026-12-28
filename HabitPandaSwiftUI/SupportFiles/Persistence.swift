@@ -144,6 +144,7 @@ extension ModelContainer {
             "Test habit 1", picture: "📖", order: 0, perWeek: 5, type: .letterGrade, days: .weekends,
             windows: [morning, afternoon],
             checkInDays: [-15, -14, -12, -8, -4, -4, 0])
+        habit1.why = "So the last thing I see at night isn't a screen."
         checkIn(habit1, on: day(-1), added: today)  // checked in today for yesterday
         for (hour, minute) in [(13, 15), (10, 45)] {
             let reminder = Reminder(habit: habit1)

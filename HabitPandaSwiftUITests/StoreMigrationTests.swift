@@ -4,8 +4,8 @@ import Testing
 
 @testable import HabitPandaSwiftUI
 
-/// A store from before habits had a picture, and one from before their targets were kept, each written by the version it
-/// was at and opened as the app opens it.
+/// A store from before habits had a picture, one from before their targets were kept, and one from before they had a why,
+/// each written by the version it was at and opened as the app opens it.
 @Suite struct StoreMigrationTests {
     let url = FileManager.default.temporaryDirectory.appending(
         path: "StoreFiles/\(UUID().uuidString)/HabitPandaSwiftUI.sqlite")
@@ -67,7 +67,7 @@ import Testing
             #expect(habit.valueMeanings == ["A": "A chapter"] && habit.quickAmountList == [10, 2.5])
             #expect(habit.orderedTimeWindows.map(\.name) == ["Morning", "☀️ Midday"])
             #expect(habit.reminders?.count == 1)
-            // It went through both stages.
+            // It went through every stage.
             #expect(try TargetRecord.all(of: habit, context: context).map(\.target) == [habit.target])
             _ = try habit.addCheckIn(on: Day(2026, 3, 12), context: context)
             let habitID = habit.persistentModelID
@@ -142,6 +142,47 @@ import Testing
         #expect(records.count == habits.count)
         for (id, values) in habits {
             #expect(records.filter { $0.0 == id }.map(\.1) == [values])
+        }
+    }
+
+    // MARK: - From version 9, before habits had a why
+
+    /// No habit has a why, and nothing else in the store changes: a habit's targets stay as they were, with none added.
+    @Test func aHabitFromBeforeWhysHasNoneAndTheRestIsAsItWas() throws {
+        try writeVersion9()
+        let file = StoreFile(url: url)
+        let before = try contents(of: file)
+        #expect(before["ZHABIT"]?.count == 2 && before["ZCHECKIN"]?.count == 2 && before["ZREMINDER"]?.count == 2)
+        #expect(before[Self.targets]?.count == 4)
+        #expect(before["ZHABIT"]?.allSatisfy { $0["ZWHY"] == nil } == true)
+
+        for _ in 0..<2 {
+            try open { context in
+                let habits = try Habit.getAll(context: context)
+                #expect(habits.map(\.name) == ["Stretch", "Read"] && habits.allSatisfy { $0.why == nil })
+                for habit in habits {
+                    let days = try TargetRecord.all(of: habit, context: context).map(\.day)
+                    #expect(days == [nil, Day(2026, 3, 9)])
+                    #expect(try habit.target(on: Day(2026, 3, 8), context: context).perWeekWithWhatCounts == "2 a week")
+                    #expect(try habit.target(on: Day(2026, 3, 9), context: context) == habit.target)
+                }
+            }
+        }
+
+        let after = try contents(of: file)
+        #expect(Set(after.keys) == Set(before.keys))
+        for (table, rows) in before {
+            #expect(unchanged(after[table] ?? [], but: ["ZWHY"]) == unchanged(rows), "\(table)")
+        }
+
+        // And one can be written.
+        try open { context in
+            try #require(try Habit.getAll(context: context).first).why = "So I'm not stiff."
+            try context.saveAction()
+        }
+        try open { context in
+            let whys = try Habit.getAll(context: context).map(\.why)
+            #expect(whys == ["So I'm not stiff.", nil])
         }
     }
 
@@ -246,6 +287,50 @@ import Testing
             context.insert(
                 SchemaV8.CheckIn(
                     day: Day(2026, 3, 8), createdAt: added, habit: habit, typeRaw: target.type, valueRaw: "B"))
+        }
+        try context.save()
+    }
+
+    /// A store as the build before this one left it: two habits whose target changed once, with every column set.
+    func writeVersion9() throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let schema = Schema(versionedSchema: SchemaV9.self)
+        let container = try ModelContainer(
+            for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+        let context = container.mainContext
+        context.autosaveEnabled = false
+        let added = Date(timeIntervalSinceReferenceDate: 820_000_000.125)
+        let window = SchemaV9.TimeWindow(name: "Morning", emoji: "🌅")
+        window.applicableDaysOfWeekBitmask = 62
+        context.insert(window)
+        for (order, name) in ["Stretch", "Read"].enumerated() {
+            let habit = SchemaV9.Habit(name: name, createdAt: added + Double(order))
+            context.insert(habit)
+            habit.picture = "🎸"
+            habit.order = Int32(order)
+            habit.applicableDaysOfWeekBitmask = 65
+            habit.checkInCooldownDays = 2
+            habit.checkInTypeRaw = "letterGrade"
+            habit.firstCheckInDayRaw = "2026-03-08"
+            habit.frequencyPerWeek = 2
+            habit.amount = 7.5
+            habit.amountRule = "orFewer"
+            habit.unit = "pages"
+            habit.priorityDaysRaw = ["2026-03-09"]
+            habit.quickAmounts = [10, 2.5]
+            habit.valueMeanings = ["A": "A chapter"]
+            habit.timeWindows = [window]
+            context.insert(SchemaV9.TargetRecord(of: habit, from: nil))
+            habit.frequencyPerWeek = 5
+            habit.lowestCounting = "B"
+            context.insert(SchemaV9.TargetRecord(of: habit, from: Day(2026, 3, 9)))
+            let reminder = SchemaV9.Reminder(habit: habit, createdAt: added)
+            reminder.frequencyDaysRaw = 42
+            reminder.hour = 7
+            context.insert(reminder)
+            context.insert(
+                SchemaV9.CheckIn(
+                    day: Day(2026, 3, 8), createdAt: added, habit: habit, typeRaw: "letterGrade", valueRaw: "B"))
         }
         try context.save()
     }

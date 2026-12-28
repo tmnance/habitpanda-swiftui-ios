@@ -11,10 +11,10 @@ import SwiftUI
 /// Adds or edits a habit, in a sheet: one row for each field, which says what's chosen now, so the whole habit is on
 /// one screen. Tracking, What Counts, and Cooldown open a menu, and the rest open in place. A number habit's target is
 /// a weekly total or an amount a day, chosen by a chip, and it has a unit and quick amounts. Its picture is at the start
-/// of the name's field. `HabitForm` holds what's typed and the rules.
+/// of the name's field, and why it matters is the last row. `HabitForm` holds what's typed and the rules.
 struct HabitAddEditView: View {
     fileprivate enum Field: Hashable {
-        case name, target, amount, unit
+        case name, target, amount, unit, why
         /// Any emoji, for the picture, from the emoji keyboard.
         case anyEmoji
         /// The line on what a value means.
@@ -26,7 +26,7 @@ struct HabitAddEditView: View {
         var hasNumberPad: Bool {
             switch self {
             case .target, .amount, .quickAmount: true
-            case .name, .anyEmoji, .unit, .meaning: false
+            case .name, .anyEmoji, .unit, .why, .meaning: false
             }
         }
     }
@@ -48,8 +48,8 @@ struct HabitAddEditView: View {
 
     var body: some View {
         FormSheet(
-            title: form.title, missing: form.missing, isChanged: form.isChanged, typingIn: focus, toast: $toast,
-            save: save
+            title: form.title, missing: form.missing, isChanged: form.isChanged, typingIn: focus, shownWhole: Field.why,
+            toast: $toast, save: save
         ) {
             FormHeading("Name")
             NameField(form: $form, focus: $focus)
@@ -107,6 +107,15 @@ struct HabitAddEditView: View {
             if form.needsDay {
                 FormNote("Choose at least one day.")
             }
+            VStack(alignment: .leading, spacing: 0) {
+                FormCard { WhyRow(form: $form, focus: $focus) }
+                // Only while it's typed, so a new habit's panda still fits on the screen.
+                if focus == .why {
+                    FormNote("It shows on the habit's page, and its reminders say it, on the Lock Screen too.")
+                }
+            }
+            .padding(.top, 23)
+            .id(Field.why)
             // While the keyboard is down.
             if focus == nil {
                 ReadyPanda(form: form)
@@ -606,6 +615,41 @@ private struct MeaningFields: View {
 
     private func next(after value: String) -> String? {
         form.type.options.drop { $0 != value }.dropFirst().first
+    }
+}
+
+/// Why the habit matters, in a line of the owner's, which is optional. A long one wraps, and its row grows.
+private struct WhyRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Binding var form: HabitForm
+    @FocusState.Binding var focus: HabitAddEditView.Field?
+
+    var body: some View {
+        let layout =
+            dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            // Not by baseline: an empty field's is a line lower.
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+        layout {
+            Text("Why")
+                .foregroundStyle(.text)
+                .accessibilityHidden(true)
+            TextField(
+                "Why", text: $form.values.why, prompt: Text("What's it for?").foregroundStyle(.smallText),
+                axis: .vertical
+            )
+            .foregroundStyle(.text)
+            .focused($focus, equals: .why)
+            .submitLabel(.done)
+            .accessibilityLabel("Why")
+        }
+        .formRow(alignment: .leading)
+        .onTapGesture { focus = .why }
+        .onChange(of: form.values.why) { before, typed in
+            let (line, isDone) = HabitForm.name(typing: typed, over: before)
+            if line != typed { form.values.why = line }
+            if isDone { focus = nil }
+        }
     }
 }
 

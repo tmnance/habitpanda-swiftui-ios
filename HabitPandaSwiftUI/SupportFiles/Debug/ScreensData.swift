@@ -15,6 +15,7 @@
             let timeWindowOrders: [Int]
             var lowestCounting: String?
             var number: NumberSpec?
+            var why: String?
             // The values of each day's check-ins, yesterday's first, or none for a habit never checked in.
             var daysBack: [[String?]] = []
         }
@@ -22,11 +23,11 @@
         // All of them are due in the evening, so with the synthetic habits it's longer than Current Focus on any
         // weekday. None is due in the morning, which that screen opens on.
         private static let marked: [Marked] = [
-            // A miss, and a name that takes two lines on the habit's page. On the grid the week's badge hangs under it, and
-            // with the others after it, it can be scrolled up clear of the message.
+            // A miss, a why, and a name that takes two lines on the habit's page. On the grid the week's badge hangs under
+            // it, and with the others after it, it can be scrolled up clear of the message.
             Marked(
                 name: "No phone for an hour before bed", picture: "📵", type: .successOrFailure, frequencyPerWeek: 5,
-                timeWindowOrders: [2],
+                timeWindowOrders: [2], why: "So the last thing I see at night isn't a screen.",
                 daysBack: [["❌"], ["✅"], ["✅"], [], ["❌"], ["✅"], ["✅"], ["✅"], [], ["✅"]]),
             // Aims above 7 a week, so its ring says "+1", and a day done twice has the count beside its check.
             Marked(
@@ -89,6 +90,7 @@
                         timeWindowOrders: habit.timeWindowOrders,
                         lowestCounting: habit.lowestCounting,
                         number: habit.number,
+                        why: habit.why,
                         priorityDays: [],
                         createdAt: calendar.date(byAdding: .hour, value: 8, to: start) ?? start,
                         checkIns: checkIns,

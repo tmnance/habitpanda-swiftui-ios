@@ -113,9 +113,11 @@ enum ReminderAnswer: String, CaseIterable {
     }
 }
 
-/// What a reminder's notification says under the habit's name.
+/// What a reminder's notification says under the habit's name: why the habit matters, in the owner's words, or for one
+/// without a why, that it's time, and the target.
 enum ReminderWords {
     static func body(for habit: Habit) -> String {
+        if let why = habit.why { return why }
         let target = habit.target
         let counting = target.whatCounts.words.map { ", \($0)" } ?? ""
         return "Time to check in. Your target is \(target.timesAWeek)\(counting)."

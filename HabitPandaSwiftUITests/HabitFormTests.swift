@@ -487,6 +487,46 @@ import Testing
         #expect(!habit.hasMeanings)
     }
 
+    // MARK: - Why
+
+    @Test func aWhyIsSavedWithoutTheSpacesAroundIt() throws {
+        var form = HabitForm()
+        form.values.name = "Stretch"
+        form.values.why = " So I'm not stiff at my desk. "
+
+        let habit = try form.save(on: Day(2026, 3, 10), context: store.context)
+
+        #expect(habit.why == "So I'm not stiff at my desk.")
+        let opened = HabitForm(habit: habit)
+        #expect(opened.values.why == "So I'm not stiff at my desk." && !opened.isChanged)
+    }
+
+    /// Emptied, or nothing but spaces, it's as a habit that never had one, so its page and its reminders don't show a
+    /// blank.
+    @Test(arguments: ["", "  "])
+    func aWhyTakenOutLeavesNothing(typed: String) throws {
+        let habit = makeHabit()
+        habit.why = "So I'm not stiff at my desk."
+        var form = HabitForm(habit: habit)
+        form.values.why = typed
+        #expect(form.isChanged)
+        #expect(habit.why == "So I'm not stiff at my desk.")
+
+        try form.save(on: Day(2026, 3, 10), context: store.context)
+
+        #expect(habit.why == nil)
+    }
+
+    /// It isn't part of the target, so writing one starts no new record.
+    @Test func aWhyIsNoNewTarget() throws {
+        let habit = makeHabit(target: 5)
+        try HabitForm(habit: habit).save(on: Day(2026, 3, 10), context: store.context)
+        var form = HabitForm(habit: habit)
+        form.values.why = "So I sleep."
+        try form.save(on: Day(2026, 3, 20), context: store.context)
+        #expect(try TargetRecord.all(of: habit, context: store.context).count == 1)
+    }
+
     @Test func editingChangesTheHabitOnlyWhenSaved() throws {
         let habit = makeHabit(target: 5)
         try store.save()

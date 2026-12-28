@@ -14,6 +14,9 @@ struct FormSheet<Content: View>: View {
     /// The ID of the row being typed in. The system brings a field into view as the keyboard opens, but not when the
     /// typing moves on to another with the keyboard up, so the form does.
     var typingIn: AnyHashable?
+    /// The ID of a row that stays in view whole while it's typed in, with the note under it. For any other, the system
+    /// keeps only the line being typed above the keyboard.
+    var shownWhole: AnyHashable?
     @Binding var toast: FancyToast?
     /// Saves, and closes the sheet unless it throws.
     let save: () throws -> Void
@@ -44,6 +47,14 @@ struct FormSheet<Content: View>: View {
                     guard before != nil, let row else { return }
                     // Centered above the keyboard: without an anchor, a row behind the keyboard passes for one in view.
                     withAnimation(reduceMotion ? nil : .snappy) { scroll.scrollTo(row, anchor: .center) }
+                }
+                // As the keyboard opens, and as the row grows.
+                .onScrollGeometryChange(for: [CGFloat].self) {
+                    [$0.contentInsets.bottom, $0.contentSize.height]
+                } action: { _, _ in
+                    // At the accessibility sizes the row can be taller than what's left, so the line is what matters.
+                    guard let shownWhole, typingIn == shownWhole, !dynamicTypeSize.isAccessibilitySize else { return }
+                    withAnimation(reduceMotion ? nil : .snappy) { scroll.scrollTo(shownWhole, anchor: .bottom) }
                 }
             }
         }

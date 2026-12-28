@@ -14,6 +14,8 @@ struct HabitForm {
         var lowestCounting: String?
         /// What earns each value, by the value. Lines for the values of another type stay, in case it changes back.
         var meanings: [String: String] = [:]
+        /// Why the habit matters, as typed: a line, or empty.
+        var why = ""
         var days = DayOfWeek.WeekSubset.all.days
         var timeWindows: Set<TimeWindow> = []
         /// Days off after a check-in, or 0 for none.
@@ -67,6 +69,7 @@ struct HabitForm {
             opened.type = habit.checkInType
             opened.lowestCounting = habit.lowestCounting
             opened.meanings = habit.valueMeanings ?? [:]
+            opened.why = habit.why ?? ""
             opened.days = Set(habit.applicableDayIndexes.compactMap(DayOfWeek.Day.from(offset:)))
             opened.timeWindows = Set(habit.timeWindows ?? [])
             opened.cooldownDays = Int(habit.checkInCooldownDays ?? 0)
@@ -136,10 +139,10 @@ struct HabitForm {
         return String(target)
     }
 
-    /// The name's field grows with its text, and so does a value's, so the Return key adds a line to it. This takes the
-    /// line out again: Return ends the typing, and text pasted over several lines goes on one. Typed fast, Return comes in
-    /// one change with the letters before it, so what tells the two apart is where the line is: at the end of what's new,
-    /// and nowhere else in it.
+    /// The name's field grows with its text, and so do a value's and the why's, so the Return key adds a line to it. This
+    /// takes the line out again: Return ends the typing, and text pasted over several lines goes on one. Typed fast, Return
+    /// comes in one change with the letters before it, so what tells the two apart is where the line is: at the end of
+    /// what's new, and nowhere else in it.
     static func name(typing text: String, over before: String) -> (name: String, isDone: Bool) {
         guard text.contains(where: \.isNewline) else { return (text, false) }
         let start = zip(text, before).prefix { $0 == $1 }.count
@@ -318,6 +321,8 @@ struct HabitForm {
         saved.lowestCounting = whatCounts.lowest
         let meanings = values.meanings.mapValues(Self.line).filter { !$0.value.isEmpty }
         saved.valueMeanings = meanings.isEmpty ? nil : meanings
+        let why = Self.line(values.why)
+        saved.why = why.isEmpty ? nil : why
         saved.applicableDayIndexes = values.days.map(\.rawValue).sorted()
         saved.checkInCooldownDays = Int32(values.cooldownDays)
         saved.timeWindows = Array(values.timeWindows)

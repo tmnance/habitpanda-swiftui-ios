@@ -113,9 +113,9 @@
             // A mood too low to count, which is gray.
             let energy = try #require(habits["Energy level"])
             #expect(energy.lowestCounting == "🙂" && values(energy, 1) == ["😟"])
-            // A miss, and a long name.
+            // A miss, a why, and a long name.
             let phone = try #require(habits["No phone for an hour before bed"])
-            #expect(values(phone, 1) == ["❌"])
+            #expect(values(phone, 1) == ["❌"] && phone.why != nil)
             // Never checked in, so it's new.
             let floss = try #require(habits["Floss"])
             #expect(floss.checkIns.isEmpty)
