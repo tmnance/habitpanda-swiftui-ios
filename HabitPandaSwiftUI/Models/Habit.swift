@@ -91,6 +91,117 @@ extension Habit {
         try context.saveAction()
     }
 
+    // MARK: - Set aside
+
+    /// The day the habit was set aside, or nil for one that's on the grid.
+    var setAsideDay: Day? { setAsideDayRaw.flatMap { Day(stored: $0) } }
+
+    /// Whether the habit is set aside: off the grid and Current Focus, with no reminders and nothing from Apple Health, and
+    /// all it recorded kept.
+    var isSetAside: Bool { setAsideDayRaw != nil }
+
+    /// Sets the habit aside, in one save. It keeps its place in the order, to come back to. The caller refreshes the
+    /// notifications.
+    func setAside(on day: Day, context: ModelContext) throws {
+        setAsideDayRaw = day.stored
+        try context.saveAction()
+    }
+
+    /// Brings the habit back to the grid, in one save. What Apple Health holds from while it was away stays out of it. The
+    /// caller refreshes the notifications.
+    func bringBack(today: Day, context: ModelContext) throws {
+        setAsideDayRaw = nil
+        if healthRuleRaw != nil { settleHealth(before: today) }
+        try context.saveAction()
+    }
+
+    // MARK: - Apple Health
+
+    /// Whether a habit tracked this way can check itself in: one that's done or not. A grade, a mood, or an amount is the
+    /// owner's to give.
+    var canCheckItselfIn: Bool { checkInType == .success || checkInType == .successOrFailure }
+
+    /// When the habit checks itself in from Apple Health, or nil when it doesn't.
+    var healthRule: HealthRule? { canCheckItselfIn ? healthRuleRaw.flatMap(HealthRule.init(stored:)) : nil }
+
+    /// The days Apple Health is done with, oldest first.
+    private(set) var healthDays: [Day] {
+        get { healthDaysRaw?.compactMap { Day(stored: $0) } ?? [] }
+        set { healthDaysRaw = newValue.isEmpty ? nil : newValue.sorted().map(\.stored) }
+    }
+
+    /// Leaves every day before today as it is, whatever Apple Health holds for it.
+    private func settleHealth(before today: Day) {
+        healthDays = (1..<HealthRule.daysRead).map { today.adding(days: -$0) } + healthDays.filter { $0 == today }
+    }
+
+    /// Sets when the habit checks itself in, from today on, in one save.
+    func setHealthRule(_ rule: HealthRule, today: Day, context: ModelContext) throws {
+        healthRuleRaw = rule.stored
+        settleHealth(before: today)
+        try context.saveAction()
+    }
+
+    /// A removed rule, to bring it back as it was.
+    struct RemovedHealthRule {
+        fileprivate let rule: String?
+        fileprivate let days: [String]?
+    }
+
+    /// Stops the habit from checking itself in. What it recorded stays.
+    @discardableResult
+    func removeHealthRule(context: ModelContext) throws -> RemovedHealthRule {
+        let removed = RemovedHealthRule(rule: healthRuleRaw, days: healthDaysRaw)
+        healthRuleRaw = nil
+        healthDaysRaw = nil
+        try context.saveAction()
+        return removed
+    }
+
+    /// Brings back a rule just removed. Does nothing when its habit is gone too.
+    func restoreHealthRule(_ removed: RemovedHealthRule, context: ModelContext) throws {
+        guard modelContext != nil else { return }
+        healthRuleRaw = removed.rule
+        healthDaysRaw = removed.days
+        try context.saveAction()
+    }
+
+    /// Checks in each habit on the days that met its rule, in one save, and returns how many check-ins that made. A day
+    /// checks in once: it's marked as done with, so a check-in taken back doesn't come again, and so is one that already
+    /// had an answer of the owner's own, which stays.
+    static func checkInFromHealth(_ found: [Day: HealthDay], today: Day, context: ModelContext) throws -> Int {
+        let days = (0..<HealthRule.daysRead).map { today.adding(days: -$0) }.reversed()
+        // Every read before any change, so a failed one leaves nothing waiting for the next save.
+        var met: [(habit: Habit, day: Day, isOpen: Bool)] = []
+        for habit in try onGrid(context: context) {
+            guard let rule = habit.healthRule else { continue }
+            let settled = habit.healthDays
+            for day in days where !settled.contains(day) && found[day].map(rule.isMet(by:)) ?? false {
+                met.append((habit, day, try context.checkedCount(CheckIn.onDay(day, of: habit)) == 0))
+            }
+        }
+        guard !met.isEmpty else { return 0 }
+        for (habit, day, isOpen) in met {
+            if isOpen {
+                let type = habit.checkInType
+                habit.insertCheckIn(on: day, type: type, value: type.doneValue, source: .health, context: context)
+            }
+            // The days no longer read are let go.
+            habit.healthDays = habit.healthDays.filter { days.contains($0) } + [day]
+        }
+        try context.saveAction()
+        return met.count { $0.isOpen }
+    }
+
+    /// Takes back check-ins that came from Apple Health, of any habits, in one save. They don't come again.
+    static func takeBackFromHealth(_ checkIns: [CheckIn], context: ModelContext) throws {
+        let left = checkIns.filter { $0.modelContext != nil }
+        for (_, ofHabit) in Dictionary(grouping: left, by: \.habit.persistentModelID) {
+            try ofHabit.first?.habit.deleteUnsaved(ofHabit, context: context)
+        }
+        try context.saveAction()
+    }
+
     // MARK: - First check-in day
     // `firstCheckInDay` is the stored day of the habit's earliest check-in, of any type, so the grid knows where the
     // habit starts without a query. Check-ins are only ever added or deleted, and only through the writes below,
@@ -189,6 +300,7 @@ extension Habit {
         let typeRaw: String?
         let valueRaw: String?
         let uuid: UUID?
+        let sourceRaw: String?
 
         init(_ checkIn: CheckIn) {
             day = checkIn.day
@@ -196,6 +308,7 @@ extension Habit {
             typeRaw = checkIn.typeRaw
             valueRaw = checkIn.valueRaw
             uuid = checkIn.uuid
+            sourceRaw = checkIn.sourceRaw
         }
     }
 
@@ -231,7 +344,7 @@ extension Habit {
             context.insert(
                 CheckIn(
                     day: checkIn.day, createdAt: checkIn.createdAt, habit: self, typeRaw: checkIn.typeRaw,
-                    valueRaw: checkIn.valueRaw, uuid: checkIn.uuid))
+                    valueRaw: checkIn.valueRaw, uuid: checkIn.uuid, sourceRaw: checkIn.sourceRaw))
             noteCheckIn(on: checkIn.day)
         }
     }
@@ -270,8 +383,12 @@ extension Habit {
         return Added(checkIn: checkIn)
     }
 
-    private func insertCheckIn(on day: Day, type: CheckInType, value: String?, context: ModelContext) -> CheckIn {
-        let checkIn = CheckIn(day: day, habit: self, typeRaw: type.rawValue, valueRaw: value)
+    @discardableResult
+    private func insertCheckIn(
+        on day: Day, type: CheckInType, value: String?, source: CheckIn.Source? = nil, context: ModelContext
+    ) -> CheckIn {
+        let checkIn = CheckIn(
+            day: day, habit: self, typeRaw: type.rawValue, valueRaw: value, sourceRaw: source?.rawValue)
         context.insert(checkIn)
         noteCheckIn(on: day)
         return checkIn
@@ -308,6 +425,11 @@ extension Habit {
             Logger.persistence.failure("Couldn't fetch the habits", error)
             throw error
         }
+    }
+
+    /// The ones that aren't set aside, in order: what the grid, Current Focus, the reminders, and Apple Health go by.
+    static func onGrid(context: ModelContext) throws -> [Habit] {
+        try getAll(context: context).filter { !$0.isSetAside }
     }
 
     static func get(withUUID uuid: UUID, context: ModelContext) throws -> Habit? {

@@ -461,8 +461,15 @@ private struct DayCheckIns: View {
 
     /// What was recorded, and Remove beside it, or under it once they don't fit side by side.
     private func row(_ checkIn: CheckIn) -> some View {
-        let name = Text(habit.name(of: checkIn.type, value: checkIn.value))
-            .foregroundStyle(.text)
+        let name = VStack(alignment: .leading, spacing: 2) {
+            Text(habit.name(of: checkIn.type, value: checkIn.value))
+                .foregroundStyle(.text)
+            if checkIn.isFromHealth {
+                Text("From Apple Health")
+                    .font(.subheadline)
+                    .foregroundStyle(.smallText)
+            }
+        }
         let remove = Button("Remove") {
             grid.remove(checkIn, from: habit, context: modelContext)
         }

@@ -37,7 +37,7 @@ struct CurrentFocusView: View {
     @AccessibilityFocusState private var voiceOverHabit: PersistentIdentifier?
 
     @Query(sort: TimeWindow.inOrder) private var timeWindows: [TimeWindow]
-    @Query(sort: Habit.inOrder) private var habits: [Habit]
+    @Query(filter: #Predicate<Habit> { $0.setAsideDayRaw == nil }, sort: Habit.inOrder) private var habits: [Habit]
 
     var body: some View {
         @Bindable var router = router
@@ -123,7 +123,8 @@ struct CurrentFocusView: View {
             .modifier(FocusDayCloser(grid: focus.grid))
             .onAppear(perform: load)
             .onNewDay { load() }
-            .onReminderAnswered(perform: load)
+            .onCheckedInElsewhere(perform: load)
+            .showsHealthNews(on: .currentFocus, toast: $grid.toast)
             // A habit added, deleted, or reordered elsewhere, or a time window changed.
             .onChange(of: habits) { load() }
             .onChange(of: timeWindows) { load() }

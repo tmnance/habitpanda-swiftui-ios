@@ -136,7 +136,7 @@ The green is Clover in light and Young Bamboo in dark. In light it's two greens:
 | Dot | `dot` | An empty past day | `#748378` | `#6E7D71`, or `#7C8B7F` with Increase Contrast |
 | Check-in toast | `checkInToast`, `onCheckInToast` | Behind a check-in, a grade, or a mood, and the text on it | `#018429`, `#FFFFFF` on it | `#85DB85`, `#0A1A0B` on it |
 | Miss toast | `missToast`, `onMissToast` | Behind a miss or a removal, and the text on it. Neutral | `#2B352D`, `#FFFFFF` on it | `#E9F0E8`, `#17211A` on it |
-| Day off toast | `dayOffToast`, `onDayOffToast` | Behind a day off, and the text on it | `#4B5A50`, `#FFFFFF` on it | `#B6C2B8`, `#17211A` on it |
+| Day off toast | `dayOffToast`, `onDayOffToast` | Behind a day off or a habit set aside, and the text on it | `#4B5A50`, `#FFFFFF` on it | `#B6C2B8`, `#17211A` on it |
 | Delete and error | `delete`, `onDelete` | Delete Habit, Remove Reminder, Delete Check-Ins, an error's toast, and the text on it | `#8A2F1B`, `#FFFFFF` on it | `#FFB4A1`, `#3A0D03` on it |
 | Delete, in a swipe | `deleteSwipe` | Behind a swipe's Remove or Delete, whose text the iPhone always draws in white | `#8A2F1B`, `#FFFFFF` on it | `#B8452D`, `#FFFFFF` on it |
 | Chart fill | `chartFill` | Under the chart's line. It keeps the paler green today's column had | `#CEF3D1` | `#1E371E` |
@@ -506,7 +506,7 @@ Two Zs cut from paper: flat shapes with sharp corners, each end snipped on the s
 * the large one: `M3.4 11H12v1.9L5.6 18.7h6.8l-.8 1.9H2.6v-1.9L9 12.9H2.6z`
 * the small one: `M14 4h5.8v1.6l-4 3.6h4.3l-.6 1.6h-6.1V9.2l4-3.6h-4z`
 
-The box is a mark's size, 21. They're `DayOffMark`, used wherever a day off is: a cell, Day Off in the day's options, All Check-Ins, and the day off toast.
+The box is a mark's size, 21. They're `DayOffMark`, used wherever a day off is: a cell, Day Off in the day's options, All Check-Ins, the day off toast, and the toast of a habit set aside.
 
 #### A Mood's Face
 
@@ -632,7 +632,7 @@ The picture is at the start of the name's field, as a button as high as the fiel
 | The main button: Check In, Add Habit, and Finish Up or End the Day once nothing is left | A capsule filled with the main button's color, 50 high |
 | The second button: Day Options, Change, Remove Check-In on details, Remove in the day's options, and All Habits once the day is finished | A capsule in the tinted button's fill, with its words in the tint |
 | Finish Up, or End the Day, while habits are left | A capsule in the card's color with a control border, floating 10 above the tab bar with a shadow. The list ends at the button's middle, so nothing shows between it and the tab bar |
-| A text button: Add Reminder, Add a Why, Change in Settings, Suggest One, Suggest Again | The tint, in semibold, with a 44 high target |
+| A text button: Add Reminder, Add a Why, Check In by Itself, Change in Settings, Suggest One, Suggest Again | The tint, in semibold, with a 44 high target |
 | Save, in a form's top bar | The system's round button, filled with the main button's color, with a check in the color of text on it |
 | The other top bar buttons, and the tab bar | The system's, with the tint on the selected tab. Current Focus's tab has a badge with how many are left there, in the main button's color, with the text on it |
 | A day's chip, and a time of day's, on the forms | A capsule 44 high: a control border when unchosen, filled with the main button's color when chosen. Seven days fit a line at the default text size, as circles, and take two at the largest standard size |
@@ -647,7 +647,7 @@ The picture is at the start of the name's field, as a button as high as the fiel
 | A number habit's target, on the habit form | Two chips, A Weekly Total and An Amount a Day, over the amount typed in place, with "or more" or "or fewer" beside it on a capsule in a control's fill that opens a menu |
 | A value with its line, in the day's options and on details | A tile as a row, at least as high as a grid cell, in the same border and fill: the letter or face at the leading edge, and the line beside it |
 | The picture's button, and its tray | Under "A Habit's Picture" |
-| Delete Habit, Remove Reminder, and Remove Why | A row of its own, with its words in the delete color, in semibold |
+| Delete Habit, Remove Reminder, Remove Why, and Stop Checking In by Itself | A row of its own, with its words in the delete color, in semibold |
 | Delete Check-Ins' button | Filled with the delete color |
 | A swipe's Remove or Delete | The system's, filled with the swipe's delete color. The iPhone draws its text in white and takes no other color |
 | A segmented control, the time wheel, and an alert | The system's, with the tint |

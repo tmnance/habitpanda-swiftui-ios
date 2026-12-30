@@ -121,8 +121,10 @@ All Habits ─┬─ Day options (sheet)                tap a past day, or a gra
             │                 ├─ All check-ins ── Delete check-ins (sheet)
             │                 ├─ Why (sheet)
             │                 ├─ Reminder (sheet)
+            │                 ├─ Apple Health (sheet)
             │                 └─ Edit Habit (sheet)
             ├─ Add Habit (sheet)
+            ├─ Set Aside ── Habit details         only while a habit is set aside
             ├─ Reorder Habits (sheet)
             └─ Settings ─┬─ Backup
                          └─ Admin (debug builds)
@@ -235,6 +237,8 @@ One check-in is enough for a habit to leave "7 left today", as now, so a habit w
 
 **Other states**
 * **No habits:** says "No Habits Yet", with an Add Habit button right there, not a pointer to the toolbar. Nothing explains what the grid will show once there is one. There's no today to rest on, so there's no room for the panda either. Reorder is dimmed until there are two habits.
+* **Habits set aside:** one line after the last habit, "2 Set Aside", which opens them. It's as wide as the screen and stays in view as the days scroll sideways, as a habit's line does. With none, it isn't there. Built.
+* **Every habit set aside:** "No Habits Right Now", with Add Habit, and "2 Set Aside" under it. Current Focus says the same. Built.
 * **Many habits:** 10 fill more than a screen and 25 scroll without losing the dates or the names. At the default text size, when their names fit on one line, 7 whole rows show above the tab bar from nine habits on, and 8 once the room above the grid has folded away. Up to eight habits, 6 do, and then 7. With several long names, one fewer does.
 * **Can't read the data:** keeps what it showed and says so.
 
@@ -290,12 +294,12 @@ One page, without tabs (Q13).
 * Edit.
 
 **Arrangement:** chosen by the owner from five wireframes on 2026-12-15 (Grouped List).
-* The system's grouped list, with a card for each part below. Last 7 Days, Why, Recent Days, By Month, and Reminders have a heading above their card.
+* The system's grouped list, with a card for each part below. Last 7 Days, Why, Recent Days, By Month, Reminders, and Apple Health have a heading above their card.
 * The picture and the name are above the first card, on the sky. The name takes a second line when it needs one, so it ends before the sky's sun or moon at the right, and its time windows are under it. One that would take a third is set smaller, by as little as fits it in two, down to three quarters of its size. One too long even for that takes the lines it needs and is never cut short. At the accessibility sizes it keeps its size. Once they scroll away, the top bar shows them, without the time windows.
 * The panda looks over the top edge of today's card, at the right. The words beside it, the time windows or a name with none under it, wrap before they reach it. No other card or button on the page has one, though the choice said cards and buttons ("Left Open").
 * Recent Days is the grid's strip, with today at the right edge. At the default text size 7 whole days show, the ones the progress counts.
 * By Month was chosen from three drawings on 2026-12-20 (Month). The others, six months of small squares and a bar a week, were only to look at. Built.
-* All Check-Ins and Delete Habit are each in a card of their own, and the space above Delete Habit is larger.
+* All Check-Ins is in a card of its own, and so are Set Aside and Delete Habit together, with a larger space above them.
 * Built, as a scrolling page of cards in the grouped list's shape. Check In and a value record at once, with Undo, and Day Options and Change open the grid's day options. The recent days are the grid's cells, with its taps. Last 7 Days says "4 of 5" and "3 the week before", over the chart, or "B or better, 3 the week before" for a habit with a lowest grade. When that doesn't fit beside the count, it goes whole under it. A reminder's row opens its form, which now has Remove Reminder. All Check-Ins opens the history, a screen of its own.
 
 **Holds, in this order**
@@ -312,8 +316,10 @@ One page, without tabs (Q13).
    * Every week is whole, so the first and the last can hold days of the months beside it, with their numbers in gray. Days after today have a number and no mark.
    * Each week ends with how many count toward the target, and the target is under the weeks: "The target is 5 a week, B or better." A week before the first check-in, or after today, has no count.
 6. **Reminders:** each reminder's time and days. Tap one to change it. Add Reminder. A note, such as what a reminder does, or that they won't arrive, is inside the card, at its foot.
-7. **All check-ins:** the count, and the way to the full history.
-8. **Delete Habit:** at the end of the page, visible without opening Edit. It asks first.
+7. **Apple Health:** when the habit checks itself in, "Running, 20 minutes or more", over "Checks in by itself". A tap opens it to change or remove, in a sheet of its own ("Apple Health"). Without a rule, the card has Check In by Itself. Only a plain or a pass or fail habit has this part: a grade, a mood, or an amount is the owner's to give. Built.
+8. **All check-ins:** the count, and the way to the full history.
+9. **Set Aside:** takes the habit off the grid, Current Focus, and the reminders, and keeps all it recorded. It doesn't ask, since nothing is lost, and its toast has Undo. The page stays. Built.
+10. **Delete Habit:** at the end of the page, visible without opening Edit. It asks first.
 
 **States**
 * **Never checked in:** progress says there's nothing to show yet, without a chart; Check In, or the values, are still first.
@@ -323,6 +329,7 @@ One page, without tabs (Q13).
 * **A number habit:** an amount a day counts a day that reaches it, "7 hours or more" or "2 coffees or fewer" (Q56), and one that doesn't says it's saved and what counts, as a grade does. A weekly total adds up its amounts: progress is "60 of 100 pages", the chart's line is the last 7 days' amounts added up (Q58), and By Month's weeks end with their totals. Built.
 * **Done today:** says so. A plain habit aiming above 7 a week keeps Check In, since it can be done more than once a day, and one aiming at 7 or fewer offers Remove Check-In. The other types can change the day's answer (Q21).
 * **Day off today:** says so and why (taken, not a day for this habit, or cooling down until a date).
+* **Set aside:** today's card says "Set Aside", over "Since December 29", with Bring Back in place of the check-in's buttons, and the end of the page has only Delete Habit. The rest is as it was, so an old day can still be fixed. Bring Back puts it where it was in the order, with its reminders as they were, and has Undo. The days it was away look like any other empty days. Built.
 * **No reminders:** Add Reminder and one line on what a reminder does.
 * **Notifications off for the app:** the reminders stay listed, with a line that they won't arrive and a button to the iPhone's settings.
 
@@ -467,6 +474,27 @@ The picture is part of the form like any field: changing it is a change that Can
 
 **Large text:** scrolls. The switch stays beside its label, which wraps.
 
+### Apple Health (Sheet)
+
+**For:** having a habit check itself in, on a day with a workout or enough steps.
+
+**Always shows:** what it takes, when it starts, Cancel, and Save.
+
+**Arrangement:** the reminder form's short sheet, with the habit's page behind it. Built.
+* A Workout and Steps are two chips. A workout has its kind, or any, and at least how many minutes, or any length. Steps have at least how many. It opens on any workout, which can be saved as it is.
+* The line under them says when: "Checks in once a day, from today on. A day you've already answered stays as it is." On one that's set, it adds where to look if it never checks in, since the iPhone doesn't tell the app that it may not read something.
+* Stop Checking In by Itself is last, once there's a rule. It closes the sheet and says so in a toast on the page, with Undo. What it recorded stays.
+
+**States:** adding; editing; nothing changed (a swipe closes it); something changed (a swipe or Cancel asks "Discard Changes?"); can't save (the form stays, with everything chosen).
+
+**Large text:** scrolls.
+
+### Set Aside
+
+**For:** finding a habit that was set aside, to look at or to bring back.
+
+**Always shows:** each one's picture and name, over "Since December 29", in a card, with one line under it: they keep what was recorded, and have no reminders until they're brought back. A tap opens the habit's page, which has Bring Back. With none left, it says "Nothing is set aside." Built.
+
 ### Reorder Habits (Sheet)
 
 **For:** changing the order on the grid and Current Focus.
@@ -609,6 +637,9 @@ Taps are counted from the tab's first screen. Typing, scrolling, and setting a t
 | 9 | Make a habit today's priority | Grid, or Current Focus, with a hold | None | **2** |
 | | | Grid, without a hold | None | **3** |
 | 10 | Delete a habit | Grid | 3 | **3** |
+| 14 | Set a habit aside | Grid | None | **2** |
+| 14 | Bring one back | Grid | None | **3** |
+| 15 | Have a habit check itself in after any workout | Grid | None | **3**, and the iPhone's own question the first time |
 | | Back up | Grid | 3 | **3** |
 | 13 | Give a new habit the picture suggested | Add Habit | None | **0** |
 | 13 | Give it one of the few offered, or none | Add Habit | None | **2** |
@@ -725,6 +756,29 @@ A swipe down or Cancel closes a form that wasn't changed. One that was asks "Dis
 
 For a habit already there, open Edit Habit and start at 2.
 
+### 14. Set a Habit Aside, and Bring It Back
+
+1. On details, scroll to the end and tap Set Aside. The toast has Undo.
+2. The grid shows, without it, with a line at its end that says how many are set aside. It's off Current Focus and its tab's count, it has no reminders, it's no longer one of today's priorities that the 8 PM notification waits for, and Apple Health leaves it alone.
+3. To bring it back, tap that line, then the habit, then Bring Back.
+
+Built.
+
+### 15. Have a Habit Check Itself In
+
+1. On details, tap Check In by Itself, under Apple Health.
+2. Choose a workout or steps, and Save. The first time, the iPhone asks to read Apple Health, with the habit's page behind it. It asks again only for a kind it was never asked about. The app only reads, and nothing leaves the iPhone.
+3. From that day on, a day that meets it is checked in, once, when the app opens. A day since the last time counts on its own day, up to a week back. Apple Health never wakes the app. The background refresh that keeps the reminders going, about once a day, reads it too.
+4. The next time the app is open, a toast says so, with Undo: "Checked In", over "Run, today, from Apple Health".
+
+* **What the owner answered stays,** a miss and a day off included.
+* **One taken back stays away,** by Undo, a tap, or Remove.
+* **It says where it came from** in the day's options and in All Check-Ins: "Done, from Apple Health".
+* **There's no celebration,** since nobody is there for it.
+* **A day it filled needs no reminder,** so that day's goes, as after any check-in. Until the app has been opened, one can still come for a day that's done.
+
+Restoring a backup that has rules onto a phone that was never asked also asks, after the restore. Built, all of it.
+
 ---
 
 ## Rules for Every Screen
@@ -805,6 +859,8 @@ Title case for titles, buttons, and menu items. Sentences for everything else, w
 | **Last 7 days** | The count held against the target | 7-Day Rolling Sum |
 | **Time of Day** | The windows, as a whole | Applicable Time Windows |
 | **Why** | The owner's words on why a habit matters | Motivation, reason, notes |
+| **Check In by Itself** | A habit that Apple Health checks in | Auto check-in, sync, automation |
+| **Set Aside**, **Bring Back** | A habit off the grid for now, with all it recorded kept | Archive, pause, hide |
 | **Picture** | The emoji beside a habit's name. None is the choice to have none | Icon, emoji, image |
 | **Suggest One**, **Suggest Again** | The button that lets the name choose the picture: "Again" once one was suggested in this form | Reset, automatic |
 | **New** | A habit never checked in | Not started, which is a day |
@@ -841,6 +897,8 @@ In the order they'd be noticed. Anything not listed stays.
 22. A habit can be tracked with a number, such as pages or hours, toward a weekly total or an amount a day, with "or more" or "or fewer" (Q53 to Q58). Its quick amounts record with one tap, and a reminder takes one typed in. Built.
 23. A plain habit aiming at 7 a week or fewer is done or not: a tap on today, once it's done, takes the check-in back, with Undo, in place of adding another (Q21). A past day still opens its options. Built.
 24. A habit can say why it matters, in the owner's words, in a section of its page that has its own sheet to write it in. It's private: its reminders say it only when a switch there is on, and never while the iPhone is locked. Built.
+25. A plain or a pass or fail habit can check itself in from Apple Health, on a day with a workout or enough steps, by a rule set in a section of its page. Built.
+26. A habit can be set aside: off the grid, Current Focus, and the reminders, with all it recorded kept, until it's brought back. Built.
 
 ## What the New Look Changes
 

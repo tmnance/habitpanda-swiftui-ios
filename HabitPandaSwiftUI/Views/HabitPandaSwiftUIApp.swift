@@ -51,6 +51,7 @@ struct HabitPandaSwiftUIApp: App {
                 if phase == .active, await ReminderNotificationService.readPreviewSetting() {
                     ReminderNotificationService.refreshNotificationsForAllReminders()
                 }
+                if phase == .active { await HealthCheckIns.shared.run() }
                 // Pulling down Notification Center leaves the app too, so what was just done is gone from it.
                 await ReminderNotificationService.removeOutdatedDeliveredNotifications()
             }

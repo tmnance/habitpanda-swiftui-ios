@@ -23,7 +23,9 @@ import Testing
         ]
         let checkIns: [Backup.CheckIn] = [
             .init(dayRaw: "2026-03-07", createdAt: added + 3600.5, typeRaw: "dayOff", uuid: nil, valueRaw: nil),
-            .init(dayRaw: "2026-03-08", createdAt: added, typeRaw: "letterGrade", uuid: ids[3], valueRaw: "B"),
+            .init(
+                dayRaw: "2026-03-08", createdAt: added, sourceRaw: "health", typeRaw: "letterGrade", uuid: ids[3],
+                valueRaw: "B"),
             .init(dayRaw: "2026-03-08", createdAt: added + 1, typeRaw: nil, uuid: ids[4], valueRaw: ""),
             .init(dayRaw: "2026-03-09", createdAt: added + 2, typeRaw: "number", uuid: nil, valueRaw: "1234.5"),
         ]
@@ -51,9 +53,10 @@ import Testing
                     // A number habit's columns are kept when its type changes, so a grade habit can hold them.
                     amount: 7.5, amountRule: "orFewer",
                     applicableDaysOfWeekBitmask: 65, checkInCooldownDays: 2, checkInTypeRaw: "letterGrade",
-                    createdAt: added, frequencyPerWeek: 3, lowestCounting: "B", name: "Read \"slowly\", daily",
+                    createdAt: added, frequencyPerWeek: 3, healthDaysRaw: ["2026-03-07", "2026-03-08"],
+                    healthRuleRaw: "workout:run:20", lowestCounting: "B", name: "Read \"slowly\", daily",
                     order: 0, picture: "📖", priorityDaysRaw: ["2026-03-07", "2026-03-08"], quickAmounts: [10, 2.5],
-                    showsWhyInReminders: true, unit: "pages, \"short\"", uuid: ids[1],
+                    setAsideDayRaw: "2026-03-09", showsWhyInReminders: true, unit: "pages, \"short\"", uuid: ids[1],
                     valueMeanings: ["A": "A chapter, \"slowly\"", "😄": "Any, with tea"],
                     why: "So the last thing I see isn't a \"screen\",\nor two",
                     timeWindows: [0, 1], reminders: reminders, checkIns: checkIns, targetRecords: targetRecords),
@@ -126,8 +129,8 @@ import Testing
         var json = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
         var habits = try #require(json["habits"] as? [[String: Any]])
         for name in [
-            "amount", "amountRule", "lowestCounting", "picture", "priorityDaysRaw", "quickAmounts",
-            "showsWhyInReminders", "unit", "targetRecords", "valueMeanings", "why",
+            "amount", "amountRule", "healthDaysRaw", "healthRuleRaw", "lowestCounting", "picture", "priorityDaysRaw",
+            "quickAmounts", "setAsideDayRaw", "showsWhyInReminders", "unit", "targetRecords", "valueMeanings", "why",
         ] {
             #expect(habits[1].removeValue(forKey: name) != nil, "\(name) is in the file")
         }
@@ -138,10 +141,13 @@ import Testing
         var expected = Self.sample
         expected.habits[1].amount = nil
         expected.habits[1].amountRule = nil
+        expected.habits[1].healthDaysRaw = nil
+        expected.habits[1].healthRuleRaw = nil
         expected.habits[1].lowestCounting = nil
         expected.habits[1].picture = nil
         expected.habits[1].priorityDaysRaw = nil
         expected.habits[1].quickAmounts = nil
+        expected.habits[1].setAsideDayRaw = nil
         expected.habits[1].showsWhyInReminders = nil
         expected.habits[1].targetRecords = nil
         expected.habits[1].unit = nil
@@ -238,6 +244,41 @@ import Testing
         let whys = habits.map(\.why)
         #expect(whys == [Self.sample.habits[1].why, nil])
         #expect(habits.allSatisfy { !$0.showsWhyInReminders })
+    }
+
+    /// Such a file has no rules for Apple Health and nothing set aside, and is otherwise as it is now.
+    @Test func aFileFromBeforeAppleHealthIsReadAsItIs() throws {
+        var older = Self.sample
+        older.version = 6
+        for index in older.habits.indices {
+            older.habits[index].healthDaysRaw = nil
+            older.habits[index].healthRuleRaw = nil
+            older.habits[index].setAsideDayRaw = nil
+            for checkIn in older.habits[index].checkIns.indices {
+                older.habits[index].checkIns[checkIn].sourceRaw = nil
+            }
+        }
+        let file = try JSONEncoder().encode(older)
+        #expect(!String(decoding: file, as: UTF8.self).contains("ealth"))
+
+        let store = TestStore()
+        try Backup.decode(file).restore(into: store.context)
+
+        older.version = Backup.currentVersion
+        #expect(try Backup.make(context: store.context, now: Self.sample.writtenAt) == older)
+    }
+
+    /// One edited by hand, say: a rule this app can't read, or a day that isn't one.
+    @Test func aRuleOrADayItCantReadIsRefused() throws {
+        var broken = Self.sample
+        broken.habits[1].healthRuleRaw = "sleep:8"
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONEncoder().encode(broken)) }
+        broken = Self.sample
+        broken.habits[1].healthDaysRaw = ["2026-13-01"]
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONEncoder().encode(broken)) }
+        broken = Self.sample
+        broken.habits[1].setAsideDayRaw = "yesterday"
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(JSONEncoder().encode(broken)) }
     }
 
     /// One edited by hand, say. A picture is one emoji or none.
@@ -343,7 +384,8 @@ import Testing
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":4}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":5}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":6}"#.utf8)) }
-        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":7}"#.utf8)) }
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":7}"#.utf8)) }
+        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":8}"#.utf8)) }
         // A habit in a time window the file doesn't have.
         var broken = Self.sample
         broken.habits[1].timeWindows = [2]

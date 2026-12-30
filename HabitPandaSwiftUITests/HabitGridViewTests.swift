@@ -54,14 +54,18 @@ import UIKit
 
     /// The grid's scroll ends right at the last habit's foot, so its days come clear of the tab bar. The grid is a lazy
     /// stack: until it has laid out every habit, its height is a guess, and at the default text size, whose columns are a
-    /// quarter of a point wider than drawn, it once stayed one, 47 points short with fifteen habits.
-    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility5]) func theScrollEndsAtTheLastHabit(
-        size: DynamicTypeSize
+    /// quarter of a point wider than drawn, it once stayed one, 47 points short with fifteen habits. With habits set aside,
+    /// it ends at the line that says how many.
+    @Test(arguments: [DynamicTypeSize.large, .xxxLarge, .accessibility5], [0, 2]) func theScrollEndsAtTheLastHabit(
+        size: DynamicTypeSize, setAside: Int
     ) async throws {
         for index in 0..<15 {
             // The last name takes two lines, or more.
             store.makeHabit(name: index < 14 ? "Habit \(index)" : "No phone or television for a whole hour before bed")
                 .order = Int32(index)
+        }
+        for index in 0..<setAside {
+            store.makeHabit(name: "Away \(index)").setAsideDayRaw = "2026-03-10"
         }
         try store.save()
         let start = Calendar.newYork.day(2026, 3, 1)
@@ -83,10 +87,13 @@ import UIKit
         // The room above the grid, the dates, and every habit.
         let metrics = GridMetrics(size).filling(window.bounds.width)
         let days = GridDay.days(from: start, through: end, calendar: .newYork)
-        let habits = try Habit.getAll(context: store.context)
+        let habits = try Habit.onGrid(context: store.context)
+        #expect(habits.count == 15)
         let grid = HabitGridModel(refreshReminders: {})
         grid.load(habits: habits, days: days, context: store.context)
-        let whole = habits.reduce(32 + height(of: HabitGridHeader(days: days, metrics: metrics), at: size)) {
+        let line = SetAsideLine(count: setAside, visibleWidth: window.bounds.width, gridWidth: 2000)
+        let foot = setAside > 0 ? height(of: line, at: size) : 0
+        let whole = habits.reduce(32 + height(of: HabitGridHeader(days: days, metrics: metrics), at: size) + foot) {
             $0
                 + height(
                     of: HabitGridRow(

@@ -16,8 +16,9 @@ final class Restorer {
         guard !isRestoring else { return }
         isRestoring = true
         defer { isRestoring = false }
-        // What's open on All Habits holds rows the restore deletes.
+        // What's open on All Habits holds rows the restore deletes, and so does what Apple Health's message would undo.
         Router.shared.reset()
+        HealthCheckIns.shared.forgetNews()
         do {
             // Long enough for the screens to go.
             try await Task.sleep(for: .milliseconds(600))
@@ -28,9 +29,11 @@ final class Restorer {
             return
         }
         ReminderNotificationService.refreshNotificationsForAllReminders()
-        // A new iPhone was never asked to send the reminders it just got. Once the screens are back.
-        if backup.hasReminders {
-            Task { await NotificationHelper.askForPermissionIfNeverAsked() }
+        // A new iPhone was never asked to send the reminders it just got, or to read Apple Health for its habits. Once the
+        // screens are back.
+        Task {
+            if backup.hasReminders { await NotificationHelper.askForPermissionIfNeverAsked() }
+            await HealthCheckIns.shared.start()
         }
     }
 }

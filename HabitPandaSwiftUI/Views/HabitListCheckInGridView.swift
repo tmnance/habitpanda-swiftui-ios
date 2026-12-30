@@ -20,7 +20,10 @@ struct HabitListCheckInGridView: View {
     /// The habits in order. SwiftData loads which time windows each habit has with them, in one query, and each
     /// window the first time a row draws it. Prefetching the windows saves those at launch but adds queries each time
     /// this query runs again after a save, as it does after a check-in from Current Focus.
-    @Query(sort: \Habit.order) private var habits: [Habit]
+    @Query(sort: Habit.inOrder) private var allHabits: [Habit]
+
+    /// The ones on the grid. The others are a line after the last of them.
+    private var habits: [Habit] { allHabits.filter { !$0.isSetAside } }
 
     private let days: [GridDay]
 
@@ -32,6 +35,8 @@ struct HabitListCheckInGridView: View {
 
     var body: some View {
         let drawn = GridMetrics(dynamicTypeSize)
+        let habits = habits
+        let setAsideCount = allHabits.count - habits.count
         Group {
             if habits.isEmpty {
                 NoHabitsYet { isAddHabitViewPresented = true }
@@ -88,6 +93,10 @@ struct HabitListCheckInGridView: View {
                                     .padding(.horizontal, -geometry.size.width)
                                     .padding(.top, RoomAboveGrid.height)
                             }
+                            .modifier(
+                                SetAsideFoot(
+                                    count: setAsideCount, visibleWidth: geometry.size.width, gridWidth: gridWidth)
+                            )
                             .frame(minHeight: geometry.size.height, alignment: .top)
                             // The first day, today, the room above the dates, and the last habit are where it ends.
                             .stopsScrollAtEdges()
@@ -118,26 +127,29 @@ struct HabitListCheckInGridView: View {
                         .modifier(GridReturner { proxy.scrollTo("checkInGrid", anchor: .topTrailing) })
                     }
                 }
-                .navigationDestination(for: Habit.self) { habit in
-                    // A page of its own for each habit: its grid reads only the habit it was opened for.
-                    HabitDetailsView(habit: habit)
-                        .id(habit.persistentModelID)
-                }
-                .navigationDestination(for: HabitReminders.self) { reminders in
-                    HabitDetailsView(habit: reminders.habit, showsReminders: true)
-                        .id(reminders.habit.persistentModelID)
-                }
-                .navigationDestination(for: HabitCheckIns.self) { checkIns in
-                    AllCheckInsView(habit: checkIns.habit)
-                }
                 .onAppear(perform: load)
                 // A habit added or deleted elsewhere, so the next check-in's report has every habit shown.
                 .onChange(of: habits) { load() }
                 // A new day moves the columns along.
                 .onChange(of: days) { load() }
-                .onReminderAnswered(perform: load)
+                .onCheckedInElsewhere(perform: load)
             }
         }
+        // Outside the grid, which isn't there while every habit is set aside: one's page can still be open.
+        .navigationDestination(for: Habit.self) { habit in
+            // A page of its own for each habit: its grid reads only the habit it was opened for.
+            HabitDetailsView(habit: habit)
+                .id(habit.persistentModelID)
+        }
+        .navigationDestination(for: HabitReminders.self) { reminders in
+            HabitDetailsView(habit: reminders.habit, showsReminders: true)
+                .id(reminders.habit.persistentModelID)
+        }
+        .navigationDestination(for: HabitCheckIns.self) { checkIns in
+            AllCheckInsView(habit: checkIns.habit)
+        }
+        .navigationDestination(for: SetAsideHabits.self) { _ in SetAsideView() }
+        .showsHealthNews(on: .allHabits, toast: $grid.toast)
         .toastView(toast: $grid.toast)
         .skyBackground(.allHabits, isOpen: habits.isEmpty)
         // The navigation title names the screen for VoiceOver; the title item draws it, with the panda's face.
@@ -205,6 +217,24 @@ struct HabitListCheckInGridView: View {
 
     private func openDayOffset(of habit: Habit) -> Int? {
         grid.openDay.flatMap { $0.habit == habit ? $0.day.offset : nil }
+    }
+}
+
+/// The line for the habits set aside, under the grid, when there are any. Under what holds the rows and not one of them, so
+/// the columns' fills still end with the last habit.
+private struct SetAsideFoot: ViewModifier {
+    let count: Int
+    let visibleWidth: CGFloat
+    let gridWidth: CGFloat
+
+    func body(content: Content) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content
+            if count > 0 {
+                SetAsideLine(count: count, visibleWidth: visibleWidth, gridWidth: gridWidth)
+                    .background(.grid)
+            }
+        }
     }
 }
 

@@ -19,9 +19,9 @@ extension View {
         modifier(NewDayModifier(today: today, action: action))
     }
 
-    /// Runs `action` after a check-in recorded from a reminder's notification, which no screen did itself.
-    func onReminderAnswered(perform action: @escaping () -> Void) -> some View {
-        onReceive(NotificationCenter.default.publisher(for: .reminderAnswered)) { _ in action() }
+    /// Runs `action` after a check-in that no screen made itself, from a reminder's notification or from Apple Health.
+    func onCheckedInElsewhere(perform action: @escaping () -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: .checkedInElsewhere)) { _ in action() }
     }
 }
 

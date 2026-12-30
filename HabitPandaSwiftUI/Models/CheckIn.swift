@@ -285,6 +285,21 @@ extension CheckIn {
             sortBy: [SortDescriptor(\.createdAt)])
     }
 
+    /// The check-ins Apple Health made after `moment`, on the days it reads, for the message that says so.
+    static func fromHealth(after moment: Date, today: Day, context: ModelContext) throws -> [CheckIn] {
+        let health: String? = Source.health.rawValue
+        let start = today.adding(days: 1 - HealthRule.daysRead).stored
+        do {
+            return try context.fetch(
+                FetchDescriptor<CheckIn>(
+                    predicate: #Predicate { $0.dayRaw >= start && $0.sourceRaw == health && $0.createdAt > moment },
+                    sortBy: [SortDescriptor(\.dayRaw), SortDescriptor(\.createdAt)]))
+        } catch {
+            Logger.persistence.failure("Couldn't fetch the check-ins from Apple Health", error)
+            throw error
+        }
+    }
+
     /// One day's check-ins of every habit: for the reminders still to come that day, and for a feedback note.
     static func onDay(_ day: Day, context: ModelContext) throws -> [CheckIn] {
         let stored = day.stored

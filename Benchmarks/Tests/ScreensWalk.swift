@@ -5,10 +5,10 @@ import XCTest
 /// same synthetic data, with the walk's own habits after the benchmarks' (`-screensHabits`), so runs before and after a
 /// change show the same thing. The walk only looks: every menu, sheet, form, swipe, and alert it opens, it closes
 /// without acting. Its exceptions are the first launch, which adds a habit and a reminder before anything is seeded,
-/// finishing the day on Current Focus, which `testEveryScreen` goes back from, the end of `testEveryMark`, which clears
-/// a time of day there, and the end of `testEveryScreen`, where it shows seven toasts and undoes each at once. The app
-/// runs in a time zone where it's afternoon, whenever the walk does, so its sky is the same from run to run and
-/// midnight doesn't pass in the middle.
+/// finishing the day on Current Focus, which `testEveryScreen` goes back from, a habit it sets aside and brings back,
+/// the end of `testEveryMark`, which clears a time of day there, and the end of `testEveryScreen`, where it shows seven
+/// toasts and undoes each at once. The app runs in a time zone where it's afternoon, whenever the walk does, so its sky
+/// is the same from run to run and midnight doesn't pass in the middle.
 ///
 /// What's longer than the screen is saved in parts, the later ones numbered: `05b`, then `05b2`. So a larger text size
 /// can have pictures the others don't.
@@ -109,12 +109,13 @@ final class ScreensWalk: XCTestCase {
             ("Why", "Recent Days", "05c", "details-why-none"),
             ("Recent Days", "By Month", "05d", "details-recent-days"),
             ("By Month", "Reminders", "05e", "details-by-month"),
+            ("Reminders", "Apple Health", "10", "details-reminders"),
         ] {
             capture(number, title, from: app.staticTexts[heading], upTo: app.staticTexts[next])
         }
         let deleteHabit = app.buttons["Delete Habit"]
         scroll(to: deleteHabit)
-        capture("10-details-reminders")
+        capture("10b-details-end")
         deleteHabit.tap()
         capture("06-details-delete-alert", after: app.alerts.firstMatch)
         app.alerts.buttons["Cancel"].tap()
@@ -180,9 +181,16 @@ final class ScreensWalk: XCTestCase {
         back()
 
         line("Take vitamins").tap()
-        scroll(to: app.buttons["Delete Habit"])
-        capture("14-details-reminders-none", after: app.buttons["Add Reminder"])
-        back()
+        scroll(to: app.buttons["Add Reminder"])
+        capture(
+            "14", "details-reminders-none", from: app.staticTexts["Reminders"], upTo: app.staticTexts["Apple Health"])
+        // When it checks itself in. Saving it would have the iPhone ask, so the walk only looks.
+        let healthRow = app.buttons["healthRow"]
+        scroll(to: healthRow)
+        healthRow.tap()
+        capture("14f-health-rule-add", after: app.staticTexts["Apple Health"].firstMatch)
+        cancel()
+        setAsideAndBringBack()
 
         // A mood habit's details offer its five values.
         line("Journal").tap()
@@ -530,6 +538,36 @@ final class ScreensWalk: XCTestCase {
         capture(name, after: undo)
         undo.tap()
         XCTAssertTrue(undo.waitForNonExistence(timeout: 5), "\(name): the toast closes")
+    }
+
+    /// From the end of a habit's page: sets it aside, goes to it from the line at the grid's end, and brings it back. Ends
+    /// on the grid.
+    private func setAsideAndBringBack() {
+        let setAside = app.buttons["Set Aside"]
+        scroll(to: setAside)
+        setAside.tap()
+        capture("14g-details-set-aside-toast", after: app.buttons["Undo"])
+        waitForNoToast()
+        back()
+        let line = app.buttons["setAsideLine"]
+        for _ in 0..<20 where !(line.exists && line.isHittable) { app.swipeUp() }
+        app.swipeUp()
+        capture("14h-grid-set-aside", after: line)
+        XCTAssertLessThanOrEqual(line.frame.maxY, aboveTheTabs + 1, "the line is clear of the tab bar")
+        line.tap()
+        let row = app.buttons["setAsideRow"].firstMatch
+        capture("14i-set-aside", after: row)
+        row.tap()
+        let bringBack = app.buttons["Bring Back"]
+        capture("14j-details-set-aside", after: bringBack)
+        scroll(to: bringBack)
+        bringBack.tap()
+        XCTAssertTrue(bringBack.waitForNonExistence(timeout: 5), "it's back")
+        waitForNoToast()
+        back()
+        back()
+        XCTAssertTrue(line.waitForNonExistence(timeout: 5), "nothing is set aside")
+        scrollToTheGridsTop()
     }
 
     /// Answers a habit on Current Focus with a tap on its ring, once no toast shows.

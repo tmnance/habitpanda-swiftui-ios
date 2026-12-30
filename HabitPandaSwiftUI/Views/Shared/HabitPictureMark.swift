@@ -11,6 +11,7 @@ struct HabitPictureMark: View {
         case grid
         /// The same with nine habits or more, where the lines are closer.
         case gridCloser
+        /// Reorder Habits, and the habits set aside.
         case reorder
         case currentFocus
         /// Over a day's options, in front of the name and the date.

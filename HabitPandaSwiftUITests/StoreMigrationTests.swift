@@ -4,8 +4,8 @@ import Testing
 
 @testable import HabitPandaSwiftUI
 
-/// A store from before habits had a picture, one from before their targets were kept, one from before they had a why, and
-/// one from before a why was private, each written by the version it was at and opened as the app opens it.
+/// A store from before habits had a picture, one from before their targets were kept, one from before they had a why, one
+/// from before a why was private, and one from before Apple Health, each written by the version it was at and opened as the app opens it.
 @Suite struct StoreMigrationTests {
     let url = FileManager.default.temporaryDirectory.appending(
         path: "StoreFiles/\(UUID().uuidString)/HabitPandaSwiftUI.sqlite")
@@ -230,6 +230,47 @@ import Testing
         }
     }
 
+    // MARK: - From version 11, before Apple Health and setting a habit aside
+
+    /// Every habit is on the grid with no rule, and every check-in is the owner's. Nothing else in the store changes.
+    @Test func aHabitFromBeforeAppleHealthIsAsItWas() throws {
+        try writeVersion11()
+        let file = StoreFile(url: url)
+        let before = try contents(of: file)
+        #expect(before["ZHABIT"]?.count == 2 && before["ZCHECKIN"]?.count == 2 && before["ZREMINDER"]?.count == 2)
+        #expect(before[Self.targets]?.count == 2)
+        #expect(before["ZHABIT"]?.count { $0["ZWHY"] != nil } == 1)
+
+        for _ in 0..<2 {
+            try open { context in
+                let habits = try Habit.getAll(context: context)
+                #expect(habits.count == 2 && habits.allSatisfy { !$0.isSetAside && $0.healthRuleRaw == nil })
+                let shown = habits.map(\.showsWhyInReminders)
+                #expect(shown == [true, false])
+                #expect(try context.fetch(FetchDescriptor<CheckIn>()).allSatisfy { !$0.isFromHealth })
+            }
+        }
+
+        let after = try contents(of: file)
+        #expect(Set(after.keys) == Set(before.keys))
+        // The new columns are empty, so none of them is in a row.
+        for (table, rows) in before {
+            #expect(unchanged(after[table] ?? []) == unchanged(rows), "\(table)")
+        }
+
+        // And both can be used.
+        try open { context in
+            let habit = try #require(try Habit.getAll(context: context).first)
+            habit.checkInTypeRaw = CheckInType.success.rawValue
+            try habit.setHealthRule(.steps(8_000), today: Day(2026, 3, 10), context: context)
+            try habit.setAside(on: Day(2026, 3, 10), context: context)
+        }
+        try open { context in
+            let habit = try #require(try Habit.getAll(context: context).first)
+            #expect(habit.healthRule == .steps(8_000) && habit.setAsideDay == Day(2026, 3, 10))
+        }
+    }
+
     // MARK: - The files
 
     /// The table of `TargetRecord`, new in version 9.
@@ -419,6 +460,50 @@ import Testing
             context.insert(reminder)
             context.insert(
                 SchemaV10.CheckIn(
+                    day: Day(2026, 3, 8), createdAt: added, habit: habit, typeRaw: "letterGrade", valueRaw: "B"))
+        }
+        try context.save()
+    }
+
+    /// A store as the build before this one left it: two habits, one with a why its reminders say, with every column set.
+    func writeVersion11() throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let schema = Schema(versionedSchema: SchemaV11.self)
+        let container = try ModelContainer(
+            for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+        let context = container.mainContext
+        context.autosaveEnabled = false
+        let added = Date(timeIntervalSinceReferenceDate: 820_000_000.125)
+        let window = SchemaV11.TimeWindow(name: "Morning", emoji: "🌅")
+        window.applicableDaysOfWeekBitmask = 62
+        context.insert(window)
+        for (order, name) in ["Stretch", "Read"].enumerated() {
+            let habit = SchemaV11.Habit(name: name, createdAt: added + Double(order))
+            context.insert(habit)
+            habit.picture = "🎸"
+            habit.order = Int32(order)
+            habit.applicableDaysOfWeekBitmask = 65
+            habit.checkInCooldownDays = 2
+            habit.checkInTypeRaw = "letterGrade"
+            habit.firstCheckInDayRaw = "2026-03-08"
+            habit.frequencyPerWeek = 5
+            habit.lowestCounting = "B"
+            habit.amount = 7.5
+            habit.amountRule = "orFewer"
+            habit.unit = "pages"
+            habit.priorityDaysRaw = ["2026-03-09"]
+            habit.quickAmounts = [10, 2.5]
+            habit.valueMeanings = ["A": "A chapter"]
+            habit.why = order == 0 ? "So I'm not \"stiff\", or late" : nil
+            habit.showsWhyInReminders = order == 0
+            habit.timeWindows = [window]
+            context.insert(SchemaV11.TargetRecord(of: habit, from: nil))
+            let reminder = SchemaV11.Reminder(habit: habit, createdAt: added)
+            reminder.frequencyDaysRaw = 42
+            reminder.hour = 7
+            context.insert(reminder)
+            context.insert(
+                SchemaV11.CheckIn(
                     day: Day(2026, 3, 8), createdAt: added, habit: habit, typeRaw: "letterGrade", valueRaw: "B"))
         }
         try context.save()

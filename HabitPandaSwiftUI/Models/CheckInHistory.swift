@@ -57,8 +57,12 @@ nonisolated enum HistoryWords {
             style(calendar, locale).weekday(.abbreviated).month(.abbreviated).day())
     }
 
-    /// What was recorded and when it was added: "Done, 7:05 AM", or "Done, added 2 days later at 9:12 PM".
-    static func detail(name: String, day: Day, addedAt: Date, calendar: Calendar, locale: Locale) -> String {
+    /// What was recorded and when it was added: "Done, 7:05 AM", or "Done, added 2 days later at 9:12 PM". One that Apple
+    /// Health made says that instead, since when it arrived says little.
+    static func detail(
+        name: String, day: Day, addedAt: Date, isFromHealth: Bool = false, calendar: Calendar, locale: Locale
+    ) -> String {
+        if isFromHealth { return "\(name), from Apple Health" }
         let time = addedAt.formatted(style(calendar, locale).hour().minute())
         let daysLater = day.days(to: Day(addedAt, calendar: calendar))
         guard daysLater > 0 else {

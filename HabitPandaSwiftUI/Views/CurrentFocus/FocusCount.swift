@@ -24,7 +24,7 @@ final class FocusCount {
         context: ModelContext
     ) {
         do {
-            let habits = try Habit.getAll(context: context)
+            let habits = try Habit.onGrid(context: context)
             let start = CurrentFocusPlan.checkInsStart(habits: habits, today: today, calendar: calendar)
             let plan = CurrentFocusPlan(
                 timeWindows: try TimeWindow.getAll(context: context), habits: habits,

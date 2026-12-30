@@ -43,6 +43,13 @@ targets:
     sources:
       - path: HabitPandaSwiftUI
         type: syncedFolder
+    # Apple Health, which the app only reads. XcodeGen writes the file from here. `make device` turns the capability on for
+    # the App ID, as automatic signing does.
+    entitlements:
+      path: HabitPandaSwiftUI.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: nyc.tmn.HabitPandaSwiftUI
@@ -56,6 +63,7 @@ targets:
         # The name under the icon and in notifications. The target, module and bundle ID stay HabitPandaSwiftUI:
         # the bundle ID is where the phone keeps the app's data.
         INFOPLIST_KEY_CFBundleDisplayName: HabitPanda
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Your workouts and steps are read, so the habits you choose check themselves in. Nothing leaves your iPhone.
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

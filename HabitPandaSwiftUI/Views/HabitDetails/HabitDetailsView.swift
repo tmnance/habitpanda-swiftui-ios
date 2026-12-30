@@ -10,8 +10,8 @@ import SwiftData
 import SwiftUI
 
 /// One habit, on one page of cards over the sky: today, the last 7 days against its target, why it matters, its recent
-/// days, a month at a time from its first check-in on, its reminders, the way to its whole history, and Delete Habit at
-/// the end. Its picture and name are above the first card, which the panda looks over, and the top bar shows them once
+/// days, a month at a time from its first check-in on, its reminders, when it checks itself in, the way to its whole
+/// history, and Set Aside and Delete Habit at the end. A habit that's set aside has Bring Back in today's place. Its picture and name are above the first card, which the panda looks over, and the top bar shows them once
 /// they scroll away. A `HabitGridModel` of its own reads the habit's days, back to the recent days' first or the shown
 /// month's, so today's buttons, the days, and a day's options work as the grid's do, and their toasts show here.
 struct HabitDetailsView: View {
@@ -73,9 +73,13 @@ struct HabitDetailsView: View {
                     header
                     if let today = days.last {
                         card {
-                            HabitDetailsToday(
-                                habit: habit, row: row, today: today, effect: grid.effect(on: habit),
-                                celebration: celebration?.on(today.day, in: .main), grid: grid)
+                            if let since = habit.setAsideDay {
+                                setAsideCard(since: since, today: today.day)
+                            } else {
+                                HabitDetailsToday(
+                                    habit: habit, row: row, today: today, effect: grid.effect(on: habit),
+                                    celebration: celebration?.on(today.day, in: .main), grid: grid)
+                            }
                         }
                         .background(alignment: .topTrailing) { HabitPagePanda() }
                     }
@@ -109,10 +113,22 @@ struct HabitDetailsView: View {
                     heading("Reminders")
                         .id(Self.remindersID)
                     HabitDetailsRemindersView(habit: habit, grid: grid)
+                    if habit.canCheckItselfIn {
+                        heading("Apple Health")
+                        HabitDetailsHealth(habit: habit, grid: grid)
+                    }
                     card(padded: false) { allCheckIns }
                         .padding(.top, 24)
-                    card(padded: false) { deleteHabit }
-                        .padding(.top, 40)
+                    card(padded: false) {
+                        VStack(spacing: 0) {
+                            if !habit.isSetAside {
+                                setAsideRow
+                                RowDivider()
+                            }
+                            deleteHabit
+                        }
+                    }
+                    .padding(.top, 40)
                 }
                 .padding(.horizontal, Self.margin)
                 .padding(.bottom, 32)
@@ -180,7 +196,7 @@ struct HabitDetailsView: View {
             }
             load()
         }
-        .onReminderAnswered { load() }
+        .onCheckedInElsewhere { load() }
         // Every action on the page saves, and the count follows.
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
             countCheckIns()
@@ -249,6 +265,40 @@ struct HabitDetailsView: View {
         .accessibilityValue(checkInCount.map { "\($0)" } ?? "")
     }
 
+    /// In today's place while the habit is set aside.
+    private func setAsideCard(since day: Day, today: Day) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Set Aside")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.text)
+                Text(SetAsideWords.since(day, today: today, calendar: .current))
+                    .font(.subheadline)
+                    .foregroundStyle(.smallText)
+            }
+            .accessibilityElement(children: .combine)
+            Button(action: bringBack) {
+                Text("Bring Back").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.main)
+        }
+    }
+
+    private var setAsideRow: some View {
+        Button(action: setAside) {
+            HStack(spacing: 8) {
+                Text("Set Aside")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "archivebox")
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(.text)
+            .formRow()
+        }
+        .buttonStyle(.row)
+        .accessibilityHint("Takes it off the grid, and keeps what you recorded")
+    }
+
     private var deleteHabit: some View {
         Button(role: .destructive, action: askToDelete) {
             HStack(spacing: 8) {
@@ -304,6 +354,38 @@ struct HabitDetailsView: View {
             return
         }
         isDeleteAlertPresented = true
+    }
+
+    /// Off the grid, Current Focus, and the reminders at once, with Undo. The page stays, so what it became is in view.
+    private func setAside() {
+        let today = Day(today, calendar: .current)
+        change { try habit.setAside(on: today, context: modelContext) }
+        guard habit.isSetAside else { return }
+        grid.toast = .setAside(habit.name) {
+            change { try habit.bringBack(today: today, context: modelContext) }
+        }
+    }
+
+    private func bringBack() {
+        guard let since = habit.setAsideDay else { return }
+        change { try habit.bringBack(today: Day(today, calendar: .current), context: modelContext) }
+        guard !habit.isSetAside else { return }
+        grid.toast = .done("Brought Back", habit.name) {
+            change { try habit.setAside(on: since, context: modelContext) }
+        }
+    }
+
+    /// Saves, or says it couldn't, then has the reminders follow, and Apple Health, which may have today's answer for a habit
+    /// brought back.
+    private func change(_ save: () throws -> Void) {
+        do {
+            try save()
+        } catch {
+            grid.toast = .couldNotSave(error)
+            return
+        }
+        ReminderNotificationService.refreshNotificationsForAllReminders()
+        Task { await HealthCheckIns.shared.run() }
     }
 
     private func delete() {

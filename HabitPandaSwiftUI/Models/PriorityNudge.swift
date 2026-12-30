@@ -81,11 +81,11 @@ struct PriorityNudge: Equatable {
             try habitUUIDs.compactMap { try Habit.get(withUUID: $0, context: context) }
         }
 
-        /// Whether any habit it named is still one of the day's priorities with nothing recorded, and can still be
+        /// Whether any habit it named is still on the grid and one of the day's priorities with nothing recorded, and can still be
         /// answered with its buttons, if it has any.
         func isStillOpen(category: String, calendar: Calendar, context: ModelContext) throws -> Bool {
             try habits(context: context).contains { habit in
-                guard habit.isPriority(on: Day(day, calendar: calendar)),
+                guard !habit.isSetAside, habit.isPriority(on: Day(day, calendar: calendar)),
                     category.isEmpty || category == ReminderAnswer.category(for: habit.checkInType)
                 else { return false }
                 return try Self.isUnanswered(habit, on: day, calendar: calendar, context: context)

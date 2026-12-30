@@ -23,9 +23,10 @@ private typealias TargetRecordRow = TargetRecord
 /// store's habits did when it migrated.
 ///
 /// Version 5 holds each habit's why, which is nil in an older file, and version 6 whether its reminders say it, which
-/// they don't for an older file.
+/// they don't for an older file. Version 7 holds the day a habit was set aside, how it checks itself in from Apple Health,
+/// and which check-ins came from there, all nil in an older file.
 nonisolated struct Backup: Codable, Sendable, Equatable {
-    static let currentVersion = 6
+    static let currentVersion = 7
     private static let oldestVersion = 2
     private static let firstWithPictures = 3
 
@@ -50,12 +51,15 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
         var checkInTypeRaw: String?
         var createdAt: Date
         var frequencyPerWeek: Int32
+        var healthDaysRaw: [String]?
+        var healthRuleRaw: String?
         var lowestCounting: String?
         var name: String
         var order: Int32?
         var picture: String?
         var priorityDaysRaw: [String]?
         var quickAmounts: [Double]?
+        var setAsideDayRaw: String?
         var showsWhyInReminders: Bool?
         var unit: String?
         var uuid: UUID
@@ -92,6 +96,7 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
     nonisolated struct CheckIn: Codable, Sendable, Equatable {
         var dayRaw: String
         var createdAt: Date
+        var sourceRaw: String?
         var typeRaw: String?
         var uuid: UUID?
         var valueRaw: String?
@@ -207,6 +212,9 @@ nonisolated extension Backup {
         for habit in backup.habits {
             guard habit.checkIns.allSatisfy({ $0.day != nil }),
                 habit.priorityDaysRaw?.allSatisfy({ Day(stored: $0) != nil }) ?? true,
+                habit.healthDaysRaw?.allSatisfy({ Day(stored: $0) != nil }) ?? true,
+                habit.setAsideDayRaw.map({ Day(stored: $0) != nil }) ?? true,
+                habit.healthRuleRaw.map({ HealthRule(stored: $0) != nil }) ?? true,
                 habit.targetRecords?.compactMap(\.dayRaw).allSatisfy({ Day(stored: $0) != nil }) ?? true,
                 habit.picture.map({ HabitPicture.only(in: $0) == $0 }) ?? true
             else { throw Failure.notABackup }
@@ -343,8 +351,9 @@ nonisolated extension Backup.Habit {
             amount: row.amount, amountRule: row.amountRule,
             applicableDaysOfWeekBitmask: row.applicableDaysOfWeekBitmask, checkInCooldownDays: row.checkInCooldownDays,
             checkInTypeRaw: row.checkInTypeRaw, createdAt: row.createdAt, frequencyPerWeek: row.frequencyPerWeek,
-            lowestCounting: row.lowestCounting, name: row.name, order: row.order, picture: row.picture,
-            priorityDaysRaw: row.priorityDaysRaw, quickAmounts: row.quickAmounts,
+            healthDaysRaw: row.healthDaysRaw, healthRuleRaw: row.healthRuleRaw, lowestCounting: row.lowestCounting,
+            name: row.name, order: row.order, picture: row.picture, priorityDaysRaw: row.priorityDaysRaw,
+            quickAmounts: row.quickAmounts, setAsideDayRaw: row.setAsideDayRaw,
             showsWhyInReminders: row.showsWhyInReminders, unit: row.unit, uuid: row.uuid,
             valueMeanings: row.valueMeanings, why: row.why, timeWindows: timeWindows, reminders: reminders,
             checkIns: checkIns, targetRecords: targetRecords)
@@ -360,11 +369,14 @@ nonisolated extension Backup.Habit {
         row.checkInCooldownDays = checkInCooldownDays
         row.checkInTypeRaw = checkInTypeRaw
         row.frequencyPerWeek = frequencyPerWeek
+        row.healthDaysRaw = healthDaysRaw
+        row.healthRuleRaw = healthRuleRaw
         row.lowestCounting = lowestCounting
         row.order = order
         row.picture = picture
         row.priorityDaysRaw = priorityDaysRaw
         row.quickAmounts = quickAmounts
+        row.setAsideDayRaw = setAsideDayRaw
         // Off for a why from before the switch: nobody chose to have it in a reminder.
         row.showsWhyInReminders = showsWhyInReminders ?? false
         row.unit = unit
@@ -379,7 +391,7 @@ nonisolated extension Backup.Habit {
             context.insert(
                 CheckInRow(
                     day: day, createdAt: checkIn.createdAt, habit: row, typeRaw: checkIn.typeRaw,
-                    valueRaw: checkIn.valueRaw, uuid: checkIn.uuid))
+                    valueRaw: checkIn.valueRaw, uuid: checkIn.uuid, sourceRaw: checkIn.sourceRaw))
             row.noteCheckIn(on: day)
         }
         let records = targetRecords ?? []
@@ -438,7 +450,8 @@ nonisolated extension Backup.Reminder {
 nonisolated extension Backup.CheckIn {
     fileprivate init(_ row: CheckInRow) {
         self.init(
-            dayRaw: row.dayRaw, createdAt: row.createdAt, typeRaw: row.typeRaw, uuid: row.uuid, valueRaw: row.valueRaw)
+            dayRaw: row.dayRaw, createdAt: row.createdAt, sourceRaw: row.sourceRaw, typeRaw: row.typeRaw,
+            uuid: row.uuid, valueRaw: row.valueRaw)
     }
 
     /// Its day, or nil when the file's text isn't one.

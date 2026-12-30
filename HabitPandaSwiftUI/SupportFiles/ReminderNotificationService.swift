@@ -58,9 +58,10 @@ enum ReminderNotificationService {
     }
 
     static func schedule(context: ModelContext, now: Date, calendar: Calendar) throws -> ReminderSchedule {
-        let reminders = try Reminder.getAll(context: context)
+        // A habit set aside keeps its reminders, and sends none.
+        let reminders = try Reminder.getAll(context: context).filter { !$0.habit.isSetAside }
         let today = Day(now, calendar: calendar)
-        let priorities = try Habit.getAll(context: context).filter { $0.isPriority(on: today) }
+        let priorities = try Habit.onGrid(context: context).filter { $0.isPriority(on: today) }
         return ReminderSchedule(
             reminders: reminders,
             priorities: priorities,
@@ -144,6 +145,8 @@ extension ReminderNotificationService {
     static func refreshInBackground() async {
         await requestBackgroundRefresh()
         await readPreviewSetting()
+        // What Apple Health checks in needs no reminder.
+        await HealthCheckIns.shared.run()
         refreshNotificationsForAllReminders()
         // The system may suspend the app once this returns. The answers come after the requests are handled.
         await removeOutdatedDeliveredNotifications()
@@ -154,8 +157,9 @@ extension ReminderNotificationService {
 
 // MARK: - Answers
 extension Notification.Name {
-    /// A check-in was recorded from a reminder's notification, so a screen that's open reads its check-ins again.
-    static let reminderAnswered = Notification.Name("nyc.tmn.HabitPandaSwiftUI.reminderAnswered")
+    /// A check-in was recorded with no screen's doing, from a reminder's notification or from Apple Health, so one that's
+    /// open reads its check-ins again.
+    static let checkedInElsewhere = Notification.Name("nyc.tmn.HabitPandaSwiftUI.checkedInElsewhere")
 }
 
 extension ReminderNotificationService {
@@ -182,13 +186,19 @@ extension ReminderNotificationService {
             }
             return
         }
-        NotificationCenter.default.post(name: .reminderAnswered, object: nil)
-        // The app may have been started for this answer alone.
+        await checkedInElsewhere()
+    }
+
+    /// After a check-in with no screen's doing, for which the app may have been started: has the screens read theirs
+    /// again, then the reminders follow, those waiting and those already sent.
+    static func checkedInElsewhere() async {
+        NotificationCenter.default.post(name: .checkedInElsewhere, object: nil)
+        // Without it, a reminder that may say its habit's why would lose it until the app is opened.
         await readPreviewSetting()
         refreshNotificationsForAllReminders()
         // The system may suspend the app once this returns. The answers come after the requests are handled.
         await removeOutdatedDeliveredNotifications()
-        _ = await center.pendingNotificationRequests()
+        _ = await UNUserNotificationCenter.current().pendingNotificationRequests()
     }
 
     /// The same notification again, at once, saying that its answer wasn't saved, and why when it was typed as
@@ -222,10 +232,10 @@ extension ReminderNotificationService {
     }
 
     /// The identifiers of the delivered notifications nothing is left to do about: the reminder is gone, its day is
-    /// settled or is before yesterday, or its buttons are for a way the habit is no longer tracked. One that says a why it
-    /// may no longer say goes too: the habit's switch is off, the why is another or gone, or the iPhone now shows what
-    /// notifications say while it's locked. The priorities' goes once its day is over, since it says "today", or once none
-    /// it named is still open. One that can't be checked stays.
+    /// settled or is before yesterday, its habit is set aside, or its buttons are for a way the habit is no longer tracked.
+    /// One that says a why it may no longer say goes too: the habit's switch is off, the why is another or gone, or the
+    /// iPhone now shows what notifications say while it's locked. The priorities' goes once its day is over, since it says
+    /// "today", or once none it named is still open. One that can't be checked stays.
     static func outdated(
         _ delivered: [UNNotificationRequest], showsWhys: Bool, now: Date, calendar: Calendar, context: ModelContext
     ) -> [String] {
@@ -246,9 +256,9 @@ extension ReminderNotificationService {
                 return true
             }
             do {
-                guard let habit = try Reminder.get(withUUID: id.reminderUUID, context: context)?.habit else {
-                    return true
-                }
+                guard let habit = try Reminder.get(withUUID: id.reminderUUID, context: context)?.habit,
+                    !habit.isSetAside
+                else { return true }
                 // One from before reminders had buttons has no category, and is as good as it was.
                 if !category.isEmpty, category != ReminderAnswer.category(for: habit.checkInType) { return true }
                 // One from before the switch said a why without marking it.

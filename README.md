@@ -26,6 +26,8 @@ HabitPanda has the following features:
 - Add, edit, and delete habits.
 - Track your progress for each habit.
 - Set up optional reminders for these habits.
+- Let a habit check itself in from the workouts or steps in Apple Health.
+- Set a habit aside, and bring it back later with its history.
 - See your progress over time.
 
 ## License

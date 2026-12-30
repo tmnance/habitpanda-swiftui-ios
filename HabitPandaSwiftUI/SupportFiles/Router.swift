@@ -55,6 +55,12 @@ final class Router {
         path.append(habit)
     }
 
+    /// Shows the habits set aside, from whichever tab is showing.
+    func showSetAside() {
+        showAllHabits()
+        path.append(SetAsideHabits())
+    }
+
     /// Shows the grid, from whichever tab is showing and whatever is open on it.
     func showAllHabits() {
         tab = .allHabits

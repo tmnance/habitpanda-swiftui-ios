@@ -294,7 +294,7 @@ private struct CheckInRow: View {
         let day = HistoryWords.day(checkIn.day, today: today, calendar: calendar, locale: .current)
         let detail = HistoryWords.detail(
             name: checkIn.habit.name(of: checkIn.type, value: checkIn.value), day: checkIn.day,
-            addedAt: checkIn.createdAt,
+            addedAt: checkIn.createdAt, isFromHealth: checkIn.isFromHealth,
             calendar: calendar, locale: .current)
         let isStacked = dynamicTypeSize.isAccessibilitySize
         let layout =

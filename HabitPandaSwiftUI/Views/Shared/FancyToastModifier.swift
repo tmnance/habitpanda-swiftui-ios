@@ -94,6 +94,29 @@ extension FancyToast {
         FancyToast(tone: .done, mark: .check, title: title, message: message, undo: undo)
     }
 
+    /// What Apple Health checked in, oldest first: "Run, today, from Apple Health", or with several, "Run and Walk, from
+    /// Apple Health".
+    static func fromHealth(
+        _ checkIns: [CheckIn], today: Date = .now, calendar: Calendar = .current, undo: @escaping () -> Void
+    ) -> FancyToast {
+        let what: String
+        if checkIns.count == 1 {
+            what = habitAndDay(
+                checkIns[0].habit.name, checkIns[0].day.start(in: calendar), today: today, calendar: calendar)
+        } else {
+            var names: [String] = []
+            for name in checkIns.map(\.habit.name) where !names.contains(name) { names.append(name) }
+            what = names.formatted(.list(type: .and))
+        }
+        return FancyToast(
+            tone: .done, mark: .check, title: "Checked In", message: "\(what), from Apple Health", undo: undo)
+    }
+
+    /// A habit set aside, in the color of a day off, whose marks it's like.
+    static func setAside(_ habit: String, undo: @escaping () -> Void) -> FancyToast {
+        FancyToast(tone: .dayOff, mark: .dayOff, title: "Set Aside", message: habit, undo: undo)
+    }
+
     /// A time of day finished by its last open habit's answer, in place of that answer's own message: "Afternoon Cleared",
     /// its habits' marks, and how many are at their target.
     static func cleared(_ stop: ClearedStop, undo: @escaping () -> Void) -> FancyToast {
