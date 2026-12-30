@@ -306,7 +306,9 @@ import UserNotifications
         let habit = try makeHabit()
         #expect(ReminderAnswer.offered(for: .number) == [.amount])
         #expect(ReminderAnswer.category(for: .number) == "habit.reminder.number")
-        #expect(ReminderWords.body(for: habit) == "Time to check in. Your target is 5 times a week, 7 hours or more.")
+        #expect(
+            ReminderWords.body(for: habit, showsWhys: true)
+                == "Time to check in. Your target is 5 times a week, 7 hours or more.")
         let id = try remind(habit)
 
         #expect(try ReminderAnswer.amount.record(for: id, typed: "7.5 hrs", calendar: calendar, context: store.context))
@@ -322,7 +324,7 @@ import UserNotifications
     /// Nothing is recorded, and the notification comes back saying why.
     @Test func aWordIsNotAnAmount() throws {
         let habit = try makeHabit(.weeklyTotal, amount: 100, unit: "pages")
-        #expect(ReminderWords.body(for: habit) == "Time to check in. Your target is 100 pages a week.")
+        #expect(ReminderWords.body(for: habit, showsWhys: true) == "Time to check in. Your target is 100 pages a week.")
         let id = try remind(habit)
         #expect(throws: ReminderAnswer.NotAnAmount.self) {
             try ReminderAnswer.amount.record(for: id, typed: "lots", calendar: calendar, context: store.context)

@@ -119,6 +119,7 @@ All Habits ─┬─ Day options (sheet)                tap a past day, or a gra
             ├─ Habit actions (menu)               hold a habit's name
             ├─ Habit details ─┬─ Day options (sheet)
             │                 ├─ All check-ins ── Delete check-ins (sheet)
+            │                 ├─ Why (sheet)
             │                 ├─ Reminder (sheet)
             │                 └─ Edit Habit (sheet)
             ├─ Add Habit (sheet)
@@ -289,7 +290,7 @@ One page, without tabs (Q13).
 * Edit.
 
 **Arrangement:** chosen by the owner from five wireframes on 2026-12-15 (Grouped List).
-* The system's grouped list, with a card for each part below. Last 7 Days, Recent Days, By Month, and Reminders have a heading above their card. A habit's why has none: it says what it is, and without one the progress under it stays on the first screen, even on a habit with a row for each grade. A why of three lines or more can push it off there.
+* The system's grouped list, with a card for each part below. Last 7 Days, Why, Recent Days, By Month, and Reminders have a heading above their card.
 * The picture and the name are above the first card, on the sky. The name takes a second line when it needs one, so it ends before the sky's sun or moon at the right, and its time windows are under it. One that would take a third is set smaller, by as little as fits it in two, down to three quarters of its size. One too long even for that takes the lines it needs and is never cut short. At the accessibility sizes it keeps its size. Once they scroll away, the top bar shows them, without the time windows.
 * The panda looks over the top edge of today's card, at the right. The words beside it, the time windows or a name with none under it, wrap before they reach it. No other card or button on the page has one, though the choice said cards and buttons ("Left Open").
 * Recent Days is the grid's strip, with today at the right edge. At the default text size 7 whole days show, the ones the progress counts.
@@ -303,8 +304,8 @@ One page, without tabs (Q13).
    * Pass or fail: Check In and Day Options, then only Change once today has its answer (Q24).
    * Grade or mood: the five values in a row, with today's marked, and Day Options under them (Q22). A mood's faces are never gray on these buttons, as in the day's options. With a line on what any of them means, a row for each, as in the day's options (Q39).
    * Number: what today holds ("7.5 hours today"), the quick amounts, each a button that records it, then Other Amount and Day Options. With no quick amounts, Enter Amount is the filled button. Both open the day's options on the field. Built.
-2. **Why it matters:** the owner's own line, when the habit has one, in the type of a title. Without one there's no card, and nothing asks for it. It's changed with Edit. Built.
-3. **Progress:** the last 7 days against the target, over time. The chart keeps its 14 days and its way back and forward. Its name says what it counts ("Last 7 days"), not "7-Day Rolling Sum".
+2. **Progress:** the last 7 days against the target, over time. The chart keeps its 14 days and its way back and forward. Its name says what it counts ("Last 7 days"), not "7-Day Rolling Sum".
+3. **Why:** why the habit matters, in the owner's words, in the size of any other text and on as many lines as they wrote. A tap opens it to change or remove, in a sheet of its own ("Add or Edit a Why"). Without one, the card has Add a Why. It comes after progress, so what's tapped every day and how it's going stay first. Built.
 4. **Recent days:** the habit's own days, with the grid's cells and the grid's taps, so a past day is filled in here as it is there.
 5. **By Month:** one calendar month of the habit's days, with the grid's marks and the grid's taps, so a day from long ago is fixed here too (Q45). It's there from the first check-in (Q48).
    * The month's name is at the top, with a way back as far as the first check-in's month and forward as far as this one.
@@ -327,7 +328,7 @@ One page, without tabs (Q13).
 
 **Large text:** one column. At the accessibility sizes the picture is above the name, which has the page's width and stays above the sun or moon, and there's no panda and no birds in the sky. The buttons stack, and the five values take two lines. Recent Days shows 5 whole days at the largest standard size, and 2 at the largest accessibility size. By Month has a row a week at the accessibility sizes, the latest first ("This week", "Dec 6 to 12", each over "4 of 5"), and a row opens its days in place. Days of a reminder are words ("Weekdays", "Mon, Wed, Fri") that wrap. Built.
 
-**VoiceOver:** the values are read as in Day Options, with today's as selected. A why is read after the word: "Why: So the last thing I see at night isn't a screen." The chart has a one-sentence summary ("5 in the last 7 days, target 5, up from 3 the week before"), which names the lowest that counts, and can be explored by day. In By Month each day reads as a grid cell does, and each count says its week: "Dec 6 to 12, 4 of 5". A reminder reads as "7 AM, every day", with Edit and Remove as actions.
+**VoiceOver:** the values are read as in Day Options, with today's as selected. The chart has a one-sentence summary ("5 in the last 7 days, target 5, up from 3 the week before"), which names the lowest that counts, and can be explored by day. In By Month each day reads as a grid cell does, and each count says its week: "Dec 6 to 12, 4 of 5". A why is read as a button under its heading, with what a tap does as its hint. A reminder reads as "7 AM, every day", with Edit and Remove as actions.
 
 ### All Check-Ins
 
@@ -357,7 +358,7 @@ One page, without tabs (Q13).
 * A grouped form in cards, as habit details is, in a full-height sheet. Each field is one row that says what's chosen now, so the whole habit is on one screen at the default text size.
 * Built. Typing a target replaces its number, and a target brought down to 7 by the type comes back if the type is changed back.
 * Cancel and Save are the system's buttons in the top bar. What's missing is under the title: "Needs a name".
-* Name and Target have a card each, with a heading. Tracking, What Counts, and What Grades Mean share a card, and so do Days, Time of Day, and Cooldown. Why has the last card.
+* Name and Target have a card each, with a heading. Tracking, What Counts, and What Grades Mean share a card, and so do Days, Time of Day, and Cooldown.
 * Target has a stepper, whose halves are each at least 50 × 44. Tapping its number opens the number pad, for a target far from the one shown.
 * Tracking, What Counts, and Cooldown open a menu. What Grades Mean, Days, and Time of Day open in place, under their row.
 
@@ -373,7 +374,6 @@ One page, without tabs (Q13).
 | **Days** | Days Active | At least one. Starts with every day |
 | **Time of Day** | Applicable Time Windows | Any of the time windows. None chosen means all day |
 | **Cooldown** | Check In Cooldown | Off, or 1 to 6 days off after a check-in |
-| **Why** | None | Why the habit matters, in one line. Optional. A long one wraps, and its row grows. Return ends the typing, and lines pasted in go on one line. It's on the habit's page, and its reminders say it |
 
 Name and Target are enough to save. The rest have defaults and come after.
 
@@ -421,8 +421,6 @@ The picture is part of the form like any field: changing it is a change that Can
 * The type was changed and the target came down to 7: "Was 14. A grade habit takes one answer a day, so 7 is the most."
 * The days can't reach the target (Q26): "It has 2 days a week, so 5 can't be reached."
 
-**The note under Why:** "It shows on the habit's page, and its reminders say it, on the Lock Screen too." It's there only while Why is typed in, since it's about what's being written, and so a new habit that's ready to save still has its panda on the screen. The row and the note stay above the keyboard together, but at the accessibility sizes, where only the line being typed is sure to.
-
 **Large text:** scrolls, and no label is longer than two lines. At the accessibility sizes each value goes on a line under its label, and the stepper under the target. The picture grows with the name and stays at the start of its first line, None and the button for any emoji go on a line under the four pictures, Suggest Again goes under its line, and the panda and its words aren't there.
 
 **VoiceOver:** the place is a button, "Choose a picture" while it's empty and "Change the picture" once it has one, with the picture as its value. It opens the choices, each a button, with the marked one as selected. A suggestion isn't announced while the name is typed. It's heard on the place.
@@ -444,6 +442,30 @@ The picture is part of the form like any field: changing it is a change that Can
 **States:** as the habit form's.
 
 **Large text:** the sheet grows with the text, and at the accessibility sizes it's full height and scrolls, with a row for each day. The system's wheel keeps its text small, which the time in the heading makes up for.
+
+### Add or Edit a Why (Sheet)
+
+**For:** writing down why a habit matters, and choosing whether its reminders say it.
+
+**Always shows:** the words, the switch, who can see them, Cancel, and Save.
+
+**Arrangement:** the reminder form's short sheet, with the habit's page behind it. Built.
+* The words come first, in a field three lines high that grows as they do. Return goes to the next line. Adding one opens with the keyboard up.
+* Show in Reminders is a switch under them, off until it's turned on, since a why can be private. The line under it says who can see the why now:
+
+| Show in Reminders | The iPhone's Show Previews | The line |
+| :---- | :---- | :---- |
+| Off | Any | "Only the habit's page shows it." |
+| On | When Unlocked | "The habit's reminders say it, but not while your iPhone is locked." |
+| On | Always | "Your iPhone shows what notifications say while it's locked, so the habit's reminders leave this out.", with Change in Settings |
+| On | Never | "Your iPhone never shows what notifications say, so it won't show in the habit's reminders." |
+
+* Remove Why is last. It closes the sheet and says so in a toast on the page, with Undo. One written after that starts with the switch off.
+* The habit form has no row for it: naming a habit and saying how often asks for nothing more.
+
+**States:** adding; editing; empty (Save can't be tapped, and "Needs a few words" is under the title); nothing changed (a swipe closes it); something changed (a swipe or Cancel asks "Discard Changes?"); can't save (the form stays, with everything typed).
+
+**Large text:** scrolls. The switch stays beside its label, which wraps.
 
 ### Reorder Habits (Sheet)
 
@@ -649,7 +671,9 @@ A later check-in the same day ends a day off, and Undo of that check-in brings t
 
 Restoring a backup that has reminders onto a phone that was never asked also asks, after the restore. Built, all of it.
 
-**When a reminder arrives:** it names the habit, after its picture, with the habit's why under it. A habit without one has "Time to check in. Your target is 5 times a week, B or better." there. A why that's changed is in the reminders already waiting. Built.
+**When a reminder arrives:** it names the habit, after its picture, with "Time to check in. Your target is 5 times a week, B or better." under it. Built.
+
+* **The habit's why is there instead** only when its switch is on, and only on an iPhone that hides what notifications say while it's locked. On one that shows them, the reminder says the target, whatever the switch says. A change to the why, the switch, or that setting is in the reminders already waiting, the last once the app has been opened, and takes away any already sent that say what they no longer may. Built.
 
 * **A tap** opens the habit's details, with Check In or the values on the first screen, so a check-in is two taps from the lock screen, for every type.
 * **A hold** shows its buttons, which answer without opening the app: Check In for a plain habit, and Check In and Missed for a pass or fail one. A grade or mood has none, since its values are on the screen a tap opens. A number habit has Enter Amount, a field to type the amount in, with Save (Q57). "7.5 hours" is read as 7.5, and something that isn't a number comes back as a notification saying so. Day Off is in the app only.
@@ -780,7 +804,7 @@ Title case for titles, buttons, and menu items. Sentences for everything else, w
 | **What Grades Mean**, **What Moods Mean** | The habit's own line on what earns each one | Description, rubric, criteria |
 | **Last 7 days** | The count held against the target | 7-Day Rolling Sum |
 | **Time of Day** | The windows, as a whole | Applicable Time Windows |
-| **Why** | The owner's line on why a habit matters | Motivation, reason, notes |
+| **Why** | The owner's words on why a habit matters | Motivation, reason, notes |
 | **Picture** | The emoji beside a habit's name. None is the choice to have none | Icon, emoji, image |
 | **Suggest One**, **Suggest Again** | The button that lets the name choose the picture: "Again" once one was suggested in this form | Reset, automatic |
 | **New** | A habit never checked in | Not started, which is a day |
@@ -816,7 +840,7 @@ In the order they'd be noticed. Anything not listed stays.
 21. Details shows a month at a time, with each week's count (Q45, Q46, Q48). Built.
 22. A habit can be tracked with a number, such as pages or hours, toward a weekly total or an amount a day, with "or more" or "or fewer" (Q53 to Q58). Its quick amounts record with one tap, and a reminder takes one typed in. Built.
 23. A plain habit aiming at 7 a week or fewer is done or not: a tap on today, once it's done, takes the check-in back, with Undo, in place of adding another (Q21). A past day still opens its options. Built.
-24. A habit can say why it matters, in a line of the owner's: on its page under today, and in its reminders in place of "Time to check in". Built.
+24. A habit can say why it matters, in the owner's words, in a section of its page that has its own sheet to write it in. It's private: its reminders say it only when a switch there is on, and never while the iPhone is locked. Built.
 
 ## What the New Look Changes
 
@@ -865,7 +889,7 @@ Five were drawn on 2026-12-15, and Grouped List was chosen. It passes all ten. T
 | 4 | The 7 days progress counts | In view together, at the default size |
 | 5 | The trend | 14 days, and a way back |
 | 6 | A past day | The grid's cells and taps |
-| 7 | Order | Today, why, progress, days, the month, reminders, history, delete |
+| 7 | Order | Today, progress, why, days, the month, reminders, history, delete |
 | 8 | Delete Habit | On the page, away from anything tapped daily |
 | 9 | The largest text | Stacked; nothing cut or squashed |
 | 10 | Touch | Every control at least 44 × 44, and 8 apart |

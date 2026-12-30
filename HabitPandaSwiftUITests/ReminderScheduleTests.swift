@@ -167,7 +167,9 @@ import UserNotifications
     @Test func aRequestIsForOneDateAndFindsItsReminder() throws {
         let reminder = remind(makeHabit(), at: 9, 5)
         let entries = try schedule(now: time(7), daysAhead: 14)
-        let requests = entries.compactMap { ReminderNotificationService.request(for: $0, calendar: calendar) }
+        let requests = entries.compactMap {
+            ReminderNotificationService.request(for: $0, showsWhys: false, calendar: calendar)
+        }
         let uuid = try #require(reminder.uuid).uuidString
 
         let first = try #require(requests.first)

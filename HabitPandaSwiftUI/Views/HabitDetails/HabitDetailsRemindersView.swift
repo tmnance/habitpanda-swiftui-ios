@@ -53,15 +53,7 @@ struct HabitDetailsRemindersView: View {
             Button {
                 openForm = .adding
             } label: {
-                HStack {
-                    Text("Add Reminder")
-                        .font(.body.weight(.semibold))
-                    Spacer(minLength: 8)
-                    Image(systemName: "plus")
-                        .font(.body.weight(.semibold))
-                }
-                .foregroundStyle(.tint)
-                .formRow()
+                AddRowLabel(title: "Add Reminder")
             }
             .buttonStyle(.row)
             if reminders.isEmpty {

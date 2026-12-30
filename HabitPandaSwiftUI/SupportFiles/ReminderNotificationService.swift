@@ -16,6 +16,20 @@ import UserNotifications
 /// scheduled again after anything that changes them, when the app opens, and in the background now and then. The ones
 /// already delivered go once there's nothing left to do about them, and an answer given on one is recorded, here too.
 enum ReminderNotificationService {
+    /// Whether a reminder may say its habit's why, when the habit's own switch is on: only while this iPhone hides what
+    /// notifications say when it's locked (Show Previews, in its settings). The app isn't told when that changes, so it's
+    /// read as the app comes forward and before a refresh in the background, and no why is said until it has been.
+    private(set) static var showsWhys = false
+
+    /// Reads the iPhone's setting again. Returns whether `showsWhys` changed, for which the caller refreshes.
+    @discardableResult
+    static func readPreviewSetting() async -> Bool {
+        let setting = await UNUserNotificationCenter.current().notificationSettings().showPreviewsSetting
+        let before = showsWhys
+        showsWhys = WhyForm.isHiddenWhileLocked(setting)
+        return showsWhys != before
+    }
+
     /// Builds the schedule before removing anything, so when the store can't be read the notifications already
     /// pending stay as they were.
     static func refreshNotificationsForAllReminders() {
@@ -29,7 +43,7 @@ enum ReminderNotificationService {
         // Every notification the app sends is in the schedule, so all of them go and come back.
         NotificationHelper.removeAllPendingNotifications()
         for entry in schedule.entries {
-            if let request = request(for: entry, calendar: .current) {
+            if let request = request(for: entry, showsWhys: showsWhys, calendar: .current) {
                 add(request)
             }
         }
@@ -65,33 +79,43 @@ enum ReminderNotificationService {
         }
     }
 
-    static func request(for entry: ReminderSchedule.Entry, calendar: Calendar) -> UNNotificationRequest? {
+    static func request(
+        for entry: ReminderSchedule.Entry, showsWhys: Bool, calendar: Calendar
+    ) -> UNNotificationRequest? {
         let date = calendar.dateComponents([.calendar, .year, .month, .day, .hour, .minute], from: entry.date)
         return request(
-            for: entry, calendar: calendar, trigger: UNCalendarNotificationTrigger(dateMatching: date, repeats: false))
+            for: entry, showsWhys: showsWhys, calendar: calendar,
+            trigger: UNCalendarNotificationTrigger(dateMatching: date, repeats: false))
     }
 
     private static func request(
-        for entry: ReminderSchedule.Entry, calendar: Calendar, trigger: UNNotificationTrigger
+        for entry: ReminderSchedule.Entry, showsWhys: Bool, calendar: Calendar, trigger: UNNotificationTrigger
     ) -> UNNotificationRequest? {
         guard let reminderUUID = entry.reminder.uuid else { return nil }
         let id = ReminderNotificationID(
             reminderUUID: reminderUUID, date: entry.date, minutes: entry.reminder.getTimeInMinutes(),
             calendar: calendar)
         return UNNotificationRequest(
-            identifier: id.identifier, content: content(for: entry.reminder), trigger: trigger)
+            identifier: id.identifier, content: content(for: entry.reminder, showsWhys: showsWhys),
+            trigger: trigger)
     }
 
-    private static func content(for reminder: Reminder) -> UNNotificationContent {
+    /// Marks a notification that says a why, so it can be taken back from Notification Center.
+    static let saysWhyKey = "saysWhy"
+
+    private static func content(for reminder: Reminder, showsWhys: Bool) -> UNNotificationContent {
         let habit = reminder.habit
         let content = UNMutableNotificationContent()
         content.title = habit.nameWithPicture
-        content.body = ReminderWords.body(for: habit)
+        content.body = ReminderWords.body(for: habit, showsWhys: showsWhys)
         // The buttons, for a type that has any.
         content.categoryIdentifier = ReminderAnswer.category(for: habit.checkInType) ?? ""
         content.userInfo = [
             "reminderUUID": reminder.uuid?.uuidString ?? ""
         ]
+        if ReminderWords.why(of: habit, showsWhys: showsWhys) != nil {
+            content.userInfo[saysWhyKey] = true
+        }
         return content
     }
 }
@@ -119,6 +143,7 @@ extension ReminderNotificationService {
 
     static func refreshInBackground() async {
         await requestBackgroundRefresh()
+        await readPreviewSetting()
         refreshNotificationsForAllReminders()
         // The system may suspend the app once this returns. The answers come after the requests are handled.
         await removeOutdatedDeliveredNotifications()
@@ -158,6 +183,8 @@ extension ReminderNotificationService {
             return
         }
         NotificationCenter.default.post(name: .reminderAnswered, object: nil)
+        // The app may have been started for this answer alone.
+        await readPreviewSetting()
         refreshNotificationsForAllReminders()
         // The system may suspend the app once this returns. The answers come after the requests are handled.
         await removeOutdatedDeliveredNotifications()
@@ -174,7 +201,7 @@ extension ReminderNotificationService {
             ? "That isn't a number, so it wasn't saved. Enter one, such as 7.5."
             : "That wasn't saved. Open the habit to check in."
         content.categoryIdentifier = request.content.categoryIdentifier
-        content.userInfo = request.content.userInfo
+        content.userInfo = request.content.userInfo.filter { $0.key as? String != saysWhyKey }
         return UNNotificationRequest(identifier: request.identifier, content: content, trigger: nil)
     }
 }
@@ -187,17 +214,20 @@ extension ReminderNotificationService {
         let center = UNUserNotificationCenter.current()
         let delivered = await center.deliveredNotifications().map(\.request)
         guard !delivered.isEmpty, let context = ModelContainer.app?.mainContext else { return }
-        let outdated = outdated(delivered, now: Date(), calendar: .current, context: context)
+        let outdated = outdated(
+            delivered, showsWhys: showsWhys, now: Date(), calendar: .current, context: context)
         if !outdated.isEmpty {
             center.removeDeliveredNotifications(withIdentifiers: outdated)
         }
     }
 
     /// The identifiers of the delivered notifications nothing is left to do about: the reminder is gone, its day is
-    /// settled or is before yesterday, or its buttons are for a way the habit is no longer tracked. The priorities' goes
-    /// once its day is over, since it says "today", or once none it named is still open. One that can't be checked stays.
+    /// settled or is before yesterday, or its buttons are for a way the habit is no longer tracked. One that says a why it
+    /// may no longer say goes too: the habit's switch is off, the why is another or gone, or the iPhone now shows what
+    /// notifications say while it's locked. The priorities' goes once its day is over, since it says "today", or once none
+    /// it named is still open. One that can't be checked stays.
     static func outdated(
-        _ delivered: [UNNotificationRequest], now: Date, calendar: Calendar, context: ModelContext
+        _ delivered: [UNNotificationRequest], showsWhys: Bool, now: Date, calendar: Calendar, context: ModelContext
     ) -> [String] {
         let today = calendar.startOfDay(for: now)
         let yesterday = calendar.date(byAdding: .day, value: -1, to: today) ?? today
@@ -221,6 +251,13 @@ extension ReminderNotificationService {
                 }
                 // One from before reminders had buttons has no category, and is as good as it was.
                 if !category.isEmpty, category != ReminderAnswer.category(for: habit.checkInType) { return true }
+                // One from before the switch said a why without marking it.
+                let body = request.content.body
+                if request.content.userInfo[saysWhyKey] != nil || body == habit.why,
+                    body != ReminderWords.why(of: habit, showsWhys: showsWhys)
+                {
+                    return true
+                }
                 return try ReminderSchedule.isSettled(habit, on: id.day, calendar: calendar, context: context)
             } catch {
                 Logger.reminders.failure("Kept a delivered notification that couldn't be checked", error)
@@ -239,7 +276,7 @@ extension ReminderNotificationService {
             let context = ModelContainer.app?.mainContext,
             let reminder = try? Reminder.getAll(withLimit: 1, context: context).first,
             let request = request(
-                for: ReminderSchedule.Entry(reminder: reminder, date: .now), calendar: .current,
+                for: ReminderSchedule.Entry(reminder: reminder, date: .now), showsWhys: showsWhys, calendar: .current,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3, repeats: false))
         else {
             return

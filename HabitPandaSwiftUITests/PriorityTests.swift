@@ -424,7 +424,9 @@ import UserNotifications
     func leaves(_ request: UNNotificationRequest, now: Date? = nil) throws -> Bool {
         try store.save()
         return ReminderNotificationService.outdated(
-            [request], now: now ?? time(22), calendar: calendar, context: store.context) == [request.identifier]
+            [request], showsWhys: false, now: now ?? time(22), calendar: calendar, context: store.context) == [
+                request.identifier
+            ]
     }
 
     @Test func itGoesOnceNoneItNamedIsOpen() throws {

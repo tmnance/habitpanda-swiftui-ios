@@ -113,11 +113,17 @@ enum ReminderAnswer: String, CaseIterable {
     }
 }
 
-/// What a reminder's notification says under the habit's name: why the habit matters, in the owner's words, or for one
-/// without a why, that it's time, and the target.
+/// What a reminder's notification says under the habit's name: that it's time, and the target. Or why the habit matters,
+/// in the owner's words, for one whose owner turned that on, on an iPhone that doesn't show it to everyone.
 enum ReminderWords {
-    static func body(for habit: Habit) -> String {
-        if let why = habit.why { return why }
+    /// The habit's why, when its reminders may say it. A why can be private, so it takes both: the habit's own switch, and
+    /// `showsWhys`, which is whether this iPhone keeps what notifications say hidden while it's locked.
+    static func why(of habit: Habit, showsWhys: Bool) -> String? {
+        showsWhys && habit.showsWhyInReminders ? habit.why : nil
+    }
+
+    static func body(for habit: Habit, showsWhys: Bool) -> String {
+        if let why = why(of: habit, showsWhys: showsWhys) { return why }
         let target = habit.target
         let counting = target.whatCounts.words.map { ", \($0)" } ?? ""
         return "Time to check in. Your target is \(target.timesAWeek)\(counting)."

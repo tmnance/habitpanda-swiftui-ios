@@ -16,6 +16,25 @@ import Testing
         let ids = (0..<6).map { UUID(uuidString: "00000000-0000-0000-0000-00000000000\($0)")! }
         // A date with a fraction that decimal seconds can't hold: files must keep it exactly.
         let added = Date(timeIntervalSinceReferenceDate: 820_000_000.1234567)
+        // Apart, each with its type, since the compiler gives up on all of it as one expression.
+        let reminders: [Backup.Reminder] = [
+            .init(createdAt: added + 60, frequencyDaysRaw: 42, hour: 7, isEnabled: false, minute: 45, uuid: ids[2]),
+            .init(createdAt: added + 120, frequencyDaysRaw: nil, hour: 21, isEnabled: true, minute: 5, uuid: nil),
+        ]
+        let checkIns: [Backup.CheckIn] = [
+            .init(dayRaw: "2026-03-07", createdAt: added + 3600.5, typeRaw: "dayOff", uuid: nil, valueRaw: nil),
+            .init(dayRaw: "2026-03-08", createdAt: added, typeRaw: "letterGrade", uuid: ids[3], valueRaw: "B"),
+            .init(dayRaw: "2026-03-08", createdAt: added + 1, typeRaw: nil, uuid: ids[4], valueRaw: ""),
+            .init(dayRaw: "2026-03-09", createdAt: added + 2, typeRaw: "number", uuid: nil, valueRaw: "1234.5"),
+        ]
+        // None of them the target the habit has now.
+        let targetRecords: [Backup.TargetRecord] = [
+            .init(frequencyPerWeek: 2),
+            .init(
+                amount: 12.5, amountRule: "weeklyTotal", applicableDaysOfWeekBitmask: 62,
+                checkInTypeRaw: "number", dayRaw: "2026-03-08", frequencyPerWeek: 6, lowestCounting: "🙂",
+                unit: "min"),
+        ]
         return Backup(
             writtenAt: added,
             timeWindows: [
@@ -25,7 +44,8 @@ import Testing
             habits: [
                 .init(
                     applicableDaysOfWeekBitmask: nil, checkInCooldownDays: nil, checkInTypeRaw: nil,
-                    createdAt: added - 86_400, frequencyPerWeek: 14, name: "Stretch", order: nil, uuid: ids[5],
+                    createdAt: added - 86_400, frequencyPerWeek: 14, name: "Stretch", order: nil,
+                    showsWhyInReminders: false, uuid: ids[5],
                     timeWindows: [], reminders: [], checkIns: [], targetRecords: [.init(frequencyPerWeek: 14)]),
                 .init(
                     // A number habit's columns are kept when its type changes, so a grade habit can hold them.
@@ -33,37 +53,10 @@ import Testing
                     applicableDaysOfWeekBitmask: 65, checkInCooldownDays: 2, checkInTypeRaw: "letterGrade",
                     createdAt: added, frequencyPerWeek: 3, lowestCounting: "B", name: "Read \"slowly\", daily",
                     order: 0, picture: "📖", priorityDaysRaw: ["2026-03-07", "2026-03-08"], quickAmounts: [10, 2.5],
-                    unit: "pages, \"short\"", uuid: ids[1],
+                    showsWhyInReminders: true, unit: "pages, \"short\"", uuid: ids[1],
                     valueMeanings: ["A": "A chapter, \"slowly\"", "😄": "Any, with tea"],
-                    why: "So the last thing I see isn't a \"screen\", or two",
-                    timeWindows: [0, 1],
-                    reminders: [
-                        .init(
-                            createdAt: added + 60, frequencyDaysRaw: 42, hour: 7, isEnabled: false, minute: 45,
-                            uuid: ids[2]),
-                        .init(
-                            createdAt: added + 120, frequencyDaysRaw: nil, hour: 21, isEnabled: true, minute: 5,
-                            uuid: nil),
-                    ],
-                    checkIns: [
-                        .init(
-                            dayRaw: "2026-03-07", createdAt: added + 3600.5, typeRaw: "dayOff", uuid: nil,
-                            valueRaw: nil),
-                        .init(
-                            dayRaw: "2026-03-08", createdAt: added, typeRaw: "letterGrade", uuid: ids[3], valueRaw: "B"),
-                        .init(dayRaw: "2026-03-08", createdAt: added + 1, typeRaw: nil, uuid: ids[4], valueRaw: ""),
-                        .init(
-                            dayRaw: "2026-03-09", createdAt: added + 2, typeRaw: "number", uuid: nil,
-                            valueRaw: "1234.5"),
-                    ],
-                    // None of them the target it has now.
-                    targetRecords: [
-                        .init(frequencyPerWeek: 2),
-                        .init(
-                            amount: 12.5, amountRule: "weeklyTotal", applicableDaysOfWeekBitmask: 62,
-                            checkInTypeRaw: "number", dayRaw: "2026-03-08", frequencyPerWeek: 6, lowestCounting: "🙂",
-                            unit: "min"),
-                    ]),
+                    why: "So the last thing I see isn't a \"screen\",\nor two",
+                    timeWindows: [0, 1], reminders: reminders, checkIns: checkIns, targetRecords: targetRecords),
             ])
     }()
 
@@ -133,8 +126,8 @@ import Testing
         var json = try #require(try JSONSerialization.jsonObject(with: file) as? [String: Any])
         var habits = try #require(json["habits"] as? [[String: Any]])
         for name in [
-            "amount", "amountRule", "lowestCounting", "picture", "priorityDaysRaw", "quickAmounts", "unit",
-            "targetRecords", "valueMeanings", "why",
+            "amount", "amountRule", "lowestCounting", "picture", "priorityDaysRaw", "quickAmounts",
+            "showsWhyInReminders", "unit", "targetRecords", "valueMeanings", "why",
         ] {
             #expect(habits[1].removeValue(forKey: name) != nil, "\(name) is in the file")
         }
@@ -149,6 +142,7 @@ import Testing
         expected.habits[1].picture = nil
         expected.habits[1].priorityDaysRaw = nil
         expected.habits[1].quickAmounts = nil
+        expected.habits[1].showsWhyInReminders = nil
         expected.habits[1].targetRecords = nil
         expected.habits[1].unit = nil
         expected.habits[1].valueMeanings = nil
@@ -214,7 +208,10 @@ import Testing
     @Test func aFileFromBeforeHabitsHadAWhyIsReadAsItIs() throws {
         var older = Self.sample
         older.version = 4
-        for index in older.habits.indices { older.habits[index].why = nil }
+        for index in older.habits.indices {
+            older.habits[index].why = nil
+            older.habits[index].showsWhyInReminders = nil
+        }
         let file = try JSONEncoder().encode(older)
         #expect(!String(decoding: file, as: UTF8.self).contains("\"why\""))
 
@@ -222,7 +219,25 @@ import Testing
         try Backup.decode(file).restore(into: store.context)
 
         older.version = Backup.currentVersion
+        for index in older.habits.indices { older.habits[index].showsWhyInReminders = false }
         #expect(try Backup.make(context: store.context, now: Self.sample.writtenAt) == older)
+    }
+
+    /// Reminders said every why then, and its owner never chose that, so a why from such a file comes in private.
+    @Test func aWhyFromBeforeItsSwitchComesInPrivate() throws {
+        var older = Self.sample
+        older.version = 5
+        for index in older.habits.indices { older.habits[index].showsWhyInReminders = nil }
+        let file = try JSONEncoder().encode(older)
+        #expect(!String(decoding: file, as: UTF8.self).contains("showsWhyInReminders"))
+
+        let store = TestStore()
+        try Backup.decode(file).restore(into: store.context)
+
+        let habits = try Habit.getAll(sortBy: [SortDescriptor(\.name)], context: store.context)
+        let whys = habits.map(\.why)
+        #expect(whys == [Self.sample.habits[1].why, nil])
+        #expect(habits.allSatisfy { !$0.showsWhyInReminders })
     }
 
     /// One edited by hand, say. A picture is one emoji or none.
@@ -327,7 +342,8 @@ import Testing
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":3}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":4}"#.utf8)) }
         #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":5}"#.utf8)) }
-        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":6}"#.utf8)) }
+        #expect(throws: Backup.Failure.notABackup) { try Backup.decode(Data(#"{"version":6}"#.utf8)) }
+        #expect(throws: Backup.Failure.newerVersion) { try Backup.decode(Data(#"{"version":7}"#.utf8)) }
         // A habit in a time window the file doesn't have.
         var broken = Self.sample
         broken.habits[1].timeWindows = [2]

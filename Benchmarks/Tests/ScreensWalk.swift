@@ -96,11 +96,19 @@ final class ScreensWalk: XCTestCase {
         tap(app.buttons["Day Options"])
         capture("07-details-day-options", after: app.buttons["Close"])
         closeSheet()
+        // The habit has no why. The keyboard comes up for one, and nothing typed leaves nothing to discard.
+        let whyRow = app.buttons["whyRow"]
+        scroll(to: whyRow)
+        whyRow.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard for a new why")
+        capture("11d-why-add", after: app.staticTexts["Needs a few words"])
+        cancel()
         // Each card under the top bar in its turn, whole.
         for (heading, next, number, title) in [
-            ("Last 7 Days", "Recent Days", "05b", "details-lower"),
-            ("Recent Days", "By Month", "05c", "details-recent-days"),
-            ("By Month", "Reminders", "05d", "details-by-month"),
+            ("Last 7 Days", "Why", "05b", "details-lower"),
+            ("Why", "Recent Days", "05c", "details-why-none"),
+            ("Recent Days", "By Month", "05d", "details-recent-days"),
+            ("By Month", "Reminders", "05e", "details-by-month"),
         ] {
             capture(number, title, from: app.staticTexts[heading], upTo: app.staticTexts[next])
         }
@@ -220,15 +228,6 @@ final class ScreensWalk: XCTestCase {
             XCTAssertLessThan(ready.frame.maxY, app.frame.maxY, "the panda is in view")
         }
         capture("15e-habit-add-ready")
-        // Its why, whose note is there only while it's typed.
-        let why = app.textFields["Why"]
-        scroll(to: why)
-        why.tap()
-        capture(
-            "15f-habit-add-why",
-            after: app.staticTexts.matching(
-                NSPredicate(format: "label BEGINSWITH 'It shows on the habit'")
-            ).firstMatch)
         app.buttons["Cancel"].firstMatch.tap()
         tap(discard)
         XCTAssertTrue(app.staticTexts["Add Habit"].waitForNonExistence(timeout: 5), "the form closes")
@@ -359,6 +358,24 @@ final class ScreensWalk: XCTestCase {
         capture("45a-miss-day-options", after: app.buttons["Missed"])
         closeSheet()
         captureDetails(of: Self.longName, "45b-long-name-details", days: "45c-miss-details-days")
+
+        // The same habit's why, on its page and in its sheet, where the line under the switch says who can see it.
+        find(Self.longName).tap()
+        capture("45d", "why-details", from: app.staticTexts["Why"], upTo: app.staticTexts["Recent Days"])
+        let whyRow = app.buttons["whyRow"]
+        scroll(to: whyRow)
+        whyRow.tap()
+        capture("45e-why-edit", after: app.staticTexts["Only the habit's page shows it."])
+        let inReminders = app.switches["Show in Reminders"].firstMatch
+        // The switch itself, at the row's end.
+        inReminders.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0))
+            .tap()
+        XCTAssertEqual(inReminders.value as? String, "1", "the switch is on")
+        capture("45f-why-edit-in-reminders")
+        app.buttons["Cancel"].firstMatch.tap()
+        tap(app.buttons["Discard Changes"])
+        XCTAssertTrue(app.staticTexts["Edit Why"].waitForNonExistence(timeout: 5), "the sheet closes")
+        back()
 
         // Never checked in.
         captureDetails(of: "Floss", "46a-new-details", days: "46b-new-details-days")

@@ -32,11 +32,12 @@ import UserNotifications
             calendar: calendar)
     }
 
-    func request(_ reminder: Reminder, on day: Date) throws -> UNNotificationRequest {
+    /// `showsWhys` is whether the iPhone keeps what notifications say hidden while it's locked.
+    func request(_ reminder: Reminder, on day: Date, showsWhys: Bool = true) throws -> UNNotificationRequest {
         let date = try #require(calendar.date(bySettingHour: 21, minute: 0, second: 0, of: day))
         return try #require(
             ReminderNotificationService.request(
-                for: ReminderSchedule.Entry(reminder: reminder, date: date), calendar: calendar))
+                for: ReminderSchedule.Entry(reminder: reminder, date: date), showsWhys: showsWhys, calendar: calendar))
     }
 
     // MARK: - The identifier
@@ -83,23 +84,37 @@ import UserNotifications
         #expect(content.body == "Time to check in. Your target is 5 times a week.")
 
         reminder.habit.frequencyPerWeek = 1
-        #expect(ReminderWords.body(for: reminder.habit) == "Time to check in. Your target is 1 time a week.")
+        #expect(
+            ReminderWords.body(for: reminder.habit, showsWhys: true)
+                == "Time to check in. Your target is 1 time a week.")
 
         let graded = try remind(.letterGrade, target: 4)
         graded.habit.lowestCounting = "B"
         #expect(
-            ReminderWords.body(for: graded.habit) == "Time to check in. Your target is 4 times a week, B or better.")
+            ReminderWords.body(for: graded.habit, showsWhys: true)
+                == "Time to check in. Your target is 4 times a week, B or better.")
     }
 
-    /// Under the name, in place of the time and the target, whatever the habit counts. Taken out again, those come back.
-    @Test func aReminderSaysWhyTheHabitMatters() throws {
+    /// A why can be private, so a reminder says one, in place of the time and the target, only with the habit's switch on
+    /// and an iPhone that hides it while it's locked. Any other way, nothing of it is in the notification.
+    @Test func aReminderSaysAWhyOnlyWhenItMay() throws {
         let reminder = try remind(.letterGrade, target: 4)
+        let target = "Time to check in. Your target is 4 times a week."
         reminder.habit.why = "So I'm not stiff at my desk."
+        for (isOn, showsWhys) in [(false, false), (false, true), (true, false)] {
+            reminder.habit.showsWhyInReminders = isOn
+            let content = try request(reminder, on: today, showsWhys: showsWhys).content
+            #expect(content.body == target, "switch \(isOn), hidden while locked \(showsWhys)")
+            #expect(content.userInfo["saysWhy"] == nil && !content.userInfo.description.contains("stiff"))
+        }
+
+        reminder.habit.showsWhyInReminders = true
         let content = try request(reminder, on: today).content
         #expect(content.title == reminder.habit.name && content.body == "So I'm not stiff at my desk.")
+        #expect(content.userInfo["saysWhy"] as? Bool == true)
 
         reminder.habit.why = nil
-        #expect(try request(reminder, on: today).content.body == "Time to check in. Your target is 4 times a week.")
+        #expect(try request(reminder, on: today).content.body == target)
     }
 
     /// Grades and moods have none: a tap opens the habit, with its values on the first screen.
@@ -211,14 +226,26 @@ import UserNotifications
             again.content.userInfo["reminderUUID"] as? String == request.content.userInfo["reminderUUID"] as? String)
     }
 
+    /// It no longer says the why, so it isn't taken back as one that does.
+    @Test func anAnswerThatWasNotSavedLeavesTheWhyOut() throws {
+        let reminder = try remind()
+        reminder.habit.why = "So I'm not stiff at my desk."
+        reminder.habit.showsWhyInReminders = true
+        let again = ReminderNotificationService.unsaved(try request(reminder, on: today))
+        #expect(again.content.body == "That wasn't saved. Open the habit to check in.")
+        #expect(again.content.userInfo["saysWhy"] == nil)
+        reminder.habit.showsWhyInReminders = false
+        #expect(try outdated([again]).isEmpty)
+    }
+
     // MARK: - Leaving Notification Center
 
     /// The identifiers of the requests that go, of those delivered.
-    func outdated(_ delivered: [UNNotificationRequest]) throws -> [String] {
+    func outdated(_ delivered: [UNNotificationRequest], showsWhys: Bool = true) throws -> [String] {
         try store.save()
         let evening = try #require(calendar.date(bySettingHour: 22, minute: 0, second: 0, of: today))
         return ReminderNotificationService.outdated(
-            delivered, now: evening, calendar: calendar, context: store.context)
+            delivered, showsWhys: showsWhys, now: evening, calendar: calendar, context: store.context)
     }
 
     @Test func aDeliveredReminderGoesOnceItsDayIsDone() throws {
@@ -255,6 +282,41 @@ import UserNotifications
         #expect(try outdated([request(grades, on: today), ofOld]).isEmpty)
     }
 
+    /// Whatever takes the why's leave to be there: the switch, the iPhone's setting, another why, or none.
+    @Test func aDeliveredReminderGoesOnceItSaysAWhyItMayNot() throws {
+        let reminder = try remind()
+        let habit = reminder.habit
+        habit.why = "So I'm not stiff at my desk."
+        habit.showsWhyInReminders = true
+        let delivered = try request(reminder, on: today)
+        // The same reminder without the why stays all along.
+        let plain = try request(reminder, on: yesterday, showsWhys: false)
+        #expect(try outdated([delivered, plain]).isEmpty)
+        #expect(try outdated([delivered, plain], showsWhys: false) == [delivered.identifier])
+
+        habit.showsWhyInReminders = false
+        #expect(try outdated([delivered, plain]) == [delivered.identifier])
+        habit.showsWhyInReminders = true
+        habit.why = "For the trip in May."
+        #expect(try outdated([delivered, plain]) == [delivered.identifier])
+        habit.why = nil
+        #expect(try outdated([delivered, plain]) == [delivered.identifier])
+    }
+
+    /// Before there was a switch, every reminder said its habit's why, and none was marked as saying one.
+    @Test func aDeliveredReminderFromBeforeTheSwitchGoesToo() throws {
+        let reminder = try remind()
+        reminder.habit.why = "So I'm not stiff at my desk."
+        let content = UNMutableNotificationContent()
+        content.body = "So I'm not stiff at my desk."
+        content.categoryIdentifier = try #require(ReminderAnswer.category(for: .success))
+        let request = UNNotificationRequest(
+            identifier: try id(reminder, on: today).identifier, content: content, trigger: nil)
+        #expect(try outdated([request]) == [request.identifier])
+        reminder.habit.showsWhyInReminders = true
+        #expect(try outdated([request]).isEmpty)
+    }
+
     @Test func aDeliveredReminderThatCannotBeCheckedStays() throws {
         let broken = TestStore(onDisk: true)
         let reminder = Reminder(habit: broken.makeHabit())
@@ -264,7 +326,7 @@ import UserNotifications
         try broken.breakFile()
         #expect(
             ReminderNotificationService.outdated(
-                [request], now: today, calendar: calendar, context: broken.context
+                [request], showsWhys: true, now: today, calendar: calendar, context: broken.context
             ).isEmpty)
     }
 }

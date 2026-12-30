@@ -419,10 +419,10 @@ Rubik on titles and large numbers, and SF Rounded for everything else the app dr
 | `.sheet` | The habit's name over a day's options, and a month's name over its days | 19.6 | Medium | -0.20 | Title 3 |
 | `.page` | A habit's name on its own page, smaller when it would take a third line, to 20.58 at the least | 27.44 | Medium | -0.27 | Title |
 | `.count` | The large count beside the chart, "4 of 5" | 27.44 | Medium | -0.27 | Title |
-| `.message` | "No Habits Yet", Current Focus's messages when nothing's left, and why a habit matters, on its page | 21.56 | Medium | -0.22 | Title 2 |
+| `.message` | "No Habits Yet", and Current Focus's messages when nothing's left | 21.56 | Medium | -0.22 | Title 2 |
 | `.entry` | The amount being typed in the day's options | 33.32 | Medium | -0.33 | Large Title |
 
-The page drew `.bar`, `.page`, `.count`, and the name over a day's options. The messages, a habit's why, the amount being typed, a month's name, and the titles of the screens that weren't drawn follow the rule.
+The page drew `.bar`, `.page`, `.count`, and the name over a day's options. The messages, the amount being typed, a month's name, and the titles of the screens that weren't drawn follow the rule.
 
 **A title is set with `titleStyle(_:)`, never with `.font` alone.** The root's rounded design would put the iPhone's own typeface in Rubik's place, and nothing would say so. The modifier takes that design off, and sets the size, the weight, and the tracking. A title at the start of a longer line would be set the same way, with a `TitleType`. None is now.
 
@@ -632,11 +632,12 @@ The picture is at the start of the name's field, as a button as high as the fiel
 | The main button: Check In, Add Habit, and Finish Up or End the Day once nothing is left | A capsule filled with the main button's color, 50 high |
 | The second button: Day Options, Change, Remove Check-In on details, Remove in the day's options, and All Habits once the day is finished | A capsule in the tinted button's fill, with its words in the tint |
 | Finish Up, or End the Day, while habits are left | A capsule in the card's color with a control border, floating 10 above the tab bar with a shadow. The list ends at the button's middle, so nothing shows between it and the tab bar |
-| A text button: Add Reminder, Suggest One, Suggest Again | The tint, in semibold, with a 44 high target |
+| A text button: Add Reminder, Add a Why, Change in Settings, Suggest One, Suggest Again | The tint, in semibold, with a 44 high target |
 | Save, in a form's top bar | The system's round button, filled with the main button's color, with a check in the color of text on it |
 | The other top bar buttons, and the tab bar | The system's, with the tint on the selected tab. Current Focus's tab has a badge with how many are left there, in the main button's color, with the text on it |
 | A day's chip, and a time of day's, on the forms | A capsule 44 high: a control border when unchosen, filled with the main button's color when chosen. Seven days fit a line at the default text size, as circles, and take two at the largest standard size |
 | The stepper, on the habit form | A capsule in a control's fill, its halves 50 × 44 with a line between them, and larger with the text. The system's is smaller, and stays small |
+| A switch: Show in Reminders | The system's, filled with the main button's color when on. Its knob is the system's white in dark too |
 | A step back or forward in time, on the chart and in a month | A chevron in the text color on a circle of a control's fill, 34 across with a 44 square to touch, and at most 60 across as the text grows |
 | A value button, on details | A rounded rectangle with a control border; today's is filled with done, filled |
 | A tile, in the day's options | A rounded rectangle in the card's color with a hairline border, 86 high |
@@ -646,7 +647,7 @@ The picture is at the start of the name's field, as a button as high as the fiel
 | A number habit's target, on the habit form | Two chips, A Weekly Total and An Amount a Day, over the amount typed in place, with "or more" or "or fewer" beside it on a capsule in a control's fill that opens a menu |
 | A value with its line, in the day's options and on details | A tile as a row, at least as high as a grid cell, in the same border and fill: the letter or face at the leading edge, and the line beside it |
 | The picture's button, and its tray | Under "A Habit's Picture" |
-| Delete Habit, and Remove Reminder | A row of its own, with its words in the delete color, in semibold |
+| Delete Habit, Remove Reminder, and Remove Why | A row of its own, with its words in the delete color, in semibold |
 | Delete Check-Ins' button | Filled with the delete color |
 | A swipe's Remove or Delete | The system's, filled with the swipe's delete color. The iPhone draws its text in white and takes no other color |
 | A segmented control, the time wheel, and an alert | The system's, with the tint |

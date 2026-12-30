@@ -4,8 +4,8 @@ import Testing
 
 @testable import HabitPandaSwiftUI
 
-/// A store from before habits had a picture, one from before their targets were kept, and one from before they had a why,
-/// each written by the version it was at and opened as the app opens it.
+/// A store from before habits had a picture, one from before their targets were kept, one from before they had a why, and
+/// one from before a why was private, each written by the version it was at and opened as the app opens it.
 @Suite struct StoreMigrationTests {
     let url = FileManager.default.temporaryDirectory.appending(
         path: "StoreFiles/\(UUID().uuidString)/HabitPandaSwiftUI.sqlite")
@@ -130,7 +130,7 @@ import Testing
         let after = try contents(of: file)
         #expect(Set(after.keys) == Set(before.keys).union([Self.targets]))
         for (table, rows) in before {
-            #expect(unchanged(after[table] ?? []) == unchanged(rows), "\(table)")
+            #expect(unchanged(after[table] ?? [], but: Self.later) == unchanged(rows), "\(table)")
         }
         // Column by column, so a value the target doesn't read is kept as well.
         let columns = [
@@ -172,7 +172,7 @@ import Testing
         let after = try contents(of: file)
         #expect(Set(after.keys) == Set(before.keys))
         for (table, rows) in before {
-            #expect(unchanged(after[table] ?? [], but: ["ZWHY"]) == unchanged(rows), "\(table)")
+            #expect(unchanged(after[table] ?? [], but: Self.later) == unchanged(rows), "\(table)")
         }
 
         // And one can be written.
@@ -186,10 +186,56 @@ import Testing
         }
     }
 
+    // MARK: - From version 10, whose reminders said every why
+
+    /// Nobody chose to have a why in a reminder then, so each is kept and out of them. Nothing else in the store changes.
+    @Test func aWhyFromBeforeItsSwitchIsKeptAndPrivate() throws {
+        try writeVersion10()
+        let file = StoreFile(url: url)
+        let before = try contents(of: file)
+        #expect(before["ZHABIT"]?.count == 2 && before["ZCHECKIN"]?.count == 2 && before["ZREMINDER"]?.count == 2)
+        #expect(before[Self.targets]?.count == 2)
+        #expect(before["ZHABIT"]?.count { $0["ZWHY"] != nil } == 1)
+        #expect(before["ZHABIT"]?.allSatisfy { $0["ZSHOWSWHYINREMINDERS"] == nil } == true)
+
+        for _ in 0..<2 {
+            try open { context in
+                let habits = try Habit.getAll(context: context)
+                let whys = habits.map(\.why)
+                #expect(whys == ["So I'm not \"stiff\", or late", nil])
+                #expect(habits.allSatisfy { !$0.showsWhyInReminders })
+                for habit in habits {
+                    #expect(
+                        ReminderWords.body(for: habit, showsWhys: true)
+                            == "Time to check in. Your target is 5 times a week, B or better.")
+                }
+            }
+        }
+
+        let after = try contents(of: file)
+        #expect(Set(after.keys) == Set(before.keys))
+        for (table, rows) in before {
+            #expect(
+                unchanged(after[table] ?? [], but: ["ZSHOWSWHYINREMINDERS"]) == unchanged(rows), "\(table)")
+        }
+
+        // And the switch can be turned on.
+        try open { context in
+            try #require(try Habit.getAll(context: context).first).showsWhyInReminders = true
+            try context.saveAction()
+        }
+        try open { context in
+            let shown = try Habit.getAll(context: context).map(\.showsWhyInReminders)
+            #expect(shown == [true, false])
+        }
+    }
+
     // MARK: - The files
 
     /// The table of `TargetRecord`, new in version 9.
     static let targets = "ZTARGETRECORD"
+    /// The columns a habit has gained since version 9.
+    static let later = ["ZWHY", "ZSHOWSWHYINREMINDERS"]
 
     /// Opens the store as the app does, and closes it.
     func open(_ body: (ModelContext) throws -> Void) throws {
@@ -335,6 +381,49 @@ import Testing
         try context.save()
     }
 
+    /// A store as the build before this one left it: two habits, one with a why, with every column set.
+    func writeVersion10() throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let schema = Schema(versionedSchema: SchemaV10.self)
+        let container = try ModelContainer(
+            for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none))
+        let context = container.mainContext
+        context.autosaveEnabled = false
+        let added = Date(timeIntervalSinceReferenceDate: 820_000_000.125)
+        let window = SchemaV10.TimeWindow(name: "Morning", emoji: "🌅")
+        window.applicableDaysOfWeekBitmask = 62
+        context.insert(window)
+        for (order, name) in ["Stretch", "Read"].enumerated() {
+            let habit = SchemaV10.Habit(name: name, createdAt: added + Double(order))
+            context.insert(habit)
+            habit.picture = "🎸"
+            habit.order = Int32(order)
+            habit.applicableDaysOfWeekBitmask = 65
+            habit.checkInCooldownDays = 2
+            habit.checkInTypeRaw = "letterGrade"
+            habit.firstCheckInDayRaw = "2026-03-08"
+            habit.frequencyPerWeek = 5
+            habit.lowestCounting = "B"
+            habit.amount = 7.5
+            habit.amountRule = "orFewer"
+            habit.unit = "pages"
+            habit.priorityDaysRaw = ["2026-03-09"]
+            habit.quickAmounts = [10, 2.5]
+            habit.valueMeanings = ["A": "A chapter"]
+            habit.why = order == 0 ? "So I'm not \"stiff\", or late" : nil
+            habit.timeWindows = [window]
+            context.insert(SchemaV10.TargetRecord(of: habit, from: nil))
+            let reminder = SchemaV10.Reminder(habit: habit, createdAt: added)
+            reminder.frequencyDaysRaw = 42
+            reminder.hour = 7
+            context.insert(reminder)
+            context.insert(
+                SchemaV10.CheckIn(
+                    day: Day(2026, 3, 8), createdAt: added, habit: habit, typeRaw: "letterGrade", valueRaw: "B"))
+        }
+        try context.save()
+    }
+
     /// Every row of every table that holds the app's data, by table: one for each model, and which habits are in which
     /// time windows.
     func contents(of file: StoreFile) throws -> [String: [[String: String]]] {
@@ -347,7 +436,7 @@ import Testing
 
     /// What the migration leaves alone in a table's rows.
     func kept(_ rows: [[String: String]], of table: String) -> [[String: String]] {
-        unchanged(rows, but: table == "ZHABIT" ? ["ZNAME", "ZPICTURE"] : [])
+        unchanged(rows, but: table == "ZHABIT" ? ["ZNAME", "ZPICTURE"] + Self.later : [])
     }
 
     /// The rows without some columns, and without what's Core Data's own: how many times each was saved, and its number

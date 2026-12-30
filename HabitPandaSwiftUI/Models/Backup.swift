@@ -22,9 +22,10 @@ private typealias TargetRecordRow = TargetRecord
 /// Version 4 holds each habit's target history. A habit from an older file starts one with the target it has, as the
 /// store's habits did when it migrated.
 ///
-/// Version 5 holds each habit's why, which is nil in an older file.
+/// Version 5 holds each habit's why, which is nil in an older file, and version 6 whether its reminders say it, which
+/// they don't for an older file.
 nonisolated struct Backup: Codable, Sendable, Equatable {
-    static let currentVersion = 5
+    static let currentVersion = 6
     private static let oldestVersion = 2
     private static let firstWithPictures = 3
 
@@ -55,6 +56,7 @@ nonisolated struct Backup: Codable, Sendable, Equatable {
         var picture: String?
         var priorityDaysRaw: [String]?
         var quickAmounts: [Double]?
+        var showsWhyInReminders: Bool?
         var unit: String?
         var uuid: UUID
         var valueMeanings: [String: String]?
@@ -342,7 +344,8 @@ nonisolated extension Backup.Habit {
             applicableDaysOfWeekBitmask: row.applicableDaysOfWeekBitmask, checkInCooldownDays: row.checkInCooldownDays,
             checkInTypeRaw: row.checkInTypeRaw, createdAt: row.createdAt, frequencyPerWeek: row.frequencyPerWeek,
             lowestCounting: row.lowestCounting, name: row.name, order: row.order, picture: row.picture,
-            priorityDaysRaw: row.priorityDaysRaw, quickAmounts: row.quickAmounts, unit: row.unit, uuid: row.uuid,
+            priorityDaysRaw: row.priorityDaysRaw, quickAmounts: row.quickAmounts,
+            showsWhyInReminders: row.showsWhyInReminders, unit: row.unit, uuid: row.uuid,
             valueMeanings: row.valueMeanings, why: row.why, timeWindows: timeWindows, reminders: reminders,
             checkIns: checkIns, targetRecords: targetRecords)
     }
@@ -362,6 +365,8 @@ nonisolated extension Backup.Habit {
         row.picture = picture
         row.priorityDaysRaw = priorityDaysRaw
         row.quickAmounts = quickAmounts
+        // Off for a why from before the switch: nobody chose to have it in a reminder.
+        row.showsWhyInReminders = showsWhyInReminders ?? false
         row.unit = unit
         row.valueMeanings = valueMeanings
         row.why = why

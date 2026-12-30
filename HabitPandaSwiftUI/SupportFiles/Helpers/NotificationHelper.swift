@@ -22,6 +22,7 @@ enum NotificationHelper {
             Logger.reminders.failure("Couldn't ask for notification permission", error)
             return
         }
+        await ReminderNotificationService.readPreviewSetting()
         ReminderNotificationService.refreshNotificationsForAllReminders()
     }
 

@@ -88,7 +88,7 @@ enum TitleStyle: CaseIterable {
     case page
     /// The count over a habit's chart, "2 of 5".
     case count
-    /// What a screen says in place of a list, "No Habits Yet", and why a habit matters, on its page.
+    /// What a screen says in place of a list, "No Habits Yet".
     case message
     /// A sheet's title, such as the habit's name over a day's options, and a month's name over its days.
     case sheet
